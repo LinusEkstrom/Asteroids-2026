@@ -101,7 +101,7 @@ public class MatchTests
         Run(2.5);
         Assert.Equal(2400, home.Health); // Was hit just now.
         Run(3.5);
-        Assert.InRange(home.Health, 2440, 2460);
+        Assert.InRange(home.Health, 2450, 2470);
         for (var i = 0; i < 9; i++) _world.Buy(_comet, ShopItem.BaseShield);
         Assert.Equal((2000, 685), (home.Shield, _comet.Coins));
 

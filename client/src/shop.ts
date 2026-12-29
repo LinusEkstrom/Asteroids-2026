@@ -11,7 +11,7 @@ export const ITEMS: { name: string; what: string; level?: number; part?: 'base' 
   { name: 'Fighter', what: '150 health', level: 1 },
   { name: 'Cruiser', what: '200 health', level: 2 },
   { name: 'Base shield', what: '+50%', part: 'base' },
-  { name: 'Heal base', what: '+17%, slowly', part: 'base' },
+  { name: 'Heal base', what: '+20% in 30 s', part: 'base' },
   { name: 'Heavy shots', what: '10 shots', part: 'starters' },
   { name: 'Short laser', what: '3 beams', part: 'starters' },
   { name: 'Small shield', what: '+20 shield', part: 'starters' },

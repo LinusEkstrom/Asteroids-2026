@@ -39,7 +39,7 @@ button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 #panel-players i { width: 10px; height: 10px; border-radius: 50%; }
 #panel-players b { margin-left: auto; font-variant-numeric: tabular-nums; }
 
-#shop { position: fixed; top: 54px; right: 14px; width: 330px; max-width: calc(100vw - 28px); padding: 12px 14px 14px; box-sizing: border-box; color: #d7e0ee; font: 14px system-ui, sans-serif; background: rgba(12, 26, 34, 0.88); border: 1px solid rgba(111, 240, 192, 0.45); border-radius: 10px; }
+#shop { position: fixed; top: 54px; right: 14px; width: 350px; max-width: calc(100vw - 28px); padding: 12px 14px 14px; box-sizing: border-box; color: #d7e0ee; font: 14px system-ui, sans-serif; background: rgba(12, 26, 34, 0.88); border: 1px solid rgba(111, 240, 192, 0.45); border-radius: 10px; }
 #shop[hidden] { display: none; }
 #shop h2 { margin: 0 0 2px; font-size: 16px; color: #6ff0c0; }
 #shop-coins { margin-bottom: 10px; color: #ffd23d; }
@@ -49,7 +49,7 @@ button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 #shop-items button:hover:enabled { border-color: #6ff0c0; }
 #shop-items button:disabled { opacity: 0.45; cursor: default; }
 #shop-items kbd { font: inherit; color: #6ff0c0; }
-#shop-items small { font-size: 12px; color: #9fb0cc; }
+#shop-items small { white-space: nowrap; font-size: 12px; color: #9fb0cc; }
 @media (max-width: 800px) { #help { font-size: 12px; } }
 #settings h2 { margin: 12px 0 8px; font-size: 13px; font-weight: 600; color: #9fb0cc; }
 #teams, #difficulty, #tracks { display: flex; gap: 8px; }
@@ -93,3 +93,4 @@ button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 #results-next { color: #9fb0cc; }
 #panel-saved { margin: 7px -6px 0; }
 #panel-saved button:hover:enabled { border-color: #ffe38a; }
+#shop-items div + div h3:first-child { margin-top: 12px; }

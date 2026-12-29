@@ -16,7 +16,7 @@ public sealed class HomeBase(int side, double x, double y) : ITarget
     public const double StartShield = 1000;
     public const double MaxShield = 2000;
     public const double ShieldSold = 500;
-    public const double HealSold = 500;
+    public const double HealSold = 600; // a fifth of its health
     private const double HealPerSecond = HealSold / 30;
     private const double HealPause = 3; // seconds after a hit
 
