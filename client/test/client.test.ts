@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { levelNews, whyNoSkill } from '../src/heroes.ts';
 import { StateBuffer } from '../src/interpolation.ts';
+import { damageOf } from '../src/base.ts';
 import { krakenNews } from '../src/monsters.ts';
 import { barsFor, relationTo } from '../src/marks.ts';
 import { whyNot } from '../src/panel.ts';
@@ -259,4 +260,9 @@ test('the kraken is announced, and both teams hear who beat it', () => {
   assert.equal(krakenNews(state([kraken(0)]), state([kraken(0)]), 0), null);
   assert.match(krakenNews(state([kraken(0)]), state([], [0, 90]), 0)!, /^Your team/);
   assert.match(krakenNews(state([kraken(0)]), state([], [0, 90]), 1)!, /^The other team/);
+});
+
+test('a base burns more below 75, 50 and 25 percent, and not when it has healed', () => {
+  const fires = (health: number) => damageOf({ health, maxHealth: 3000 }).fires;
+  assert.deepEqual([3000, 2250, 2249, 1500, 1499, 750, 749, 1].map(fires), [0, 0, 1, 1, 3, 3, 6, 6]);
 });
