@@ -15,13 +15,15 @@ public sealed class Player(Ship ship)
         new BoundedChannelOptions(8) { FullMode = BoundedChannelFullMode.DropOldest });
 }
 
-/// <summary>What a player chooses for a new game. That player starts in the first team.</summary>
-public sealed record GameOptions(WorldSize Size, Difficulty Difficulty, int Teammates, int Opponents)
+/// <summary>What a player chooses for a new game.</summary>
+/// <param name="TeamSize">Places in each team.</param>
+/// <param name="Computers">How good the computer ships in the empty places are, or null to leave the places empty.</param>
+public sealed record GameOptions(WorldSize Size, int TeamSize, Difficulty? Computers)
 {
-    /// <summary>Numbers come from the browser, so anything that doesn't exist becomes something that does.</summary>
-    public static GameOptions From(int? size, int? difficulty, int? teammates, int? opponents) => new(
-        (WorldSize)Math.Clamp(size ?? 0, 0, 2), (Difficulty)Math.Clamp(difficulty ?? 0, 0, 2),
-        Math.Clamp(teammates ?? 0, 0, World.MaxShips - 1), Math.Clamp(opponents ?? 0, 0, World.MaxShips - 1));
+    /// <summary>Numbers come from the browser, so anything that doesn't exist becomes something that does. Computers is 0 for none, and then goes from 1, easy.</summary>
+    public static GameOptions From(int? size, int? teamSize, int? computers) => new(
+        (WorldSize)Math.Clamp(size ?? 0, 0, 2), Math.Clamp(teamSize ?? 2, 1, World.MaxShips / 2),
+        Math.Clamp(computers ?? 1, 0, 3) is > 0 and var level ? (Difficulty)(level - 1) : null);
 }
 
 /// <summary>A game that people play right now. It is the only place that touches its world.</summary>
@@ -35,24 +37,25 @@ public sealed class RunningGame
     private readonly List<Player> _players = [];
     private readonly GameOptions _options;
     private double _emptyFor;
+    private double _untilStart;
+    private long _ticks;
 
     /// <param name="code">Names the game in links.</param>
     /// <param name="address">Where others on the network reach the server, or null when they can't.</param>
-    public RunningGame(string code, string host, GameOptions options, MatchRules rules, string? address, HighScores scores)
+    public RunningGame(string code, GameOptions options, MatchRules rules, string? address, HighScores scores)
     {
-        (Code, Host, _options, _address, _scores) = (code, host, options, address, scores);
+        (Code, _options, _address, _scores, _untilStart) = (code, options, address, scores, rules.Waiting);
         var (width, height) = WorldSizes.Of(options.Size);
         _world = new World(width, height, new Random(), rules);
-        _world.SetDifficulty(options.Difficulty);
-        _world.SetComputers(0, options.Teammates);
-        _world.SetComputers(1, options.Opponents);
+        SetComputers(options.Computers);
     }
 
     private readonly string? _address;
     private readonly HighScores _scores;
     public string Code { get; }
-    /// <summary>The nickname of whoever started it, which can be empty.</summary>
-    public string Host { get; }
+    /// <summary>Whether players gather for the first match. The world stands still until then.</summary>
+    private bool IsWaiting => _untilStart > 0;
+    private int Places => 2 * _world.TeamSize;
 
     /// <summary>Seconds since the last player left, or 0 while someone plays.</summary>
     public double EmptyFor { get { lock (_lock) return _emptyFor; } }
@@ -69,6 +72,7 @@ public sealed class RunningGame
                 [.. _world.Bases.Select(b => new BaseState(b.Side, b.X, b.Y, b.Radius))], Shop.Prices, Code, _options.Size, _address)));
             _players.Add(player);
             _emptyFor = 0;
+            if (_players.Count == Places) _untilStart = 0; // Nobody else can come.
             return player;
         }
     }
@@ -89,13 +93,14 @@ public sealed class RunningGame
         if (player.ScoredMatch == _world.MatchNumber) return;
         player.ScoredMatch = _world.MatchNumber;
         var ship = player.Ship;
-        _scores.Add(new(ship.Name, ship.Color, ship.Score, ship.Kills, _options.Size, _world.Difficulty, DateTime.UtcNow, Code, _world.MatchNumber, ship.Id));
+        _scores.Add(new(ship.Name, ship.Color, ship.Score, ship.Kills, _options.Size, _world.FillsPlaces ? _world.Difficulty : null, DateTime.UtcNow, Code, _world.MatchNumber, ship.Id));
     }
 
     public GameSummary Summarize()
     {
         lock (_lock)
-            return new(Code, Host, _options.Size, _world.Difficulty, _players.Count, _world.Ships.Count - _players.Count, World.MaxShips);
+            return new(Code, _players.FirstOrDefault()?.Ship.Name ?? "", _options.Size, _world.FillsPlaces ? _world.Difficulty : null, _players.Count, Places,
+                IsWaiting ? (int)Math.Ceiling(_untilStart) : null);
     }
 
     public void SetInput(Player player, ShipInput input)
@@ -123,19 +128,27 @@ public sealed class RunningGame
         lock (_lock) _world.ChangeSide(player.Ship, team);
     }
 
-    /// <summary>Everyone shares the game, so any player can change this.</summary>
-    public void SetComputers(int? team, int? count, int? difficulty)
+    /// <summary>Sets how good the computer ships in the empty places are, or null for none. Everyone shares the game, so any player can change this.</summary>
+    public void SetComputers(Difficulty? difficulty)
     {
         lock (_lock)
         {
-            if (difficulty is { } wanted) _world.SetDifficulty((Difficulty)wanted);
-            if (team is { } side && count is { } number) _world.SetComputers(side, number);
+            if (difficulty is { } wanted) _world.SetDifficulty(wanted);
+            _world.SetTeams(_options.TeamSize, fillPlaces: difficulty is not null);
         }
+    }
+
+    /// <summary>Ends the wait for others. Only the player who has been here the longest can, and that is normally who made the game.</summary>
+    public void StartNow(Player player)
+    {
+        lock (_lock)
+            if (_players.FirstOrDefault() == player) _untilStart = 0;
     }
 
     public void Buy(Player player, ShopItem item)
     {
-        lock (_lock) _world.Buy(player.Ship, item);
+        lock (_lock)
+            if (!IsWaiting) _world.Buy(player.Ship, item);
     }
 
     /// <summary>Uses a saved shield or health pickup.</summary>
@@ -165,21 +178,25 @@ public sealed class RunningGame
                 _emptyFor += 1.0 / TickRate;
                 return;
             }
-            var before = _world.Phase;
-            _world.Step(1.0 / TickRate);
-            if (_world.Phase == MatchPhase.Results && before != MatchPhase.Results) _players.ForEach(HandIn);
-            if (_world.Tick % TicksPerState != 0) return;
+            if (IsWaiting) _untilStart -= 1.0 / TickRate;
+            else
+            {
+                var before = _world.Phase;
+                _world.Step(1.0 / TickRate);
+                if (_world.Phase == MatchPhase.Results && before != MatchPhase.Results) _players.ForEach(HandIn);
+            }
+            if (++_ticks % TicksPerState != 0) return;
 
-            var state = Json.Write(Describe(_world));
+            var state = Json.Write(Describe(_world, new(IsWaiting ? Math.Round(_untilStart, 1) : null, _players[0].Ship.Id, _world.TeamSize, _world.FillsPlaces ? _world.Difficulty : null)));
             foreach (var player in _players) player.Outbox.Writer.TryWrite(state);
         }
     }
 
-    private static StateMessage Describe(World world) => new(world.Tick, world.Wave, Math.Round(world.NextWaveIn, 1),
+    private static StateMessage Describe(World world, RoomState room) => new(world.Tick, world.Wave, Math.Round(world.NextWaveIn, 1),
         new MatchState(world.MatchNumber, world.Phase, Math.Round(world.PhaseLeft, 1), Math.Round(world.BaseSafeFor, 1), world.BaseSales, world.Winner, world.OnlySide),
         [.. world.Bases.Select(b => new BaseCondition(Math.Round(b.Health, 1), HomeBase.MaxHealth, Math.Round(b.Shield, 1), HomeBase.FirstShield, HomeBase.MaxShield, Math.Round(b.Healing), Math.Round(b.ShieldComing),
             new GunState(b.Gun.Level, Math.Round(b.Gun.Angle, 3), b.Gun.Class.Range, b.Gun.NextPrice)))],
-        world.WantedComputers, world.Difficulty,
+        room,
         [.. world.Ships.Select(s => new ShipState(s.Id, s.Name, s.Color, s.Level, Math.Round(s.X, 2), Math.Round(s.Y, 2), Math.Round(s.Angle, 4),
             s.Input.Thrust, s.Input.Brake && (s.VelocityX != 0 || s.VelocityY != 0),
             Math.Round(s.Health, 1), s.MaxHealth, Math.Round(s.Shield, 1), Math.Round(s.RespawnIn, 2), Math.Round(s.ProtectedFor, 2),

@@ -32,7 +32,7 @@ export function showScores(box: string, scores: HighScore[], run: Run | null = n
     const row = document.createElement('tr');
     const color = COLORS[score.color % COLORS.length]!;
     const day = new Date(score.when).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
-    const cells = [`${i + 1}`, score.name || color.name, score.score.toLocaleString(), DIFFICULTIES[score.difficulty] ?? '', day];
+    const cells = [`${i + 1}`, score.name || color.name, score.score.toLocaleString(), DIFFICULTIES[score.difficulty ?? -1] ?? '', day];
     row.classList.toggle('own', i + 1 === place);
     row.append(...cells.map((text) => {
       const cell = document.createElement('td');

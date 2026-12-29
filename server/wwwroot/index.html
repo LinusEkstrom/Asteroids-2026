@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Asteroids</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M16 3 26 28 16 23 6 28Z' fill='none' stroke='%237fdbff' stroke-width='3'/></svg>" />
-    <script type="module" crossorigin src="/assets/index-COfiQjAA.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-bAY0gL3b.css">
+    <script type="module" crossorigin src="/assets/index-BmGCxNo3.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-DWcdqImI.css">
   </head>
   <body>
     <canvas id="game"></canvas>
@@ -32,6 +32,14 @@
     </section>
     <p id="news" role="status"></p>
     <p id="notice" role="status"></p>
+    <section id="room" aria-label="Waiting room" hidden>
+      <h2>The match starts in <b id="room-time"></b></h2>
+      <p id="room-note"></p>
+      <div id="room-teams"></div>
+      <button id="room-start" type="button">Start now</button>
+      <div class="copy"><span>Invite others</span><input id="room-link" type="text" readonly aria-label="Link to this game" /><button id="room-copy" type="button">Copy</button></div>
+      <button id="room-leave" type="button">Leave</button>
+    </section>
     <button id="settings-button" type="button" aria-expanded="false" aria-controls="settings">Game</button>
     <section id="settings" aria-label="Game" hidden>
       <h2>Link to this game</h2>
@@ -44,7 +52,6 @@
       <h2>Color</h2>
       <div id="colors"></div>
       <h2>Computer ships</h2>
-      <div id="computers"></div>
       <div id="difficulty" role="group" aria-label="How good they are"></div>
       <h2>Sound</h2>
       <div id="sound">
@@ -79,13 +86,14 @@
         <label for="start-name">Your name</label>
         <input id="start-name" type="text" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Optional" />
         <h2>Join a game</h2>
+        <button id="find-button" type="button">Find a game</button>
         <div id="games"></div>
-        <h2>Start a new game</h2>
+        <h2>Make a new game</h2>
         <div class="choice"><span>World</span><div id="start-size" role="group" aria-label="World size"></div></div>
-        <div class="choice"><span>Computer ships</span><div id="start-difficulty" role="group" aria-label="How good computer ships are"></div></div>
-        <div class="choice"><span>Against you</span><div id="start-opponents" class="stepper"></div></div>
-        <div class="choice"><span>On your team</span><div id="start-teammates" class="stepper"></div></div>
-        <button id="start-button" type="submit">Start the game</button>
+        <div class="choice"><span>Ships per team</span><div id="start-team" role="group" aria-label="Ships per team"></div></div>
+        <div class="choice"><span>Computer ships</span><div id="start-computers" role="group" aria-label="How good computer ships are"></div></div>
+        <small>Computer ships take the places that no player has.</small>
+        <button id="start-button" type="submit">Make the game</button>
       </form>
       <div id="start-scores" class="scores"></div>
     </main>

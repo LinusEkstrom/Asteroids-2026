@@ -11,6 +11,8 @@ import { placeOf } from '../src/scores.ts';
 import { describeGame, readChoice } from '../src/start.ts';
 import { nameOf } from '../src/ships.ts';
 import { clock, noteFor } from '../src/render.ts';
+import type { ShipState } from '../src/protocol.ts';
+import { placesOf } from '../src/room.ts';
 import { outcome } from '../src/results.ts';
 import { listen } from '../src/sound.ts';
 import { viewFor } from '../src/view.ts';
@@ -30,8 +32,8 @@ test('delta matches the shared examples', () => {
 test('a ship crossing an edge moves the short way between two states', () => {
   const buffer = new StateBuffer({ width: 3200, height: 1800, tickRate: 60 });
   const ship = { id: 1, name: '', color: 0, level: 0, maxHealth: 100, y: 900, angle: 0, thrust: false, brake: false, health: 100, shield: 0, respawnIn: 0, protectedFor: 0, score: 0, coins: 0, weapon: 0, ammunition: [0, 0, 0, 0, 0], side: 0, inBase: false, canShop: false, owned: [0], computer: false };
-  buffer.add({ type: 'state', computers: [0, 0], difficulty: 0, tick: 60, ships: [{ ...ship, x: 3190 }], shots: [], beams: [], pickups: [], rocks: [], wave: 0 }, 1000);
-  buffer.add({ type: 'state', computers: [0, 0], difficulty: 0, tick: 63, ships: [{ ...ship, x: 20 }], shots: [], beams: [], pickups: [], rocks: [], wave: 0 }, 1050);
+  buffer.add({ type: 'state', room: { startsIn: null, host: 1, teamSize: 4, computers: null }, tick: 60, ships: [{ ...ship, x: 3190 }], shots: [], beams: [], pickups: [], rocks: [], wave: 0 }, 1000);
+  buffer.add({ type: 'state', room: { startsIn: null, host: 1, teamSize: 4, computers: null }, tick: 63, ships: [{ ...ship, x: 20 }], shots: [], beams: [], pickups: [], rocks: [], wave: 0 }, 1050);
   // Drawn 75 ms late: at 1100 ms we are halfway between the two.
   close(buffer.at(1100).ships[0]!.x, 5);
 });
@@ -39,8 +41,8 @@ test('a ship crossing an edge moves the short way between two states', () => {
 test('a shot is drawn along its path, and not before it was fired', () => {
   const buffer = new StateBuffer({ width: 3200, height: 1800, tickRate: 60 });
   const shot = { kind: 0, color: 0, y: 900, vx: 1000, vy: 0 };
-  buffer.add({ type: 'state', computers: [0, 0], difficulty: 0, tick: 60, ships: [], shots: [], beams: [], pickups: [], rocks: [], wave: 0 }, 1000);
-  buffer.add({ type: 'state', computers: [0, 0], difficulty: 0, tick: 63, ships: [], shots: [{ ...shot, x: 10, age: 0.04 }, { ...shot, x: 500, age: 0.01 }], beams: [], pickups: [], rocks: [], wave: 0 }, 1050);
+  buffer.add({ type: 'state', room: { startsIn: null, host: 1, teamSize: 4, computers: null }, tick: 60, ships: [], shots: [], beams: [], pickups: [], rocks: [], wave: 0 }, 1000);
+  buffer.add({ type: 'state', room: { startsIn: null, host: 1, teamSize: 4, computers: null }, tick: 63, ships: [], shots: [{ ...shot, x: 10, age: 0.04 }, { ...shot, x: 500, age: 0.01 }], beams: [], pickups: [], rocks: [], wave: 0 }, 1050);
   // Halfway between the states is 25 ms before the second one. Only the first shot existed then.
   const { shots } = buffer.at(1100);
   assert.equal(shots.length, 1);
@@ -90,7 +92,7 @@ test('sounds follow from what changed between two states', () => {
   const own = { id: 1, color: 0, level: 0, x: 100, y: 0, maxHealth: 100, angle: 0, thrust: false, brake: false, health: 100, shield: 0, respawnIn: 0, protectedFor: 0, score: 0, coins: 60, weapon: 0, ammunition: [0, 0, 0, 0, 0], side: 0, inBase: false, canShop: false, owned: [0], computer: false, damage: 0, kills: 0, canBuyStarters: false, ready: false, savedHealth: [], savedShield: [] };
   const base = { health: 3000, maxHealth: 3000, shield: 1000, startShield: 1000, maxShield: 2000, healing: 0, shieldComing: 0, gun: { level: 1, angle: 0, range: 600, nextPrice: 100 } };
   const match = { number: 1, phase: 1, left: 100, baseSafeFor: 0, baseSales: true, winner: null, onlySide: null };
-  const state = { type: 'state' as const, tick: 60, wave: 1, nextWaveIn: 60, match, bases: [base, base], computers: [0, 0], difficulty: 0, ships: [own], shots: [], beams: [], rocks: [], pickups: [] };
+  const state = { type: 'state' as const, tick: 60, wave: 1, nextWaveIn: 60, match, bases: [base, base], room: { startsIn: null, host: 1, teamSize: 4, computers: null }, ships: [own], shots: [], beams: [], rocks: [], pickups: [] };
   const names = (before: object, now: object) => listen({ ...state, ...before }, { ...state, tick: 63, ...now }, 1, world).map((h) => h.name).join();
   const shot = { kind: 0, color: 0, x: 3100, y: 0, vx: 0, vy: 0, age: 0 };
   const rock = { id: 7, size: 3, x: 0, y: 0, vx: 0, vy: 0, age: 0, health: 1 };
@@ -159,17 +161,24 @@ test('every other ship is marked as a teammate or an opponent, whichever team we
 });
 
 test('the last choices for a new game come back, but never nonsense', () => {
-  const usual = { size: 0, difficulty: 0, opponents: 1, teammates: 1 };
+  const usual = { size: 0, teamSize: 2, computers: 1 };
   assert.deepEqual(readChoice(null), usual);
   assert.deepEqual(readChoice('oops'), usual);
-  assert.deepEqual(readChoice('{"size":2,"difficulty":7,"opponents":3,"teammates":0}'), { size: 2, difficulty: 0, opponents: 3, teammates: 0 });
-  assert.deepEqual(readChoice('{"opponents":5,"teammates":5}'), { ...usual, opponents: 5, teammates: 2 });
+  assert.deepEqual(readChoice('{"size":2,"teamSize":0,"computers":3}'), { size: 2, teamSize: 2, computers: 3 });
+  assert.deepEqual(readChoice('{"size":1,"difficulty":2,"opponents":5}'), { ...usual, size: 1 }); // From an older version.
 });
 
 test('a game in the list says who started it and what it is like', () => {
-  const game = { code: 'BCDF', host: 'Ann', size: 1, difficulty: 2, players: 1, computers: 2, maxPlayers: 8 };
-  assert.deepEqual(describeGame(game), { title: "Ann's game", details: 'Medium world · Hard · 1 player · 2 computer ships' });
-  assert.deepEqual(describeGame({ ...game, host: '', computers: 0 }), { title: 'Game BCDF', details: 'Medium world · Hard · 1 player' });
+  const game = { code: 'BCDF', host: 'Ann', size: 1, computers: 2, players: 1, maxPlayers: 4, startsIn: 23 };
+  assert.deepEqual(describeGame(game), { title: "Ann's game", details: 'Medium world · 2 against 2 · hard computer ships · 1 of 4 players', action: 'Join, starts in 23' });
+  assert.deepEqual(describeGame({ ...game, host: '', computers: null, startsIn: null }), { title: 'Game BCDF', details: 'Medium world · 2 against 2 · no computer ships · 1 of 4 players', action: 'Join, already started' });
+  assert.equal(describeGame({ ...game, players: 4 }).action, 'Full');
+});
+
+test('the waiting room shows players first, then computer ships and free places', () => {
+  const ships = [{ id: 1, side: 0, computer: true }, { id: 2, side: 1, computer: false }, { id: 3, side: 0, computer: false }] as ShipState[];
+  assert.deepEqual(placesOf(0, ships, 3).map((s) => s?.id ?? null), [3, 1, null]);
+  assert.deepEqual(placesOf(1, ships, 1).map((s) => s?.id ?? null), [2]);
 });
 
 test('players are called by their nickname, or else by their color', () => {

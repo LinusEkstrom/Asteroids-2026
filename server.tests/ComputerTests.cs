@@ -24,7 +24,7 @@ public class ComputerTests(ITestOutputHelper output)
         Assert.False(world.IsComputer(player));
 
         world.SetComputers(0, 99);
-        Assert.Equal((4, 8), (world.WantedComputers[0], world.Ships.Count));
+        Assert.Equal((5, 8), (world.Ships.Count(s => s.Side == 0), world.Ships.Count));
         var second = world.AddShip()!;
         Assert.Equal((8, 6), (world.Ships.Count, world.Ships.Count(world.IsComputer)));
 

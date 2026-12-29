@@ -3,8 +3,9 @@ using Asteroids.Server.Game;
 
 namespace Asteroids.Server;
 
-/// <summary>One line in the list of games on the start screen.</summary>
-public sealed record GameSummary(string Code, string Host, WorldSize Size, Difficulty Difficulty, int Players, int Computers, int MaxPlayers);
+/// <summary>One line in the list of games on the start screen. Host is the nickname of its first player, which can be empty.
+/// Computers is null without computer ships, and StartsIn is in seconds, or null when the game has started.</summary>
+public sealed record GameSummary(string Code, string Host, WorldSize Size, Difficulty? Computers, int Players, int MaxPlayers, int? StartsIn);
 
 /// <param name="Address">Where others on the network reach the server, or null when only this computer can.</param>
 public sealed record ServerAddress(string? Address);
@@ -33,9 +34,21 @@ public sealed class Lobby(MatchRules rules, ServerAddress server, HighScores sco
             do code = new string(Random.Shared.GetItems<char>(Letters, 4));
             while (_games.Exists(g => g.Code == code));
 
-            var game = new RunningGame(code, name, options, rules, server.Address, scores);
+            var game = new RunningGame(code, options, rules, server.Address, scores);
             _games.Add(game);
             return (game, game.Join(0, name)!);
+        }
+    }
+
+    /// <summary>Joins the game that waits with the most players, or makes a new one when none waits.</summary>
+    public (RunningGame Game, Player Player)? FindOrCreate(GameOptions options, string name)
+    {
+        lock (_lock)
+        {
+            var waiting = _games.Select(g => (Game: g, About: g.Summarize())).Where(g => g.About is { StartsIn: not null, Players: > 0 }).OrderByDescending(g => g.About.Players);
+            foreach (var (game, _) in waiting)
+                if (game.Join(null, name) is { } player) return (game, player);
+            return Create(options, name);
         }
     }
 

@@ -40,8 +40,8 @@ public sealed class HighScoresTests : IDisposable
     public void Players_are_scored_once_for_each_match_whether_it_ends_or_they_leave_and_computers_never()
     {
         var scores = new HighScores(null);
-        var lobby = new Lobby(new MatchRules { Opening = 0.1, Length = 1, Results = 1 }, new ServerAddress(null), scores);
-        var (game, ann) = lobby.Create(new(WorldSize.Medium, Difficulty.Hard, 1, 1), "Ann")!.Value;
+        var lobby = new Lobby(new MatchRules { Waiting = 0, Opening = 0.1, Length = 1, Results = 1 }, new ServerAddress(null), scores);
+        var (game, ann) = lobby.Create(new(WorldSize.Medium, 2, Difficulty.Hard), "Ann")!.Value;
         var bo = game.Join(null, "Bo")!;
         void Advance(double seconds) { for (var i = 0; i < seconds * RunningGame.TickRate; i++) lobby.Advance(); }
 
@@ -53,6 +53,6 @@ public sealed class HighScoresTests : IDisposable
         Advance(1.2); // The match ends.
         game.Leave(ann); // During the results.
         Assert.Equal([("Ann", 500), ("Bo", 300)], scores.List().Select(s => (s.Name, s.Score)));
-        Assert.Equal((WorldSize.Medium, Difficulty.Hard, game.Code, 1), (scores.List()[0].Size, scores.List()[0].Difficulty, scores.List()[0].Game, scores.List()[0].Match));
+        Assert.Equal((WorldSize.Medium, (Difficulty?)Difficulty.Hard, game.Code, 1), (scores.List()[0].Size, scores.List()[0].Difficulty, scores.List()[0].Game, scores.List()[0].Match));
     }
 }

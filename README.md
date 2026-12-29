@@ -1,6 +1,6 @@
 # Asteroids-2026
 
-A multiplayer Asteroids game for the browser with a C# server. The start screen lists the games that people play now, and starts new ones in a small, medium or large world. Each game has up to 8 ships in a wrapping world. Ships that collide bounce off each other and lose health, more the harder they hit. Pick your color under "Game" in the top right corner. There are three ships, and the tougher they are, the bigger and slower. Shots cost 10 health each. Rocks arrive in waves and split into smaller ones when they break. Breaking rocks and destroying ships gives points, and rocks can leave coins and power-ups: fly over them to take them. A destroyed ship loses half its coins and its extra weapons.
+A multiplayer Asteroids game for the browser with a C# server. On the start screen you join a game or make a new one, in a small, medium or large world and with 1 to 4 ships in each team. Each game has up to 8 ships in a wrapping world. Ships that collide bounce off each other and lose health, more the harder they hit. Pick your color under "Game" in the top right corner. There are three ships, and the tougher they are, the bigger and slower. Shots cost 10 health each. Rocks arrive in waves and split into smaller ones when they break. Breaking rocks and destroying ships gives points, and rocks can leave coins and power-ups: fly over them to take them. A destroyed ship loses half its coins and its extra weapons.
 
 | Key | Weapon | One power-up holds |
 | --- | --- | --- |
@@ -12,9 +12,11 @@ A multiplayer Asteroids game for the browser with a C# server. The start screen 
 
 Other power-ups give you 25, 50 or 100 shield or health, up to your ship's maximum. If it doesn't all fit, it is saved, up to three of each. Q uses saved health and E saved shield, and they are lost with the ship. The first waves only drop small ones and simple weapons, and later waves drop better ones. P or a click makes the stats panel smaller. 
 
-There are two teams, the Comets and the Meteors. New players join the smaller one, and "Game" in the top right corner changes it. Opponents have a small diamond over them and teammates a small triangle, both in the color of their team. Teammates can't hurt each other, so put everyone in one team to play together against the rocks.
+There are two teams, the Comets and the Meteors. New players join the one with fewer players. You can change in the waiting room, or later under "Game" in the top right corner, as long as the other team has room. Opponents have a small diamond over them and teammates a small triangle, both in the color of their team. Teammates can't hurt each other, so put everyone in one team to play together against the rocks.
 
-Playing alone? Choose computer ships when you start a game, or change them later under "Game", and pick easy, moderate or hard. They make room when more players join.
+Computer ships take the places that no player has: easy, moderate, hard or none at all, which you can also change later under "Game". A player who joins takes the place of one, and when a player leaves, a computer ship is back.
+
+A new game waits 30 seconds for others before its first match. It is in the list on the start screen meanwhile, and "Find a game" there joins one that waits. Whoever made the game can start it at once with "Start now". It also starts at once when players have all places. To wait for longer, set for example `"Match": { "Waiting": 60 }` in `server/appsettings.json`.
 
 Each team has a home base in its half of the world. The house at the edge of your screen points to yours. You start there, and come back there when you are destroyed. Nothing can hurt you inside it, but you can't fire from there. Slow down and press B, or click the base, to buy weapons, a shield, repairs or a bigger ship. Bought ships are kept when you are destroyed.
 

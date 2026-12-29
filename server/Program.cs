@@ -37,7 +37,7 @@ app.MapGet("/highscores", (HttpContext context, HighScores scores) =>
     return Results.Json(scores.List(), Json.Options);
 });
 
-// "?game=" joins a game, and without it a new one starts.
+// "?game=" joins a game, "?find=1" any game that waits for players, and otherwise a new one is made.
 app.Map("/ws", async (HttpContext context, Lobby lobby, IHostApplicationLifetime lifetime) =>
 {
     // Browsers let any website open a WebSocket to this computer, so only accept our own page.
@@ -60,7 +60,12 @@ app.Map("/ws", async (HttpContext context, Lobby lobby, IHostApplicationLifetime
         else if (game.Join(Number("team"), name) is not { } player) refusal = "full";
         else place = (game, player);
     }
-    else if ((place = lobby.Create(GameOptions.From(Number("size"), Number("difficulty"), Number("teammates"), Number("opponents")), name)) is null) refusal = "busy";
+    else
+    {
+        var options = GameOptions.From(Number("size"), Number("teamSize"), Number("computers"));
+        place = Number("find") == 1 ? lobby.FindOrCreate(options, name) : lobby.Create(options, name);
+        if (place is null) refusal = "busy";
+    }
 
     if (place is var (joined, me)) await PlayerConnection.RunAsync(socket, joined, me, lifetime.ApplicationStopping);
     else await socket.CloseAsync(System.Net.WebSockets.WebSocketCloseStatus.PolicyViolation, refusal, lifetime.ApplicationStopping);

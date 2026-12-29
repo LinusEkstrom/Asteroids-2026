@@ -39,20 +39,37 @@ export function forgetTeam(): void {
   sessionStorage.removeItem(TEAM_KEY);
 }
 
+/** Comes back to this team after the page is loaded again. */
+export function saveTeam(team: number): void {
+  sessionStorage.setItem(TEAM_KEY, String(team));
+}
+
 export const DIFFICULTIES = ['Easy', 'Moderate', 'Hard'];
-/** Ships in the whole game, as in server/Game/World.cs. */
-const MAX_SHIPS = 8;
 
 export interface SettingsActions {
   name: (name: string) => void;
   change: (settings: Settings) => void;
   team: (team: number) => void;
-  computers: (wanted: { team: number; count: number } | { difficulty: number }) => void;
+  /** From 0, easy, or null for none. */
+  computers: (difficulty: number | null) => void;
 }
 
 /** "localhost" means something else on every computer, so others need the network address. */
 export function linkTo(code: string, address: string | null): string {
   return `${isLocal(location.href) && address ? address : location.origin}/?game=${code}`;
+}
+
+/** Makes a button copy what is in a text field. */
+export function copyFrom(field: HTMLInputElement, copy: HTMLButtonElement): void {
+  copy.onclick = async () => {
+    // Pages from another computer aren't allowed to use the clipboard directly, but copying a selection works.
+    field.select();
+    const copied = await navigator.clipboard?.writeText(field.value).then(() => true, () => false) || document.execCommand('copy');
+    copy.textContent = copied ? 'Copied' : 'Press Ctrl+C';
+    setTimeout(() => { copy.textContent = 'Copy'; }, 2000);
+    if (copied) copy.focus();
+    copy.blur();
+  };
 }
 
 function isLocal(url: string): boolean {
@@ -65,11 +82,9 @@ export class SettingsPanel {
   private readonly panel = document.querySelector<HTMLElement>('#settings')!;
   private readonly colors: HTMLButtonElement[];
   private readonly teams: HTMLButtonElement[];
-  private readonly computers: { fewer: HTMLButtonElement; count: HTMLElement; more: HTMLButtonElement }[];
   private readonly difficulties: HTMLButtonElement[];
   private readonly name = document.querySelector<HTMLInputElement>('#name')!;
   private readonly link = document.querySelector<HTMLInputElement>('#link')!;
-  private wanted: number[] = [0, 0];
   private shown = '';
 
   constructor(actions: SettingsActions, sound: Sound) {
@@ -102,27 +117,11 @@ export class SettingsPanel {
     });
     this.teams = TEAMS.map((team, i) => {
       const element = button('#teams', () => {
-        sessionStorage.setItem(TEAM_KEY, String(i));
+        saveTeam(i);
         actions.team(i);
       });
       element.style.color = team.color;
       return element;
-    });
-    this.computers = TEAMS.map((team, i) => {
-      const name = document.createElement('span');
-      const count = document.createElement('b');
-      name.textContent = team.name;
-      name.style.color = team.color;
-      document.querySelector('#computers')!.append(name);
-      const add = (step: number, label: string) => {
-        const element = button('#computers', () => actions.computers({ team: i, count: this.wanted[i]! + step }));
-        element.textContent = step > 0 ? '+' : '−';
-        element.setAttribute('aria-label', `${label} in the ${team.name}`);
-        return element;
-      };
-      const fewer = add(-1, 'One computer ship fewer');
-      document.querySelector('#computers')!.append(count);
-      return { fewer, count, more: add(1, 'One computer ship more') };
     });
     this.name.value = savedName();
     this.name.onchange = () => {
@@ -130,20 +129,11 @@ export class SettingsPanel {
       actions.name(this.name.value.trim());
     };
     this.name.onkeydown = (e) => { if (e.key === 'Enter') this.name.blur(); };
-    const copy = document.querySelector<HTMLButtonElement>('#copy')!;
-    copy.onclick = async () => {
-      // Pages from another computer aren't allowed to use the clipboard directly, but copying a selection works.
-      this.link.select();
-      const copied = await navigator.clipboard?.writeText(this.link.value).then(() => true, () => false) || document.execCommand('copy');
-      copy.textContent = copied ? 'Copied' : 'Press Ctrl+C';
-      setTimeout(() => { copy.textContent = 'Copy'; }, 2000);
-      if (copied) copy.focus();
-      copy.blur();
-    };
+    copyFrom(this.link, document.querySelector<HTMLButtonElement>('#copy')!);
     document.querySelector<HTMLButtonElement>('#leave')!.onclick = () => { location.href = location.pathname; };
     this.addSound(sound);
-    this.difficulties = DIFFICULTIES.map((name, i) => {
-      const element = button('#difficulty', () => actions.computers({ difficulty: i }));
+    this.difficulties = ['None', ...DIFFICULTIES].map((name, i) => {
+      const element = button('#difficulty', () => actions.computers(i === 0 ? null : i - 1));
       element.textContent = name;
       return element;
     });
@@ -203,8 +193,8 @@ export class SettingsPanel {
   }
 
   /** Shows which color and team are yours, and what other players have. */
-  update({ ships, computers, difficulty }: State, own: ShipState): void {
-    const state = JSON.stringify([own.color, own.side, ships.map((s) => [s.color, s.side, s.computer]), computers, difficulty]);
+  update({ ships, room }: State, own: ShipState): void {
+    const state = JSON.stringify([own.color, own.side, ships.map((s) => [s.color, s.side, s.computer]), room.teamSize, room.computers]);
     if (state === this.shown) return;
     this.shown = state;
 
@@ -217,18 +207,11 @@ export class SettingsPanel {
       button.setAttribute('aria-pressed', String(i === own.color));
     });
     this.teams.forEach((button, i) => {
-      const count = ships.filter((s) => s.side === i).length;
-      button.textContent = `${TEAMS[i]!.name} (${count})`;
+      const players = ships.filter((s) => s.side === i && !s.computer).length;
+      button.textContent = `${TEAMS[i]!.name} (${players} of ${room.teamSize})`;
+      button.disabled = i !== own.side && players >= room.teamSize;
       button.setAttribute('aria-pressed', String(i === own.side));
     });
-    this.wanted = computers;
-    const players = ships.filter((s) => !s.computer).length;
-    const full = players + computers[0]! + computers[1]! >= MAX_SHIPS;
-    this.computers.forEach(({ fewer, count, more }, i) => {
-      count.textContent = String(computers[i]);
-      fewer.disabled = computers[i] === 0;
-      more.disabled = full;
-    });
-    this.difficulties.forEach((button, i) => button.setAttribute('aria-pressed', String(i === difficulty)));
+    this.difficulties.forEach((button, i) => button.setAttribute('aria-pressed', String(i === (room.computers ?? -1) + 1)));
   }
 }

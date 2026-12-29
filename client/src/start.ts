@@ -4,33 +4,36 @@ import { fetchScores, showScores } from './scores.ts';
 import { Space } from './space.ts';
 import { viewFor } from './view.ts';
 
-/** size and difficulty go from 0, small and easy, to 2. The rest are numbers of computer ships. */
-export interface NewGame { size: number; difficulty: number; opponents: number; teammates: number }
+/** size goes from 0, small, to 2, and computers from 0, none, and 1, easy, to 3. */
+export interface NewGame { size: number; teamSize: number; computers: number }
+/** A new game, the code of one to join, or any game that waits for players. */
+export type Choice = NewGame | string | (NewGame & { find: 1 });
 
 export const SIZES = ['Small', 'Medium', 'Large'];
 const STORAGE_KEY = 'asteroids.newGame';
-const MAX_SHIPS = 8;
-const REFRESH_MS = 2000;
+const MAX_TEAM = 4;
+const REFRESH_MS = 1000;
 
-/** One computer ship on each side, unless you chose something else last time. */
+/** Two easy ships in each team, unless you chose something else last time. */
 export function readChoice(saved: string | null): NewGame {
-  const choice: NewGame = { size: 0, difficulty: 0, opponents: 1, teammates: 1 };
+  const choice: NewGame = { size: 0, teamSize: 2, computers: 1 };
   try {
     const old = JSON.parse(saved ?? '{}');
-    for (const [key, most] of [['size', 2], ['difficulty', 2], ['opponents', MAX_SHIPS - 1], ['teammates', MAX_SHIPS - 1]] as const) {
-      if (Number.isInteger(old[key]) && old[key] >= 0 && old[key] <= most) choice[key] = old[key];
+    for (const [key, least, most] of [['size', 0, 2], ['teamSize', 1, MAX_TEAM], ['computers', 0, 3]] as const) {
+      if (Number.isInteger(old[key]) && old[key] >= least && old[key] <= most) choice[key] = old[key];
     }
-    if (choice.opponents + choice.teammates > MAX_SHIPS - 1) choice.teammates = MAX_SHIPS - 1 - choice.opponents;
   } catch { /* Nonsense was saved, so use the usual choice. */ }
   return choice;
 }
 
-/** The heading and the details of a game in the list. */
-export function describeGame(game: GameSummary): { title: string; details: string } {
-  const count = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`;
+/** The texts for a game in the list. */
+export function describeGame(game: GameSummary): { title: string; details: string; action: string } {
+  const team = game.maxPlayers / 2;
   return {
     title: game.host ? `${game.host}'s game` : `Game ${game.code}`,
-    details: [`${SIZES[game.size]} world`, DIFFICULTIES[game.difficulty], count(game.players, 'player'), ...(game.computers ? [count(game.computers, 'computer ship')] : [])].join(' · '),
+    details: [`${SIZES[game.size]} world`, `${team} against ${team}`, game.computers === null ? 'no computer ships' : `${DIFFICULTIES[game.computers]!.toLowerCase()} computer ships`,
+      `${game.players} of ${game.maxPlayers} players`].join(' · '),
+    action: game.players >= game.maxPlayers ? 'Full' : game.startsIn === null ? 'Join, already started' : `Join, starts in ${game.startsIn}`,
   };
 }
 
@@ -40,16 +43,16 @@ export class StartScreen {
   private readonly name = document.querySelector<HTMLInputElement>('#start-name')!;
   private readonly games = document.querySelector<HTMLElement>('#games')!;
   private readonly choice = readChoice(localStorage.getItem(STORAGE_KEY));
-  private readonly choose: (choice: NewGame | string) => void;
+  private readonly choose: (choice: Choice) => void;
   private readonly space = new Space({ width: 3200, height: 1800 });
   private timer = 0;
-  private shown = '';
+  private shown: string | null = null;
 
-  /** @param choose Gets a new game to start, or the code of one to join. */
-  constructor(choose: (choice: NewGame | string) => void) {
+  /** @param choose Gets what to play. */
+  constructor(choose: (choice: Choice) => void) {
     this.choose = choose;
-    const updates = [this.addChoices('#start-size', SIZES, 'size'), this.addChoices('#start-difficulty', DIFFICULTIES, 'difficulty'),
-      this.addStepper('#start-opponents', 'opponents', 'against you'), this.addStepper('#start-teammates', 'teammates', 'on your team')];
+    const updates = [this.addChoices('#start-size', SIZES, 'size'), 
+      this.addChoices('#start-team', ['1', '2', '3', '4'], 'teamSize', 1), this.addChoices('#start-computers', ['None', ...DIFFICULTIES], 'computers')];
     this.update = () => {
       for (const update of updates) update();
     };
@@ -59,6 +62,7 @@ export class StartScreen {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(this.choice));
       this.leave({ ...this.choice });
     };
+    document.querySelector<HTMLButtonElement>('#find-button')!.onclick = () => this.leave({ ...this.choice, find: 1 });
   }
 
   private readonly update: () => void;
@@ -72,7 +76,7 @@ export class StartScreen {
     document.querySelector('#start-message')!.textContent = message;
     this.name.value = savedName();
     if (!this.name.value) this.name.focus();
-    this.shown = '';
+    this.shown = null;
     clearTimeout(this.timer);
     void this.refresh();
     void fetchScores().then((scores) => showScores('#start-scores', scores));
@@ -89,7 +93,7 @@ export class StartScreen {
     this.space.draw(ctx, { x: (now * 0.05) % 3200, y: (now * 0.015) % 1800 }, view, now);
   }
 
-  private leave(choice: NewGame | string): void {
+  private leave(choice: Choice): void {
     clearTimeout(this.timer);
     saveName(this.name.value.trim());
     this.root.hidden = true;
@@ -109,68 +113,48 @@ export class StartScreen {
   }
 
   private list(games: GameSummary[] | null): void {
-    const content = JSON.stringify(games);
-    if (content === this.shown) return;
-    this.shown = content;
-    if (!games?.length) {
-      const text = document.createElement('small');
-      text.textContent = games ? 'Nobody is playing right now. Games show up here as soon as someone starts one.' : "Can't reach the server. Trying again…";
-      this.games.replaceChildren(text);
-      return;
-    }
-    // Keep the keyboard on the same game when the list changes.
-    const focused = (document.activeElement as HTMLElement | null)?.dataset.code;
-    this.games.replaceChildren(...games.map((game) => {
-      const { title, details } = describeGame(game);
-      const button = document.createElement('button');
-      const full = game.players >= game.maxPlayers;
-      for (const [tag, text] of [['b', title], ['small', details], ['span', full ? 'Full' : 'Join']] as const) {
-        const part = document.createElement(tag);
-        part.textContent = text;
-        button.append(part);
+    // Countdowns change every second, so keep the buttons, or a click could miss.
+    const content = games ? games.map((g) => g.code).join() : 'unreachable';
+    if (content !== this.shown) {
+      this.shown = content;
+      if (games?.length) this.games.replaceChildren(...games.map((game) => this.buttons.get(game.code) ?? this.addGame(game.code)));
+      else {
+        const text = document.createElement('small');
+        text.textContent = games ? 'Nobody is playing right now. Games show up here as soon as someone makes one.' : "Can't reach the server. Trying again…";
+        this.games.replaceChildren(text);
       }
-      button.type = 'button';
-      button.disabled = full;
-      button.dataset.code = game.code;
-      button.onclick = () => this.leave(game.code);
-      return button;
-    }));
-    if (focused) this.games.querySelector<HTMLElement>(`[data-code="${CSS.escape(focused)}"]`)?.focus();
+    }
+    for (const game of games ?? []) {
+      const { title, details, action } = describeGame(game);
+      const button = this.buttons.get(game.code)!;
+      [title, details, action].forEach((text, i) => { button.children[i]!.textContent = text; });
+      button.disabled = game.players >= game.maxPlayers;
+    }
   }
 
-  private addChoices(parent: string, names: string[], key: 'size' | 'difficulty'): () => void {
+  private readonly buttons = new Map<string, HTMLButtonElement>();
+
+  private addGame(code: string): HTMLButtonElement {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.append(...['b', 'small', 'span'].map((tag) => document.createElement(tag)));
+    button.onclick = () => this.leave(code);
+    this.buttons.set(code, button);
+    return button;
+  }
+
+  private addChoices(parent: string, names: string[], key: keyof NewGame, first = 0): () => void {
     const buttons = names.map((name, i) => {
       const button = document.createElement('button');
       button.type = 'button';
       button.textContent = name;
       button.onclick = () => {
-        this.choice[key] = i;
+        this.choice[key] = i + first;
         this.update();
       };
       return button;
     });
     document.querySelector(parent)!.append(...buttons);
-    return () => buttons.forEach((button, i) => button.setAttribute('aria-pressed', String(i === this.choice[key])));
-  }
-
-  private addStepper(parent: string, key: 'opponents' | 'teammates', where: string): () => void {
-    const step = (by: number) => {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.textContent = by > 0 ? '+' : '−';
-      button.setAttribute('aria-label', `One computer ship ${by > 0 ? 'more' : 'fewer'} ${where}`);
-      button.onclick = () => {
-        this.choice[key] += by;
-        this.update();
-      };
-      return button;
-    };
-    const [fewer, count, more] = [step(-1), document.createElement('b'), step(1)];
-    document.querySelector(parent)!.append(fewer, count, more);
-    return () => {
-      count.textContent = String(this.choice[key]);
-      fewer.disabled = this.choice[key] === 0;
-      more.disabled = this.choice.opponents + this.choice.teammates >= MAX_SHIPS - 1;
-    };
+    return () => buttons.forEach((button, i) => button.setAttribute('aria-pressed', String(i + first === this.choice[key])));
   }
 }

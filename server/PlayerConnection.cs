@@ -57,7 +57,9 @@ public static class PlayerConnection
             else if (message is { Type: "team", Team: { } team })
                 game.ChangeTeam(player, team);
             else if (message?.Type == "computers")
-                game.SetComputers(message.Team, message.Count, message.Difficulty);
+                game.SetComputers(message.Difficulty is { } wanted ? (Difficulty)Math.Clamp(wanted, 0, 2) : null);
+            else if (message?.Type == "start")
+                game.StartNow(player);
             else if (message is { Type: "buy", Item: { } item })
                 game.Buy(player, (ShopItem)item);
             else if (message is { Type: "use", Item: { } kind })

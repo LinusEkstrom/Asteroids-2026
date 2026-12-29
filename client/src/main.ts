@@ -4,10 +4,11 @@ import { Panel, SAVED_KINDS, type SavedKind, whyNot } from './panel.ts';
 import type { Input, MatchState, Settings, ShipState, State, Welcome } from './protocol.ts';
 import { clock, Renderer } from './render.ts';
 import { Results } from './results.ts';
+import { WaitingRoom } from './room.ts';
 import { Shop } from './shop.ts';
 import { Sound } from './sound.ts';
 import { forgetTeam, savedName, savedSettings, savedTeam, SettingsPanel } from './settings.ts';
-import { type NewGame, StartScreen } from './start.ts';
+import { type Choice, StartScreen } from './start.ts';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
 const status = document.querySelector<HTMLElement>('#status')!;
@@ -21,8 +22,8 @@ let game: { id: number; world: Welcome; buffer: StateBuffer; renderer: Renderer;
 /** The game in the address of the page, or null for the start screen. */
 const codeInAddress = () => new URLSearchParams(location.search).get('game');
 
-/** Joins the game in the address, or starts a new one. */
-function connect(newGame: NewGame | null = null): void {
+/** Joins the game in the address, makes a new one, or finds one that waits for players. */
+function connect(newGame: Exclude<Choice, string> | null = null): void {
   const wanted = new URLSearchParams({ name: savedName() });
   if (newGame) for (const [key, value] of Object.entries(newGame)) wanted.set(key, String(value));
   else {
@@ -61,12 +62,13 @@ function connect(newGame: NewGame | null = null): void {
       const own = message.ships.find((s) => s.id === game?.id);
       if (own) {
         const home = message.bases[own.side]!;
-        showNotice(own, message.match);
+        showNotice(own, message);
         panel.update(message.ships, own, message.wave, home);
         settingsPanel.update(message, own);
         shop.update(own, message.match.baseSales ? home : null);
+        room.update(message, own, game.world);
         results.update(message.match, message.ships, own, message.wave, game.world.code);
-        if (message.match.phase === 0 && isNewMatch && document.querySelector<HTMLElement>('#settings')!.hidden) shop.open();
+        if (message.match.phase === 0 && message.room.startsIn === null && (isNewMatch || before!.room.startsIn !== null) && document.querySelector<HTMLElement>('#settings')!.hidden) shop.open();
         else if (message.match.phase === 2) shop.close();
         if (before && !isNewMatch) tellAbout(before.match, message.match);
       }
@@ -80,6 +82,7 @@ function connect(newGame: NewGame | null = null): void {
     panel.hide();
     shop.close();
     results.hide();
+    room.hide();
     sound.stop();
     notice.textContent = '';
     const refusal = REFUSALS[event.reason];
@@ -104,7 +107,8 @@ function showStart(message = ''): void {
   start.show(message);
 }
 
-function statusFor({ match, wave, nextWaveIn }: State): string {
+function statusFor({ match, wave, nextWaveIn, room }: State): string {
+  if (room.startsIn !== null) return '';
   if (match.phase === 0) return `The match starts in ${Math.ceil(match.left)}`;
   if (match.phase === 2) return '';
   return `${wave === 0 ? 'Rocks are coming' : `Wave ${wave}`} · next wave in ${clock(nextWaveIn)} · match ends in ${clock(match.left)}`;
@@ -118,8 +122,8 @@ function tellAbout(before: MatchState, now: MatchState): void {
   else if (before.baseSales && !now.baseSales) panel.say('No more shield or healing for bases');
 }
 
-function showNotice(own: ShipState, match: MatchState): void {
-  if (match.phase === 2) notice.textContent = '';
+function showNotice(own: ShipState, { match, room }: State): void {
+  if (match.phase === 2 || room.startsIn !== null) notice.textContent = '';
   else if (match.phase === 0) notice.textContent = shop.isOpen ? '' : 'Press B to buy something before the match starts';
   else if (own.health <= 0) notice.textContent = `Your ship was destroyed. Back in your base in ${Math.max(1, Math.ceil(own.respawnIn))}…`;
   else if (own.canShop) notice.textContent = shop.isOpen ? '' : 'Safe in your base. Press B or click it to shop';
@@ -166,9 +170,10 @@ const settingsPanel = new SettingsPanel({
   change: sendSettings,
   name: (name) => send({ type: 'name', name }),
   team: (team) => send({ type: 'team', team }),
-  computers: (wanted) => send({ type: 'computers', ...wanted }),
+  computers: (difficulty) => send({ type: 'computers', difficulty }),
 }, sound);
 const panel = new Panel(selectWeapon, useSaved);
+const room = new WaitingRoom({ start: () => send({ type: 'start' }), team: (team) => send({ type: 'team', team }) });
 const results = new Results(() => send({ type: 'ready' }));
 const shop = new Shop({
   buy: (item) => send({ type: 'buy', item }),
@@ -198,6 +203,7 @@ listenToKeyboard((changed) => {
 });
 
 function openShop(): void {
+  if (room.isOpen) return;
   if (!shop.toggle()) panel.say('Fly to your base and stop inside it to shop');
   // They share a corner of the screen.
   if (shop.isOpen) settingsPanel.show(false);

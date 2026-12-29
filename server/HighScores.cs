@@ -4,8 +4,9 @@ using Asteroids.Server.Game;
 namespace Asteroids.Server;
 
 /// <summary>What one player reached in one match. Name can be empty, and then the player goes by the color of the ship.
+/// Difficulty is null without computer ships.
 /// Game, Match and Ship tell a page which entries came from the match it just showed.</summary>
-public sealed record HighScore(string Name, int Color, int Score, int Kills, WorldSize Size, Difficulty Difficulty, DateTime When, string Game, int Match, int Ship);
+public sealed record HighScore(string Name, int Color, int Score, int Kills, WorldSize Size, Difficulty? Difficulty, DateTime When, string Game, int Match, int Ship);
 
 /// <summary>The best scores on this computer. They are kept in a file, so they are still there after a restart.</summary>
 /// <param name="file">Null keeps them in memory only.</param>

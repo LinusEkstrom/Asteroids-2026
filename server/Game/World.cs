@@ -122,17 +122,24 @@ public sealed class World(double width, double height, Random? random = null, Ma
         Phase != MatchPhase.Results && Shop.TryBuy(ship, item, BaseSales ? Bases[ship.Side] : null);
 
     /// <summary>
-    /// Adds a player to the wanted team, or else to the one with the fewest ships.
-    /// A computer ship makes room when the game is full. Returns null when there is none.
+    /// Adds a player to the wanted team if it has room, or else to the smaller one.
+    /// A computer ship makes room when there is no free place. Returns null when players have all places.
     /// </summary>
     public Ship? AddShip(int? wantedSide = null)
     {
-        if (_ships.Count >= MaxShips && !RemoveComputer(_pilots.Count(p => p.Ship.Side == 0) > _pilots.Count(p => p.Ship.Side == 1) ? 0 : 1))
+        if (!HasRoom(0) && !HasRoom(1)) return null;
+        // Computer ships in places that players can take don't make a team larger.
+        int SizeOf(int side) => !HasRoom(side) ? int.MaxValue : FillsPlaces ? PlayersIn(side) : _ships.Count(s => s.Side == side);
+        var side = wantedSide is 0 or 1 && HasRoom(wantedSide.Value) ? wantedSide.Value : SizeOf(0) <= SizeOf(1) ? 0 : 1;
+        if (FillsPlaces)
+        {
+            if (_ships.Count(s => s.Side == side) >= TeamSize) RemoveComputer(side);
+        }
+        else if (_ships.Count >= MaxShips && !RemoveComputer(_pilots.Count(p => p.Ship.Side == 0) > _pilots.Count(p => p.Ship.Side == 1) ? 0 : 1))
             return null;
 
         // The first player starts a new match, whatever was left of the last one.
         if (rules is not null && Players == 0) StartMatch(rules);
-        var side = wantedSide is 0 or 1 ? wantedSide.Value : _ships.Count(s => s.Side == 0) <= _ships.Count(s => s.Side == 1) ? 0 : 1;
         var ship = NewShip(side);
         FillWithComputers();
         return ship;
@@ -180,8 +187,30 @@ public sealed class World(double width, double height, Random? random = null, Ma
 
     public Difficulty Difficulty { get; private set; } = Difficulty.Easy;
 
-    /// <summary>How many computer ships each team should have. There can be fewer while players need the places.</summary>
-    public IReadOnlyList<int> WantedComputers => _wantedComputers;
+    /// <summary>The most players in a team.</summary>
+    public int TeamSize { get; private set; } = MaxShips;
+    /// <summary>Whether computer ships take the places that no player has.</summary>
+    public bool FillsPlaces { get; private set; }
+
+    /// <summary>Gives both teams the same number of places.</summary>
+    public void SetTeams(int size, bool fillPlaces)
+    {
+        TeamSize = Math.Clamp(size, 1, MaxShips / 2);
+        FillsPlaces = fillPlaces;
+        _wantedComputers[0] = _wantedComputers[1] = 0;
+        BalanceComputers();
+    }
+
+    private int PlayersIn(int side) => _ships.Count(s => s.Side == side && !IsComputer(s));
+    private bool HasRoom(int side) => PlayersIn(side) < TeamSize;
+    private int ComputersFor(int side) => FillsPlaces ? Math.Max(0, TeamSize - PlayersIn(side)) : _wantedComputers[side];
+
+    private void BalanceComputers()
+    {
+        for (var side = 0; side < 2; side++)
+            while (_pilots.Count(p => p.Ship.Side == side) > ComputersFor(side)) RemoveComputer(side);
+        FillWithComputers();
+    }
 
     public bool IsComputer(Ship ship) => _pilots.Exists(p => p.Ship == ship);
     private int Players => _ships.Count - _pilots.Count;
@@ -191,12 +220,12 @@ public sealed class World(double width, double height, Random? random = null, Ma
         if (Enum.IsDefined(difficulty)) Difficulty = difficulty;
     }
 
+    /// <summary>Sets how many computer ships a team has, for a world without a team size.</summary>
     public void SetComputers(int side, int count)
     {
         if (side is not (0 or 1)) return;
         _wantedComputers[side] = Math.Clamp(count, 0, Math.Max(0, MaxShips - Players - _wantedComputers[1 - side]));
-        while (_pilots.Count(p => p.Ship.Side == side) > _wantedComputers[side]) RemoveComputer(side);
-        FillWithComputers();
+        BalanceComputers();
     }
 
     private void FillWithComputers()
@@ -208,7 +237,7 @@ public sealed class World(double width, double height, Random? random = null, Ma
             added = false;
             for (var side = 0; side < 2; side++)
             {
-                if (_ships.Count >= MaxShips || _pilots.Count(p => p.Ship.Side == side) >= _wantedComputers[side]) continue;
+                if (_ships.Count >= MaxShips || _pilots.Count(p => p.Ship.Side == side) >= ComputersFor(side)) continue;
                 _pilots.Add(new ComputerPilot(NewShip(side), random ?? new Random(_nextId)));
                 added = true;
             }
@@ -496,8 +525,9 @@ public sealed class World(double width, double height, Random? random = null, Ma
     /// <summary>Changes team. The ship moves to the other base and keeps what it has, damage included.</summary>
     public void ChangeSide(Ship ship, int side)
     {
-        if (side == ship.Side || side is not (0 or 1)) return;
+        if (side == ship.Side || side is not (0 or 1) || !HasRoom(side)) return;
         ship.Side = side;
         if (ship.Alive) PlaceInBase(ship);
+        if (FillsPlaces) BalanceComputers();
     }
 }

@@ -6,6 +6,9 @@ public enum MatchPhase { Opening, Playing, Results }
 /// <summary>What makes a match short or long, and a base weak or strong. Times are in seconds, counted from the end of the opening.</summary>
 public sealed record MatchRules
 {
+    /// <summary>In the waiting room of a new game, so that others can join before the first match. 0 starts at once.</summary>
+    public double Waiting { get; init; } = 30;
+
     public double Opening { get; init; } = 15;
     public int StartCoins { get; init; } = 30;
 

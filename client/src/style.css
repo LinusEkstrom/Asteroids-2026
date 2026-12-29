@@ -56,11 +56,6 @@ button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 #teams button, #difficulty button, #tracks button, #mute { flex: 1; padding: 8px 0; font-weight: 600; background: rgba(255, 255, 255, 0.05); border: 1px solid transparent; border-radius: 8px; }
 #teams button[aria-pressed='true'], #difficulty button[aria-pressed='true'], #tracks button[aria-pressed='true'], #mute[aria-pressed='true'] { border-color: currentColor; }
 #panel-players li.team { margin-top: 6px; font-weight: 600; }
-#computers { display: grid; grid-template-columns: 1fr 30px 24px 30px; align-items: center; gap: 6px; margin-bottom: 10px; }
-#computers span { font-weight: 600; }
-#computers b { text-align: center; font-variant-numeric: tabular-nums; }
-#computers button { height: 28px; padding: 0; background: rgba(255, 255, 255, 0.08); border: 0; border-radius: 6px; }
-#computers button:disabled { opacity: 0.35; cursor: default; }
 #settings { max-height: calc(100vh - 90px); overflow-y: auto; }
 #sound { display: grid; grid-template-columns: 60px 1fr; align-items: center; gap: 6px 10px; margin-bottom: 10px; }
 #sound input { width: 100%; margin: 0; accent-color: #6ff0c0; }
@@ -132,10 +127,6 @@ input[type='text']:focus { outline: 2px solid #6ff0c0; outline-offset: 0; }
 .choice > div { display: flex; gap: 8px; }
 .choice button { flex: 1; padding: 8px 0; font-weight: 600; background: rgba(255, 255, 255, 0.06); border: 1px solid transparent; border-radius: 8px; }
 .choice button[aria-pressed='true'] { color: #6ff0c0; border-color: #6ff0c0; }
-.choice .stepper button { flex: 0 0 40px; }
-.choice .stepper button:disabled { opacity: 0.35; cursor: default; }
-.stepper { align-items: center; }
-.stepper b { width: 24px; text-align: center; }
 #start-button { width: 100%; margin-top: 20px; padding: 13px 0; font-size: 17px; font-weight: 700; color: #06231a; background: #6ff0c0; border: 0; border-radius: 10px; }
 #start-button:hover { background: #8ff7d2; }
 .scores[hidden] { display: none; }
@@ -155,3 +146,31 @@ input[type='text']:focus { outline: 2px solid #6ff0c0; outline-offset: 0; }
 }
 /* In a low window only the best five and your own. */
 @media (max-height: 900px) { #results .scores tr:nth-child(n + 6):not(.own) { display: none; } }
+#find-button { width: 100%; margin-bottom: 10px; padding: 11px 0; font-weight: 700; color: #6ff0c0; background: rgba(111, 240, 192, 0.12); border: 1px solid #6ff0c0; border-radius: 10px; }
+#find-button:hover { background: rgba(111, 240, 192, 0.22); }
+#start-computers button, #difficulty button { flex: 1 1 auto; }
+#start .choice + small { display: block; margin-top: 10px; }
+/* The waiting room before the first match. */
+body.waiting #panel, body.waiting #help { display: none; }
+#room { position: fixed; top: 50%; left: 50%; width: 560px; max-width: calc(100vw - 28px); max-height: calc(100vh - 40px); overflow-y: auto; padding: 24px 26px; box-sizing: border-box; transform: translate(-50%, -50%); color: #d7e0ee; font: 15px system-ui, sans-serif; text-align: center; background: rgba(12, 18, 34, 0.94); border: 1px solid rgba(140, 165, 215, 0.4); border-radius: 14px; }
+#room[hidden], #room [hidden] { display: none; }
+#room h2 { margin: 0 0 6px; font-size: 26px; }
+#room-time { display: inline-block; min-width: 34px; color: #ffe38a; font-variant-numeric: tabular-nums; }
+#room p { position: static; margin: 0 0 16px; color: #9fb0cc; font-size: 14px; }
+#room-teams { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; text-align: left; }
+#room-teams > div { padding: 12px 14px; background: rgba(255, 255, 255, 0.04); border-radius: 10px; }
+#room h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 16px; }
+#room h3 svg { width: 12px; height: 12px; }
+#room ul { margin: 0; padding: 0; list-style: none; }
+#room li { padding: 6px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#room li.own { font-weight: 700; }
+#room li.open { color: #8b9ab5; }
+#room li i { display: inline-block; width: 11px; height: 11px; margin-right: 9px; box-sizing: border-box; border-radius: 50%; }
+#room li i:not([style]) { border: 1px dashed #8b9ab5; }
+#room button { padding: 9px 14px; font-weight: 600; background: rgba(255, 255, 255, 0.07); border: 1px solid transparent; border-radius: 8px; }
+#room button:hover:enabled { border-color: #6ff0c0; }
+#room button:disabled { opacity: 0.45; cursor: default; }
+#room-teams button { width: 100%; margin-top: 8px; font-size: 14px; }
+#room #room-start { width: 100%; margin-top: 16px; padding: 13px 0; font-size: 17px; font-weight: 700; color: #06231a; background: #6ff0c0; }
+#room .copy { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; margin: 16px 0 12px; }
+#room-link { min-width: 0; padding: 9px 10px; color: inherit; font: 14px system-ui, sans-serif; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(140, 165, 215, 0.35); border-radius: 8px; }
