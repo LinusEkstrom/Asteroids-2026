@@ -89,7 +89,7 @@ public class BaseGunTests
 
         PutComet(700);
         Run(1.5); // The laser hits at once, and only at this distance.
-        Assert.Equal(70, _comet.Health);
+        Assert.Equal(60, _comet.Health);
         Assert.All(_world.Beams, beam => Assert.Equal(_target.Color, beam.Color));
         _target.Reset();
         Assert.Equal(1, _target.Gun.Level);
@@ -115,39 +115,34 @@ public class BaseGunTests
         Assert.Equal(100, _comet.Health);
     }
 
-    /// <summary>Flies back and forth past a base for a minute, and returns the share of its shots that hit.</summary>
-    private static double HitRate(Difficulty difficulty, int level, double speed)
+    /// <summary>Fires at a ship that flies straight for ten minutes. Returns the share of shots that would hit it, and the damage they would do.</summary>
+    private static (double Rate, double Damage) Practice(Difficulty difficulty, int level)
     {
-        var world = new World(3200, 1800, new Random(5), new MatchRules { Opening = 0, BaseSafe = 0 });
-        var ship = world.AddShip(0)!;
-        world.AddShip(1);
-        world.SetDifficulty(difficulty);
-        for (var i = 1; i < level; i++) world.Bases[1].Gun.Upgrade();
-        var (fired, hit, x, way) = (0, 0, 2400.0, 1);
-        for (var i = 0; i < 60 / Tick; i++)
+        var random = new Random(5);
+        var gun = new BaseGun();
+        for (var i = 1; i < level; i++) gun.Upgrade();
+        var (fired, hits) = (0, 0);
+        const double distance = 400, speed = 200;
+        var flight = gun.Class.Shot is { } shot ? (distance - HomeBase.Size) / ShotClass.Of(shot).Speed : 0;
+        for (var i = 0; i < 600 / Tick; i++)
         {
-            x += way * speed * Tick;
-            if (Math.Abs(x - 2400) > 300) way = -way;
-            (ship.X, ship.Y, ship.VelocityX, ship.VelocityY, ship.InBase) = (x, 1300, way * speed, 0, false);
-            world.Step(Tick);
-            foreach (var shot in world.Shots) if (shot.Owner is null && shot.Age == 0) fired++;
-            foreach (var beam in world.Beams) if (beam.Age == 0) fired++;
-            if (ship.Health < ship.MaxHealth) hit++;
-            ship.Heal(1000);
+            if (gun.Step(Tick, (distance, 0, 0, speed), difficulty, random) is not { } angle) continue;
+            fired++;
+            if (Math.Abs(distance * Math.Tan(angle) - speed * flight) < 30) hits++;
         }
-        return (double)hit / fired;
+        return ((double)hits / fired, hits * gun.Class.Damage);
     }
 
     [Fact]
-    public void Guns_are_better_on_harder_levels_and_can_be_dodged_on_easy()
+    public void Guns_hit_more_and_harder_with_each_step_and_on_harder_levels()
     {
-        foreach (var level in new[] { 1, 3, 4 })
+        var results = Enumerable.Range(1, GunClass.Best).Select(level => Enum.GetValues<Difficulty>().Select(d => Practice(d, level)).ToList()).ToList();
+        foreach (var row in results) output.WriteLine($"near {string.Join(", ", row.Select(r => $"{r.Rate:0.00} hit {r.Damage:0} damage"))}");
+        for (var level = 0; level < GunClass.Best; level++)
         {
-            var rates = Enum.GetValues<Difficulty>().Select(d => (Moving: HitRate(d, level, 250), Still: HitRate(d, level, 0))).ToList();
-            output.WriteLine($"near gun {level}: {string.Join(", ", rates.Select(r => $"{r.Moving:0.00} moving {r.Still:0.00} still"))}");
-            Assert.True(rates[0].Still < rates[2].Still);
-            Assert.True(rates[0].Moving < rates[2].Moving);
-            Assert.True(rates[0].Moving < 0.35);
+            foreach (var d in Enum.GetValues<Difficulty>()) Assert.Equal(GunSkill.AccuracyOf(d, level + 1), results[level][(int)d].Rate, 0.08);
+            Assert.True(results[level][0].Damage < results[level][1].Damage && results[level][1].Damage < results[level][2].Damage);
+            if (level > 0) Assert.All(results[level].Zip(results[level - 1]), pair => Assert.True(pair.First.Damage > pair.Second.Damage));
         }
     }
 }

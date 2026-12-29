@@ -20,9 +20,9 @@ export const ITEMS: { name: string; what: string; level?: number; part?: 'base' 
 /** The guns of a base, in the order of GunClass in server/Game/BaseGun.cs. Every base starts with the first. */
 export const GUNS = [
   { name: 'Basic gun', what: '' },
-  { name: 'Fast gun', what: 'twice as fast' },
-  { name: 'Heavy gun', what: 'reaches farther' },
-  { name: 'Laser gun', what: 'hard to dodge' },
+  { name: 'Fast gun', what: 'faster, stronger' },
+  { name: 'Heavy gun', what: 'aims better' },
+  { name: 'Laser gun', what: 'rarely misses' },
 ];
 /** Weapons are bought with the same key that chooses them, so the first item is on 2. */
 const FIRST_KEY = 2;

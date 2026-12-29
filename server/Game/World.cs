@@ -351,7 +351,7 @@ public sealed class World(double width, double height, Random? random = null, Ma
         var rock = OnlySide is null ? null : _rocks.Where(r => r.Alive && Away(r) < rockRange).MinBy(Away);
         (double, double, double, double)? target = opponent is not null ? Seen(opponent, opponent.VelocityX, opponent.VelocityY)
             : rock is not null ? Seen(rock, rock.VelocityX, rock.VelocityY) : null;
-        if (gun.Step(seconds, target, GunSkill.Of(Difficulty), random) is not { } angle) return;
+        if (gun.Step(seconds, target, Difficulty, random) is not { } angle) return;
 
         var (dirX, dirY) = (Math.Cos(angle), Math.Sin(angle));
         const double muzzle = HomeBase.Size + 10;
@@ -359,13 +359,13 @@ public sealed class World(double width, double height, Random? random = null, Ma
         if (gun.Class.Shot is { } kind)
         {
             var speed = ShotClass.Of(kind).Speed;
-            _shots.Add(new Shot(null, home.Side, home.Color, x, y, dirX * speed, dirY * speed, kind));
+            _shots.Add(new Shot(null, home.Side, home.Color, x, y, dirX * speed, dirY * speed, kind, gun.Class.Damage));
             return;
         }
         // Long enough for whoever attacks from far away too.
         var length = Math.Max(gun.Class.Range, opponent is null ? 0 : Away(opponent) + 30) - muzzle;
         _beams.Add(new Beam(home.Color, x, y, angle, length));
-        HitAlong(x, y, dirX * length, dirY * length, gun.Class.BeamDamage, home.Side, null);
+        HitAlong(x, y, dirX * length, dirY * length, gun.Class.Damage, home.Side, null);
 
         (double, double, double, double) Seen(ITarget t, double velocityX, double velocityY) =>
             (WrapMath.Delta(home.X, t.X, Width), WrapMath.Delta(home.Y, t.Y, Height), velocityX, velocityY);

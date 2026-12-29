@@ -20,7 +20,8 @@ public sealed record ShotClass(double Speed, double Lifetime, double Damage, dou
 
 /// <summary>A shot in flight. It keeps its speed and direction until it hits something or burns out.</summary>
 /// <param name="owner">The ship that fired it, or null for the gun of a base.</param>
-public sealed class Shot(Ship? owner, int side, int color, double x, double y, double velocityX, double velocityY, ShotKind kind)
+/// <param name="damage">Leave it out for what this kind of shot normally takes.</param>
+public sealed class Shot(Ship? owner, int side, int color, double x, double y, double velocityX, double velocityY, ShotKind kind, double? damage = null)
 {
     public Shot(Ship owner, double x, double y, double velocityX, double velocityY, ShotKind kind = ShotKind.Basic)
         : this(owner, owner.Side, owner.Color, x, y, velocityX, velocityY, kind) { }
@@ -61,7 +62,7 @@ public sealed class Shot(Ship? owner, int side, int color, double x, double y, d
         X = WrapMath.Wrap(X + moveX * first, worldWidth);
         Y = WrapMath.Wrap(Y + moveY * first, worldHeight);
         Age += seconds;
-        hit?.TakeDamage(Class.Damage, Owner);
+        hit?.TakeDamage(damage ?? Class.Damage, Owner);
         return hit is null && Age < Class.Lifetime;
     }
 
