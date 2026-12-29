@@ -7,12 +7,12 @@ export const ITEMS: { name: string; what: string; level?: number; part?: 'base' 
   { name: 'Short laser', what: '15 beams' },
   { name: 'Long laser', what: '10 beams' },
   { name: 'Cluster bomb', what: '3 bombs' },
+  { name: 'Repair', what: '10 a second' },
   { name: 'Shield', what: '+50 shield' },
-  { name: 'Repair', what: '20 a second' },
   { name: 'Fighter', what: '150 health', level: 1 },
   { name: 'Cruiser', what: '200 health', level: 2 },
-  { name: 'Base shield', what: '+50% in 30 s', part: 'base', key: 'Q' },
-  { name: 'Repair base', what: '+20% in 30 s', part: 'base', key: 'W' },
+  { name: 'Repair base', what: '+20% in 30 s', part: 'base', key: 'Q' },
+  { name: 'Base shield', what: '+50% in 30 s', part: 'base', key: 'W' },
   { name: 'Heavy shots', what: '10 shots', part: 'starters' },
   { name: 'Short laser', what: '3 beams', part: 'starters' },
   { name: 'Small shield', what: '+20 shield', part: 'starters' },
@@ -187,8 +187,8 @@ export class Shop {
       [gun.name.textContent, gun.what.textContent] = [next.name, next.what];
     }
     // W is thrust for those who steer with letters.
-    const heal = ITEMS.findIndex((item) => item.key === 'W');
-    this.rows[heal]!.button.querySelector('kbd')!.textContent = usesLetters() ? '' : 'W';
+    const thrust = ITEMS.findIndex((item) => item.key === 'W');
+    this.rows[thrust]!.button.querySelector('kbd')!.textContent = usesLetters() ? '' : 'W';
     this.rows.forEach(({ button, price }, i) => {
       const cost = priceOf(i, own, this.prices, this.home);
       const no = refusal(i, own, cost, this.home);

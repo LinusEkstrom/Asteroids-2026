@@ -67,15 +67,24 @@ test('the shop says why something cannot be bought', () => {
   const ship = { id: 1, name: '', color: 0, level: 0, x: 0, y: 0, maxHealth: 100, angle: 0, thrust: false, brake: false, health: 100, shield: 0, respawnIn: 0, protectedFor: 0, score: 0, coins: 60, weapon: 0, ammunition: [0, 0, 0, 0, 0], side: 0, inBase: true, canShop: true, owned: [0], computer: false };
   assert.equal(refusal(0, ship, 30), null);
   assert.equal(refusal(0, ship, 61), 'Too few coins');
-  assert.equal(refusal(5, ship, 25), 'Not damaged');
-  assert.equal(refusal(5, { ...ship, health: 40 }, 25), null);
-  assert.equal(refusal(4, { ...ship, shield: 100 }, 40), 'Full');
-  const prices = [30, 50, 100, 80, 40, 1, 150, 400];
-  assert.equal(priceOf(5, { ...ship, health: 10, maxHealth: 100, coins: 60 }, prices), 23);
-  assert.equal(priceOf(5, { ...ship, health: 10, maxHealth: 100, coins: 10 }, prices), 10);
-  assert.equal(priceOf(4, ship, prices), 40);
+  assert.equal(refusal(4, ship, 25), 'Not damaged');
+  assert.equal(refusal(4, { ...ship, health: 40 }, 25), null);
+  assert.equal(refusal(5, { ...ship, shield: 100 }, 40), 'Full');
+  const prices = [30, 50, 100, 80, 1, 40, 150, 400];
+  assert.equal(priceOf(4, { ...ship, health: 10, maxHealth: 100, coins: 60 }, prices), 23);
+  assert.equal(priceOf(4, { ...ship, health: 10, maxHealth: 100, coins: 10 }, prices), 10);
+  assert.equal(priceOf(5, ship, prices), 40);
   assert.equal(refusal(7, { ...ship, owned: [0, 2] }, 400), null);
   assert.equal(refusal(7, { ...ship, owned: [0, 2], level: 2 }, 400), 'Flying it');
+});
+
+test('the shop has the same order as the server, with repairs before shields', () => {
+  const order = readFileSync(new URL('../../server/Game/Shop.cs', import.meta.url), 'utf8').match(/enum ShopItem \{ (.+) \}/)![1]!.split(', ');
+  assert.equal(order.length, ITEMS.length);
+  const at = (item: string) => ITEMS[order.indexOf(item)]!;
+  assert.deepEqual(['Repair', 'Shield', 'Fighter', 'BaseHealing', 'BaseShield', 'BaseGun'].map((item) => at(item).name), ['Repair', 'Shield', 'Fighter', 'Repair base', 'Base shield', 'Better gun']);
+  assert.deepEqual(['BaseHealing', 'BaseShield', 'BaseGun'].map((item) => at(item).key), ['Q', 'W', 'E']);
+  assert.ok(order.indexOf('Repair') < order.indexOf('Shield'));
 });
 
 test('every window shape is filled and shows equally much of the world', () => {
@@ -142,12 +151,12 @@ test('a match is described from the side of the player', () => {
 test('things for the base are refused when they are no use or not for sale', () => {
   const own = { owned: [0], level: 0, coins: 100, shield: 0, health: 100, maxHealth: 100, canBuyStarters: false } as unknown as Parameters<typeof refusal>[1];
   const home = { health: 2000, maxHealth: 3000, shield: 2000, startShield: 1000, maxShield: 2000, healing: 0, shieldComing: 0, underAttack: false, gun: { level: 1, angle: 0, range: 600, nextPrice: 100 } };
-  assert.equal(refusal(8, own, 60, home), 'Full');
-  assert.equal(refusal(8, own, 60, { ...home, shield: 1400, shieldComing: 500 }), null);
-  assert.equal(refusal(8, own, 60, { ...home, shield: 1500, shieldComing: 500 }), 'Full');
-  assert.equal(refusal(9, own, 75, home), null);
-  assert.equal(refusal(9, own, 75, { ...home, healing: 200 }), 'Repairing');
-  assert.equal(refusal(9, own, 75, null), 'Too late');
+  assert.equal(refusal(9, own, 60, home), 'Full');
+  assert.equal(refusal(9, own, 60, { ...home, shield: 1400, shieldComing: 500 }), null);
+  assert.equal(refusal(9, own, 60, { ...home, shield: 1500, shieldComing: 500 }), 'Full');
+  assert.equal(refusal(8, own, 75, home), null);
+  assert.equal(refusal(8, own, 75, { ...home, healing: 200 }), 'Repairing');
+  assert.equal(refusal(8, own, 75, null), 'Too late');
   assert.equal(refusal(10, own, 10, home), 'Too late');
   assert.equal(priceOf(13, own, [], { ...home, gun: { ...home.gun, level: 2, nextPrice: 200 } }), 200);
   assert.equal(refusal(13, own, 100, { ...home, gun: { ...home.gun, level: 4, nextPrice: null } }), 'Best gun');
@@ -248,7 +257,7 @@ test('a ship smokes when it is damaged and burns when little health is left', ()
 });
 
 test('Q, W and E buy for the base', () => {
-  assert.deepEqual(['Q', 'W', 'E'].map((key) => ITEMS.find((item) => item.key === key)?.name), ['Base shield', 'Repair base', 'Better gun']);
+  assert.deepEqual(['Q', 'W', 'E'].map((key) => ITEMS.find((item) => item.key === key)?.name), ['Repair base', 'Base shield', 'Better gun']);
 });
 
 test('every part of a worm crosses an edge the short way, and new parts just appear', () => {

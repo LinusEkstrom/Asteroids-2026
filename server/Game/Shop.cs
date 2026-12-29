@@ -1,7 +1,7 @@
 namespace Asteroids.Server.Game;
 
 /// <summary>What a home base sells.</summary>
-public enum ShopItem { Heavy, ShortLaser, LongLaser, ClusterBomb, Shield, Repair, Fighter, Cruiser, BaseShield, BaseHealing, StarterHeavy, StarterLaser, StarterShield, BaseGun }
+public enum ShopItem { Heavy, ShortLaser, LongLaser, ClusterBomb, Repair, Shield, Fighter, Cruiser, BaseHealing, BaseShield, StarterHeavy, StarterLaser, StarterShield, BaseGun }
 
 public static class Shop
 {
@@ -14,7 +14,7 @@ public static class Shop
     public const double HealthPerCoin = 4;
 
     /// <summary>In coins, in the order of ShopItem. A repair costs at least this, and more the worse the damage. A gun costs more for each step, see GunClass.</summary>
-    public static readonly IReadOnlyList<int> Prices = [30, 50, 100, 80, 40, 1, 150, 400, 60, 75, 10, 10, 15, 100];
+    public static readonly IReadOnlyList<int> Prices = [30, 50, 100, 80, 1, 40, 150, 400, 75, 60, 10, 10, 15, 100];
 
     public const int StarterHeavyShots = 10;
     public const int StarterLaserBeams = 3;
