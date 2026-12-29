@@ -205,7 +205,7 @@ test('the run that just ended finds its place among the high scores', () => {
 });
 
 test('a skill that does nothing now says why', () => {
-  const own = { id: 1, side: 0, x: 100, y: 100, health: 100, shield: 100, inBase: false, skillReadyIn: 0, bigReadyIn: 0, heroLevel: 1, hero: 0 } as unknown as ShipState;
+  const own = { id: 1, side: 0, x: 100, y: 100, angle: Math.PI, health: 100, shield: 100, inBase: false, skillReadyIn: 0, bigReadyIn: 0, heroLevel: 1, hero: 0 } as unknown as ShipState;
   const state = { match: { phase: 1 }, ships: [own], pickups: [], crashes: [], rocks: [] } as unknown as Parameters<typeof whyNoSkill>[1];
   const world = { width: 3200, height: 1800 };
   const why = (change: object, more: object = {}) => whyNoSkill({ ...own, ...change }, { ...state, ...more }, world);
@@ -217,6 +217,7 @@ test('a skill that does nothing now says why', () => {
   assert.match(why({ hero: 3 })!, /no rock/);
   // Across the edge of the world is near too.
   assert.equal(why({ hero: 2 }, { pickups: [{ x: 3100, y: 100, age: 1 }] }), null);
+  assert.match(why({ hero: 2 }, { pickups: [{ x: 300, y: 100, age: 1 }] })!, /in front of you/); // Behind the ship.
   assert.equal(why({ hero: 3 }, { rocks: [{ x: 3100, y: 100, size: 0, thrown: false }] }), null);
 });
 

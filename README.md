@@ -24,7 +24,7 @@ You also pick a hero, in the waiting room or in the shop before you leave your b
 | --- | --- | --- | --- |
 | **Vega Vroom** | Dasher: speeds up 15% quicker and flies 10% faster, but has 15% less health | Dash: a burst of speed, every 8 s | Ghost lap: nothing can hit her for 2 s, but she can't fire, every 45 s |
 | **Uncle Bulk** | Defender: within reach of the gun of his own base, 50% more damage to rocks and 15% more to opponents, but speeds up 15% slower | 25 shield for himself and teammates nearby, every 20 s | Umbrella: stops the other team's shots, and rocks, around him for 4 s, every 60 s |
-| **Magda Magnet** | Collector: coins are worth 20% more, but 10% less damage to opponents and their base | Pulls in all coins and pickups nearby, every 12 s | Black hole: drags in rocks and opponents for 3 s, every 50 s |
+| **Magda Magnet** | Collector: coins are worth 20% more, but 10% less damage to opponents and their base | Pulls in coins and pickups from a cone in front of her, 100 degrees wide, every 12 s | Black hole: drags in rocks and opponents for 3 s, every 50 s |
 | **Flint Pebble** | Miner: 25% more damage to rocks, but 15% less to opponents and their base | Hurls the nearest rock forward for 60 damage, every 10 s | Rock shower: eight rocks in a fan, 25 damage each, every 50 s |
 
 The differences in damage count for shots and lasers. Skills do the same for everyone.

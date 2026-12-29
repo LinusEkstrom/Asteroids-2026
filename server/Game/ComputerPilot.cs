@@ -119,7 +119,7 @@ public sealed class ComputerPilot(Ship ship, Random random)
             case Hero.Bulk:
                 return away < 700 && Ship.Shield <= Game.Ship.MaxShield - HeroClass.PackShield;
             case Hero.Magda:
-                return world.Pickups.Count(p => p.IsUsefulTo(Ship) && Distance(world, p.X, p.Y) is > 80 and < HeroClass.PullRange) >= 2;
+                return world.Pickups.Count(p => world.CanPull(Ship, p) && Distance(world, p.X, p.Y) > 80) >= 2;
             default:
                 var home = world.Bases[1 - Ship.Side];
                 return away < 700 && Hits(world, opponent!) || home.Vulnerable && Distance(world, home.X, home.Y) < 700 && Hits(world, home);

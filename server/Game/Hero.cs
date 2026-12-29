@@ -42,8 +42,9 @@ public sealed record HeroClass(double SkillPause, double BigPause)
     public const double PackRange = 450;
     public const double PackShield = 25;
 
-    // Magda pulls in coins and pickups from this far away.
-    public const double PullRange = 650;
+    // Magda pulls in coins and pickups in front of her, from this far away and this many radians to each side.
+    public const double PullRange = 800;
+    public const double PullSpread = 50 * Math.PI / 180;
     public const double PullSpeed = 950;
     public const double PullSeconds = 1.5;
 

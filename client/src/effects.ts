@@ -183,10 +183,37 @@ export function drawUmbrella(ctx: CanvasRenderingContext2D, now: number): void {
 
 const SMOKE_MS = 1300;
 
+/** How long the cone of the magnet shows. */
+const CONE_MS = 1200;
+
+/** Magda's magnet at (0, 0) of ctx, pulling from the right. t goes from 0 to 1. */
+export function drawPull(ctx: CanvasRenderingContext2D, t: number, reach: number, cone: number, color: string): void {
+  const strength = Math.min(1, t * 8) * (1 - t);
+  const light = ctx.createRadialGradient(0, 0, 20, 0, 0, reach);
+  light.addColorStop(0, 'rgba(197, 140, 255, 0.3)');
+  light.addColorStop(1, 'rgba(197, 140, 255, 0.04)');
+  ctx.globalAlpha = strength;
+  ctx.fillStyle = light;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.arc(0, 0, reach, -cone, cone);
+  ctx.fill();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 3;
+  // Arcs that run towards the ship.
+  for (let i = 0; i < 5; i++) {
+    const far = 1 - ((t * 1.6 + i / 5) % 1);
+    ctx.globalAlpha = 0.8 * strength * Math.min(1, (1 - far) * 5);
+    ctx.beginPath();
+    ctx.arc(0, 0, Math.max(24, reach * far), -cone, cone);
+    ctx.stroke();
+  }
+}
+
 /** What a skill looks like when it is used, for each hero: how far the ring reaches and its color. Magda's closes in. */
-const SKILL_RINGS = [
+const SKILL_RINGS: { reach: number; color: string; inward: boolean; /** Half its width in radians, if it only works forward. */ cone?: number }[] = [
   { reach: 110, color: '#78f0ff', inward: false }, { reach: 450, color: '#ffd45e', inward: false },
-  { reach: 650, color: '#c58cff', inward: true }, { reach: 120, color: '#ffc531', inward: false },
+  { reach: 800, color: '#c58cff', inward: true, cone: (50 * Math.PI) / 180 }, { reach: 120, color: '#ffc531', inward: false },
 ];
 const RING_MS = 650;
 const SPARK_MS = 480;
@@ -200,11 +227,13 @@ export class Explosions {
   private monsters = new Map<number, MonsterState>();
   private playing: Explosion[] = [];
   private readonly waits = new Map<number, number>();
-  private rings: { x: number; y: number; start: number; hero: number }[] = [];
+  private rings: { x: number; y: number; angle: number; ship: number; start: number; hero: number }[] = [];
 
   /** Notices when a ship uses its skill. */
   watchSkill(ship: ShipState, now: number): void {
-    if (ship.health > 0 && ship.skillReadyIn > (this.waits.get(ship.id) ?? Infinity) + 1) this.rings.push({ x: ship.x, y: ship.y, start: now, hero: ship.hero });
+    if (ship.health > 0 && ship.skillReadyIn > (this.waits.get(ship.id) ?? Infinity) + 1) this.rings.push({ x: ship.x, y: ship.y, angle: ship.angle, ship: ship.id, start: now, hero: ship.hero });
+    // The cone of the magnet follows its ship.
+    for (const ring of this.rings) if (ring.ship === ship.id && SKILL_RINGS[ring.hero]!.cone) [ring.x, ring.y, ring.angle] = [ship.x, ship.y, ship.angle];
     this.waits.set(ship.id, ship.skillReadyIn);
   }
 
@@ -212,15 +241,23 @@ export class Explosions {
 
   /** The same for the big skill, for heroes where little else shows it. */
   watchBigSkill(ship: ShipState, now: number): void {
-    if (ship.health > 0 && ship.bigReadyIn > (this.bigWaits.get(ship.id) ?? Infinity) + 1) this.rings.push({ x: ship.x, y: ship.y, start: now, hero: ship.hero });
+    if (ship.health > 0 && ship.bigReadyIn > (this.bigWaits.get(ship.id) ?? Infinity) + 1) this.rings.push({ x: ship.x, y: ship.y, angle: ship.angle, ship: ship.id, start: now, hero: ship.hero });
     this.bigWaits.set(ship.id, ship.bigReadyIn);
   }
 
   private drawRings(ctx: CanvasRenderingContext2D, now: number, place: (x: number, y: number) => [number, number]): void {
-    this.rings = this.rings.filter((ring) => now - ring.start < RING_MS);
+    this.rings = this.rings.filter((ring) => now - ring.start < (SKILL_RINGS[ring.hero]!.cone ? CONE_MS : RING_MS));
     for (const ring of this.rings) {
+      const { reach, color, inward, cone } = SKILL_RINGS[ring.hero]!;
+      if (cone) {
+        ctx.save();
+        ctx.translate(...place(ring.x, ring.y));
+        ctx.rotate(ring.angle);
+        drawPull(ctx, (now - ring.start) / CONE_MS, reach, cone, color);
+        ctx.restore();
+        continue;
+      }
       const t = (now - ring.start) / RING_MS;
-      const { reach, color, inward } = SKILL_RINGS[ring.hero]!;
       ctx.globalAlpha = 0.75 * (1 - t);
       ctx.strokeStyle = color;
       ctx.lineWidth = 7 * (1 - t) + 1;

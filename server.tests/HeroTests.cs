@@ -82,7 +82,7 @@ public class HeroTests
     }
 
     [Fact]
-    public void Magda_pulls_in_coins()
+    public void Magda_pulls_in_coins_in_front_of_her()
     {
         _own.Hero = Hero.Magda;
         Assert.False(_world.UseSkill(_own));
@@ -90,6 +90,12 @@ public class HeroTests
         _opponent.TakeDamage(1000);
         _world.Step(Tick);
         Assert.NotEmpty(_world.Pickups);
+        foreach (var degrees in new[] { 180, 60, -60 })
+        {
+            _own.Angle = degrees * Math.PI / 180;
+            Assert.False(_world.UseSkill(_own)); // They are behind her, or too far to the side.
+        }
+        _own.Angle = 40 * Math.PI / 180;
         Assert.True(_world.UseSkill(_own));
         Run(1);
         Assert.Empty(_world.Pickups);

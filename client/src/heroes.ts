@@ -49,7 +49,7 @@ export const HEROES: HeroInfo[] = [
   {
     name: 'Magda Magnet', about: 'An inventor who collects everything and denies it.', line: 'I am not hoarding. They followed me home.',
     role: { name: 'Collector', better: 'Coins are worth 20% more', worse: '10% less damage to opponents and their base' },
-    skill: { name: 'Come here', what: 'Pulls in all coins and pickups nearby.', pause: 12 },
+    skill: { name: 'Come here', what: 'Pulls in coins and pickups in front of you.', pause: 12 },
     big: { name: 'Black hole', what: 'Drags in rocks and opponents in front of you.', pause: 50 },
     flame: ['230, 180, 255', '130, 60, 255'],
     // Wild purple hair with a magnet and a coin stuck in it, and round glasses.
@@ -103,7 +103,8 @@ export function portrait(hero: number): SVGElement {
   return svg;
 }
 
-const PULL_RANGE = 650;
+const PULL_RANGE = 800;
+const PULL_SPREAD = (50 * Math.PI) / 180;
 const GRAB_RANGE = 350;
 const PACK_RANGE = 450;
 const MAX_SHIELD = 100;
@@ -119,9 +120,10 @@ export function whyNoSkill(own: ShipState, { match, ships, pickups, rocks }: Pic
   if (wait > 0) return `${name} is ready in ${Math.ceil(wait)}`;
   if (big) return null;
   const away = (thing: { x: number; y: number }) => Math.hypot(delta(own.x, thing.x, world.width), delta(own.y, thing.y, world.height));
-  const useful = (p: PickupState) => p.age < 20 && away(p) < PULL_RANGE + 30;
+  const turn = (thing: { x: number; y: number }) => delta(own.angle, Math.atan2(delta(own.y, thing.y, world.height), delta(own.x, thing.x, world.width)), 2 * Math.PI);
+  const useful = (p: PickupState) => p.age < 20 && away(p) < PULL_RANGE + 30 && Math.abs(turn(p)) < PULL_SPREAD + 0.1;
   if (own.hero === 1 && !ships.some((s) => s.side === own.side && s.health > 0 && s.shield < MAX_SHIELD && away(s) < PACK_RANGE + 30)) return 'Everyone nearby has a full shield';
-  if (own.hero === 2 && !pickups.some(useful)) return 'There is nothing to collect nearby';
+  if (own.hero === 2 && !pickups.some(useful)) return 'There is nothing to collect in front of you';
   if (own.hero === 3 && !rocks.some((r) => !r.thrown && away(r) < GRAB_RANGE + ROCK_RADIUS[r.size]!)) return 'There is no rock near enough to throw';
   return null;
 }

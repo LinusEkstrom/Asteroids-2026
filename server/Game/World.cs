@@ -323,9 +323,17 @@ public sealed class World(double width, double height, Random? random = null, Ma
 
     private bool PullPickups(Ship ship)
     {
-        var near = _pickups.Where(p => p.IsUsefulTo(ship) && Room(ship, p.X, p.Y) < HeroClass.PullRange).ToList();
+        var near = _pickups.Where(p => CanPull(ship, p)).ToList();
         foreach (var pickup in near) pickup.PullTo(ship);
         return near.Count > 0;
+    }
+
+    /// <summary>Whether a pickup is in front of Magda, and near enough.</summary>
+    internal bool CanPull(Ship ship, Pickup pickup)
+    {
+        if (!pickup.IsUsefulTo(ship) || Room(ship, pickup.X, pickup.Y) >= HeroClass.PullRange) return false;
+        var direction = Math.Atan2(WrapMath.Delta(ship.Y, pickup.Y, Height), WrapMath.Delta(ship.X, pickup.X, Width));
+        return Math.Abs(Math.IEEERemainder(direction - ship.Angle, 2 * Math.PI)) <= HeroClass.PullSpread;
     }
 
     private bool ThrowRock(Ship ship)
