@@ -7,13 +7,20 @@ export const ITEMS: { name: string; what: string; level?: number }[] = [
   { name: 'Long laser', what: '10 beams' },
   { name: 'Cluster bomb', what: '3 bombs' },
   { name: 'Shield', what: '+50 shield' },
-  { name: 'Repair', what: 'Full health' },
+  { name: 'Repair', what: '4 health per coin' },
   { name: 'Fighter', what: '150 health', level: 1 },
   { name: 'Cruiser', what: '200 health', level: 2 },
 ];
 /** Weapons are bought with the same key that chooses them, so the first item is on 2. */
 const FIRST_KEY = 2;
 const MAX_SHIELD = 100;
+const HEALTH_PER_COIN = 4;
+
+/** Coins that something costs now. You pay for the health that a repair gives back, or for as much as you can afford. */
+export function priceOf(item: number, own: ShipState, prices: number[]): number {
+  if (ITEMS[item]!.name !== 'Repair') return prices[item]!;
+  return Math.max(prices[item]!, Math.min(own.coins, Math.ceil((own.maxHealth - own.health) / HEALTH_PER_COIN)));
+}
 
 /** Why something can't be bought now, or null when it can. */
 export function refusal(item: number, own: ShipState, price: number): string | null {
@@ -99,7 +106,7 @@ export class Shop {
   private choose(item: number): void {
     const { own } = this;
     if (!own || !ITEMS[item]) return;
-    if (refusal(item, own, this.prices[item]!) !== null) return this.actions.refuse();
+    if (refusal(item, own, priceOf(item, own, this.prices)) !== null) return this.actions.refuse();
     const { level } = ITEMS[item]!;
     if (level !== undefined && own.owned.includes(level)) this.actions.change(level);
     else this.actions.buy(item);
@@ -114,12 +121,13 @@ export class Shop {
     this.scout.disabled = !own.canShop || own.level === 0;
     this.scout.querySelector('b')!.textContent = own.level === 0 ? 'Flying it' : 'Yours';
     this.rows.forEach(({ button, price }, i) => {
-      const no = refusal(i, own, this.prices[i]!);
+      const cost = priceOf(i, own, this.prices);
+      const no = refusal(i, own, cost);
       const { level } = ITEMS[i]!;
       const owned = level !== undefined && own.owned.includes(level);
       button.disabled = !own.canShop || no !== null;
       button.title = no ?? '';
-      price.textContent = owned ? (no ?? 'Yours') : no && no !== 'Too few coins' ? no : `${this.prices[i]} coins`;
+      price.textContent = owned ? (no ?? 'Yours') : no && no !== 'Too few coins' ? no : cost === 1 ? '1 coin' : `${cost} coins`;
     });
   }
 }

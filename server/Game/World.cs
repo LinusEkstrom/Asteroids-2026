@@ -264,7 +264,7 @@ public sealed class World(double width, double height, Random? random = null)
         {
             _rocks.AddRange(rock.Split(() => _nextRockId++, random, Width, Height));
             if (rock.BrokenBy is { } ship) ship.Score += rock.Class.Points;
-            foreach (var (kind, value) in Pickup.Drops(rock.Class, random))
+            foreach (var (kind, value) in Pickup.Drops(rock.Class, random, Wave))
             {
                 var angle = random.NextDouble() * 2 * Math.PI;
                 _pickups.Add(new Pickup(_nextPickupId++, kind, value, rock.X, rock.Y, Math.Cos(angle) * 20, Math.Sin(angle) * 20));

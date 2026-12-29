@@ -105,7 +105,13 @@ public class HomeBaseTests
         _home.Shield = 0;
         _home.TakeDamage(50);
         Assert.True(Shop.TryBuy(_home, ShopItem.Repair));
-        Assert.Equal((100, 975), (_home.Health, _home.Coins));
+        Assert.Equal((100, 987), (_home.Health, _home.Coins)); // 1 coin for each 4 health.
+
+        _home.TakeDamage(90);
+        _home.Coins = 10;
+        Assert.True(Shop.TryBuy(_home, ShopItem.Repair)); // As much as the coins are enough for.
+        Assert.Equal((50, 0), (_home.Health, _home.Coins));
+        Assert.False(Shop.TryBuy(_home, ShopItem.Repair));
     }
 
     [Fact]

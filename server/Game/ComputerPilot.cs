@@ -208,7 +208,7 @@ public sealed class ComputerPilot(Ship ship, Random random)
     private bool WantsToShop(PilotSkill skill)
     {
         if (_untilShopping > 0) return false;
-        return Ship.Health < Ship.MaxHealth * 0.4 && Ship.Coins >= Shop.Prices[(int)ShopItem.Repair]
+        return Ship.Health < Ship.MaxHealth * 0.4 && Ship.Coins * Shop.HealthPerCoin >= Ship.MaxHealth * 0.3
             || skill.Weapons && Ship.Coins >= 150;
     }
 

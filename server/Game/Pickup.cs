@@ -39,8 +39,8 @@ public sealed class Pickup(int id, PickupKind kind, int value, double x, double 
         }
     }
 
-    /// <summary>Decides what a broken rock leaves behind.</summary>
-    public static IEnumerable<(PickupKind Kind, int Value)> Drops(RockSize size, Random random)
+    /// <summary>Decides what a broken rock leaves behind. The later the wave, the better the power-ups.</summary>
+    public static IEnumerable<(PickupKind Kind, int Value)> Drops(RockSize size, Random random, int wave = 1)
     {
         if (random.NextDouble() < size.CoinChance)
         {
@@ -49,18 +49,34 @@ public sealed class Pickup(int id, PickupKind kind, int value, double x, double 
         }
         if (random.NextDouble() < size.PowerUpChance)
         {
-            var kind = PowerUps[random.Next(PowerUps.Length)];
-            yield return (kind, kind is PickupKind.Shield or PickupKind.Repair ? Amount(random.NextDouble()) : 0);
+            var kind = Pick(PowerUps, random, wave);
+            yield return (kind, kind is PickupKind.Shield or PickupKind.Repair ? Pick(Amounts, random, wave) : 0);
         }
     }
 
-    /// <summary>How much shield or health a pickup gives. Half of them are small.</summary>
-    public static int Amount(double luck) => luck < 0.5 ? 25 : luck < 0.85 ? 50 : 100;
+    /// <summary>The wave from which drops don't get any better.</summary>
+    private const int BestWave = 9;
 
-    // Listed twice means twice as likely.
-    private static readonly PickupKind[] PowerUps =
+    // How likely each is, compared to the others, in the first wave and from BestWave on. It changes evenly in between.
+    private static readonly (PickupKind Kind, double First, double Best)[] PowerUps =
     [
-        PickupKind.Heavy, PickupKind.Heavy, PickupKind.ShortLaser, PickupKind.ShortLaser, PickupKind.LongLaser,
-        PickupKind.ClusterBomb, PickupKind.Shield, PickupKind.Shield, PickupKind.Repair, PickupKind.Repair,
+        (PickupKind.Heavy, 4, 1), (PickupKind.ShortLaser, 2, 2), (PickupKind.LongLaser, 0, 3), (PickupKind.ClusterBomb, 0, 2),
+        (PickupKind.Shield, 2, 3), (PickupKind.Repair, 2, 3),
     ];
+
+    /// <summary>How much shield or health a pickup gives.</summary>
+    private static readonly (int Amount, double First, double Best)[] Amounts = [(25, 10, 2), (50, 0, 4), (100, 0, 4)];
+
+    private static T Pick<T>((T Thing, double First, double Best)[] choices, Random random, int wave)
+    {
+        var late = Math.Clamp((wave - 1.0) / (BestWave - 1), 0, 1);
+        double Weight((T, double First, double Best) choice) => choice.First + (choice.Best - choice.First) * late;
+        var left = random.NextDouble() * choices.Sum(Weight);
+        foreach (var choice in choices)
+        {
+            left -= Weight(choice);
+            if (left < 0) return choice.Thing;
+        }
+        return choices[0].Thing;
+    }
 }

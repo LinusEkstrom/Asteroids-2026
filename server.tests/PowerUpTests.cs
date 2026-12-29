@@ -187,12 +187,26 @@ public class PowerUpTests
         Assert.Equal(75, _shooter.Shield);
         Make(PickupKind.Shield, 100).GiveTo(_shooter);
         Assert.Equal(100, _shooter.Shield);
+    }
 
+    [Fact]
+    public void Drops_start_small_and_get_better_with_each_wave()
+    {
         var random = new Random(1);
-        var amounts = Enumerable.Range(0, 20000).SelectMany(_ => Pickup.Drops(RockSize.All[0], random))
-            .Where(d => d.Kind is PickupKind.Shield or PickupKind.Repair).Select(d => d.Value).ToList();
-        Assert.Equal([25, 50, 100], amounts.Distinct().Order());
-        Assert.InRange(amounts.Count(a => a == 25) / (double)amounts.Count, 0.45, 0.55);
-        Assert.InRange(amounts.Count(a => a == 100) / (double)amounts.Count, 0.12, 0.18);
+        List<(PickupKind Kind, int Value)> In(int wave) => [.. Enumerable.Range(0, 30000)
+            .SelectMany(_ => Pickup.Drops(RockSize.All[0], random, wave)).Where(d => d.Kind != PickupKind.Coin)];
+        double Share(int wave, Func<(PickupKind Kind, int Value), bool> which) => In(wave) is var all ? all.Count(which) / (double)all.Count : 0;
+
+        var first = In(1);
+        Assert.DoesNotContain(first, d => d.Value > 25 || d.Kind is PickupKind.LongLaser or PickupKind.ClusterBomb);
+        Assert.Contains(first, d => d.Kind == PickupKind.Repair && d.Value == 25);
+
+        var big = new[] { 1, 3, 5, 9 }.Select(wave => Share(wave, d => d.Value >= 50)).ToList();
+        var strong = new[] { 1, 3, 5, 9 }.Select(wave => Share(wave, d => d.Kind is PickupKind.LongLaser or PickupKind.ClusterBomb)).ToList();
+        Assert.Equal(big.Order(), big);
+        Assert.Equal(strong.Order(), strong);
+        Assert.InRange(strong[3], 0.3, 0.45);
+        Assert.Equal(Share(9, d => d.Value == 100), Share(50, d => d.Value == 100), 0.04);
+        Assert.Equal([25, 50, 100], In(9).Where(d => d.Value > 0).Select(d => d.Value).Distinct().Order());
     }
 }

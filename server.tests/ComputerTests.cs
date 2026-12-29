@@ -110,7 +110,7 @@ public class ComputerTests(ITestOutputHelper output)
         computer.TakeDamage(70);
         computer.Coins = 30;
         Run(world, 25);
-        Assert.Equal((100, 5), (computer.Health, computer.Coins));
+        Assert.Equal((100, 12), (computer.Health, computer.Coins)); // 18 coins for 70 health.
     }
 
     [Theory]

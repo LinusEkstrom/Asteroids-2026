@@ -10,8 +10,11 @@ public static class Shop
 
     public const double ShieldSold = 50;
 
-    /// <summary>In coins, in the order of ShopItem.</summary>
-    public static readonly IReadOnlyList<int> Prices = [30, 50, 100, 80, 40, 25, 150, 400];
+    /// <summary>What one coin repairs. You pay for the health that you get back.</summary>
+    public const double HealthPerCoin = 4;
+
+    /// <summary>In coins, in the order of ShopItem. A repair costs at least this, and more the worse the damage.</summary>
+    public static readonly IReadOnlyList<int> Prices = [30, 50, 100, 80, 40, 1, 150, 400];
 
     /// <summary>Buys something, or returns false and takes no coins when the ship can't buy it or has no use for it.</summary>
     public static bool TryBuy(Ship ship, ShopItem item)
@@ -25,6 +28,8 @@ public static class Shop
 
         var price = Prices[(int)item];
         if (ship.Coins < price) return false;
+        // Too few coins for a full repair still repair something.
+        if (item == ShopItem.Repair) price = Math.Min(ship.Coins, (int)Math.Ceiling((ship.MaxHealth - ship.Health) / HealthPerCoin));
         ship.Coins -= price;
         switch (item)
         {
@@ -33,7 +38,7 @@ public static class Shop
             case ShopItem.LongLaser: ship.AddAmmunition(Weapon.LongLaser); break;
             case ShopItem.ClusterBomb: ship.AddAmmunition(Weapon.ClusterBomb); break;
             case ShopItem.Shield: ship.AddShield(ShieldSold); break;
-            case ShopItem.Repair: ship.Repair(); break;
+            case ShopItem.Repair: ship.Heal(price * HealthPerCoin); break;
             case ShopItem.Fighter or ShopItem.Cruiser:
                 ship.AddShip(LevelOf(item));
                 ship.SetLevel(LevelOf(item));
