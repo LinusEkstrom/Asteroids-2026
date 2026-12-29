@@ -80,7 +80,7 @@ export class SettingsPanel {
       ctx.translate(canvas.width / 2, canvas.height / 2);
       ctx.scale(2, 2);
       ctx.rotate(-Math.PI / 2);
-      drawShip(ctx, { level: i, color: own.color, thrust: false, brake: false, shield: 0, hit: false, faded: false }, 0);
+      drawShip(ctx, { level: i, color: own.color, thrust: false, brake: false, shield: 0, hit: false, ghost: false, protectedFor: 0 }, 0);
       ctx.restore();
     });
   }

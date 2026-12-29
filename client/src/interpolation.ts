@@ -50,7 +50,7 @@ export class StateBuffer {
     const ships = to.ships.map((b) => {
       const a = from.ships.find((s) => s.id === b.id);
       // A ship that was just destroyed or came back jumps there instead of gliding.
-      if (!a || a.health > 0 !== b.health > 0) return b;
+      if (!a || a.health > 0 !== b.health > 0 || a.ghost !== b.ghost) return b;
       return {
         ...b,
         x: wrap(a.x + delta(a.x, b.x, width) * t, width),

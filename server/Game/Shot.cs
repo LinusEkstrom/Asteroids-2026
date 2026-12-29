@@ -26,7 +26,7 @@ public sealed class Shot(Ship owner, double x, double y, double velocityX, doubl
         var first = double.MaxValue;
         foreach (var target in targets)
         {
-            if (target == Owner || !target.Alive) continue;
+            if (target == Owner || !target.Solid) continue;
             // Check the whole path of this tick, because a fast shot could otherwise jump past its target.
             var along = Collisions.FirstTouch(
                 WrapMath.Delta(X, target.X, worldWidth), WrapMath.Delta(Y, target.Y, worldHeight),

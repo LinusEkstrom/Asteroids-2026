@@ -31,6 +31,7 @@ public sealed class Rock(int id, int size, double x, double y, double velocityX,
     public double Health { get; private set; } = RockSize.All[size].Hits * Shot.Damage;
     public double Radius => Class.Radius;
     public bool Alive => Health > 0;
+    public bool Solid => Alive;
 
     public void TakeDamage(double amount) => Health -= amount;
 

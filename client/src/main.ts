@@ -51,7 +51,10 @@ function connect(): void {
 function showCondition(own: ShipState): void {
   health.textContent = `Health ${Math.ceil(own.health)} of ${own.maxHealth}${own.shield > 0 ? ` · Shield ${Math.ceil(own.shield)}` : ''}`;
   health.classList.toggle('low', own.health <= own.maxHealth * 0.3);
-  notice.textContent = own.health > 0 ? '' : `Your ship was destroyed. Back in ${Math.max(1, Math.ceil(own.respawnIn))}…`;
+  if (own.ghost) notice.textContent = `You start here in ${Math.max(1, Math.ceil(own.respawnIn))}…`;
+  else if (own.health <= 0) notice.textContent = 'Your ship was destroyed';
+  else if (own.protectedFor > 0) notice.textContent = `Nothing can hit you for ${Math.ceil(own.protectedFor)}…`;
+  else notice.textContent = '';
 }
 
 function sendInput(): void {

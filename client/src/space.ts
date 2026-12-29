@@ -61,16 +61,10 @@ export class Space {
     drawStars(ctx, this.dust, ship.x, ship.y, this.world, view, now);
   }
 
-  /** Adds up the movement. A big jump means that the ship came back somewhere else, which the sky ignores. */
+  /** Adds up the movement. When the ship comes back somewhere else the sky jumps too, so it looks like a new place. */
   private follow(ship: { x: number; y: number }): void {
-    if (this.last) {
-      const x = delta(this.last.x, ship.x, this.world.width);
-      const y = delta(this.last.y, ship.y, this.world.height);
-      if (Math.hypot(x, y) < 150) {
-        this.flownX += x;
-        this.flownY += y;
-      }
-    }
+    this.flownX += this.last ? delta(this.last.x, ship.x, this.world.width) : ship.x;
+    this.flownY += this.last ? delta(this.last.y, ship.y, this.world.height) : ship.y;
     this.last = { x: ship.x, y: ship.y };
   }
 }

@@ -6,6 +6,7 @@ public interface ITarget
     double X { get; }
     double Y { get; }
     double Radius { get; }
-    bool Alive { get; }
+    /// <summary>False while it is destroyed or protected. Everything passes straight through it then.</summary>
+    bool Solid { get; }
     void TakeDamage(double amount);
 }

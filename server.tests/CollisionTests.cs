@@ -75,21 +75,60 @@ public class CollisionTests
     }
 
     [Fact]
-    public void A_destroyed_ship_is_out_of_the_way_and_comes_back_protected()
+    public void A_destroyed_ship_waits_as_a_ghost_and_then_starts_protected()
     {
         _a.TakeDamage(1000);
-        Assert.False(_a.Alive);
-        Meet(1000, 1010, 0, -100);
+        Run(0.5);
+        Assert.False(_a.Alive || _a.Ghost);
+
+        Run(1);
+        Assert.True(_a.Ghost);
+        var place = (_a.X, _a.Y);
+        _a.Input = new ShipInput(false, false, Thrust: true);
+        Run(Ship.GhostSeconds - 0.6);
+        Assert.Equal(place, (_a.X, _a.Y)); // A ghost can't fly.
+
+        Run(0.2);
+        Assert.True(_a.Alive);
+        Assert.False(_a.Solid);
+        Assert.Equal(100, _a.Health);
+    }
+
+    [Fact]
+    public void Ships_and_shots_pass_through_a_protected_ship()
+    {
+        ComeBack(_a);
+        Meet(1000, 1030, 0, -200);
         _world.Step(Tick);
-        Assert.Equal(100, _b.Health);
+        Assert.Equal(-200, _b.VelocityX, 1.5);
+        Assert.Equal((100, 100), (_a.Health, _b.Health));
 
-        for (var i = 0; i < 60 * Ship.RespawnSeconds + 1; i++) _world.Step(Tick);
+        Assert.True(new Shot(_b, 1000, 1000, 0, -6000).Step(Tick, [_a], 3200, 1800));
         Assert.Equal(100, _a.Health);
-        _a.TakeDamage(50);
-        Assert.Equal(100, _a.Health);
+    }
 
-        for (var i = 0; i < 60 * Ship.ProtectedSeconds + 1; i++) _world.Step(Tick);
-        _a.TakeDamage(50);
-        Assert.Equal(50, _a.Health);
+    [Fact]
+    public void A_ship_stays_protected_until_it_is_clear_of_everything()
+    {
+        ComeBack(_a);
+        Meet(1000, 1010, 0, 0);
+        Run(Ship.ProtectedSeconds + 1);
+        Assert.False(_a.Solid);
+
+        _b.X = 2000;
+        Run(0.1);
+        Assert.True(_a.Solid);
+        Assert.Equal(100, _a.Health);
+    }
+
+    private void ComeBack(Ship ship)
+    {
+        ship.TakeDamage(1000);
+        while (!ship.Alive) _world.Step(Tick);
+    }
+
+    private void Run(double seconds)
+    {
+        for (var i = 0; i < Math.Round(seconds / Tick); i++) _world.Step(Tick);
     }
 }

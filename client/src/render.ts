@@ -70,7 +70,7 @@ export class Renderer {
     }
     for (const ship of ships) {
       this.explosions.watch(ship, now);
-      if (ship.health <= 0) continue;
+      if (ship.health <= 0 && !ship.ghost) continue;
       const [x, y] = place(ship.x, ship.y);
       if (Math.abs(x) > VIEW.width / 2 || Math.abs(y) > VIEW.height / 2) {
         this.drawPointer(x, y, ship);
@@ -81,7 +81,7 @@ export class Renderer {
       ctx.rotate(ship.angle);
       // Compare shares of full health, because changing to another kind of ship changes the number too.
       const hit = this.wasJustHit(`ship ${ship.id}`, ship.health / ship.maxHealth + ship.shield, now);
-      drawShip(ctx, { ...ship, hit, faded: ship.protected && now % 240 < 110 }, now);
+      drawShip(ctx, { ...ship, hit }, now);
       ctx.restore();
     }
     this.explosions.draw(ctx, now, place);

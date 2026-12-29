@@ -27,8 +27,11 @@ public sealed class Ship(int id, int color) : ITarget
     public const double TurnSpeed = 4.0;       // radians per second
     public const double Drag = 0.35;           // share of the speed lost per second, roughly
     public const double MaxSpeed = 520.0;      // units per second
-    public const double RespawnSeconds = 3.0;
-    public const double ProtectedSeconds = 2.0;
+
+    // A destroyed ship first stays away for a moment, then shows its new place as a ghost, and then starts protected.
+    public const double RespawnSeconds = 3.0;  // the first two together
+    public const double GhostSeconds = 2.0;
+    public const double ProtectedSeconds = 3.0;
 
     public int Id { get; } = id;
     public int Color { get; set; } = color;
@@ -94,14 +97,30 @@ public sealed class Ship(int id, int color) : ITarget
         VelocityX = VelocityY = 0;
     }
 
-    /// <summary>Counts down while the ship is destroyed. Returns true when it is time to come back.</summary>
-    public bool WaitForRespawn(double seconds) => (RespawnIn -= seconds) <= 0;
+    /// <summary>Destroyed, but already waiting at the place where it will come back.</summary>
+    public bool Ghost { get; private set; }
 
-    public void Respawn(double x, double y)
+    public bool Solid => Alive && ProtectedFor <= 0;
+
+    /// <summary>Counts down while the ship is destroyed, and brings it back at the end.</summary>
+    /// <param name="findPlace">Called once, to choose where it comes back.</param>
+    public void WaitForRespawn(double seconds, Func<(double X, double Y)> findPlace)
     {
-        (X, Y, VelocityX, VelocityY, Angle) = (x, y, 0, 0, -Math.PI / 2);
+        RespawnIn -= seconds;
+        if (!Ghost && RespawnIn <= GhostSeconds)
+        {
+            (X, Y) = findPlace();
+            Angle = -Math.PI / 2;
+            Ghost = true;
+        }
+        if (RespawnIn > 0) return;
+
+        Ghost = false;
         (Health, Shield, RespawnIn, ProtectedFor) = (MaxHealth, 0, 0, ProtectedSeconds);
     }
+
+    /// <summary>Keeps a ship protected a little longer, so that it never turns solid inside something.</summary>
+    public void ExtendProtection(double seconds) => ProtectedFor = Math.Max(ProtectedFor, seconds);
 
     /// <summary>Returns a new shot if the ship is firing and has reloaded.</summary>
     public Shot? TryFire(double seconds, double worldWidth, double worldHeight)

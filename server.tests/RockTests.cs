@@ -48,7 +48,7 @@ public class RockTests
     [Fact]
     public void One_huge_rock_becomes_two_then_four_then_eight_and_then_nothing()
     {
-        _world.AddShip()!.Respawn(0, 0); // Protected, and nowhere near.
+        _world.AddShip();
         while (_world.Wave == 0) _world.Step(Tick);
         var huge = _world.Rocks.Count;
 
@@ -106,11 +106,12 @@ public class RockTests
         var places = new HashSet<(double, double)>();
         for (var i = 0; i < 5; i++)
         {
-            Run(Ship.ProtectedSeconds + 0.1);
+            // Damage does nothing until the ship is solid again.
+            while (!ship.Solid) _world.Step(Tick);
             ship.TakeDamage(1000);
-            while (!ship.Alive) _world.Step(Tick);
+            while (!ship.Ghost) _world.Step(Tick);
             places.Add((ship.X, ship.Y));
-            foreach (var thing in _world.Rocks.Append<ITarget>(other).Where(t => t.Alive))
+            foreach (var thing in _world.Rocks.Append<ITarget>(other))
             {
                 var distance = Math.Sqrt(Math.Pow(WrapMath.Delta(thing.X, ship.X, 3200), 2) + Math.Pow(WrapMath.Delta(thing.Y, ship.Y, 1800), 2));
                 Assert.True(distance > 250, $"only {distance} away");

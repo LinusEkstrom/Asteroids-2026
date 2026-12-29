@@ -26,7 +26,7 @@ public static class Collisions
     /// <summary>Makes two overlapping ships bounce apart and hurts both, more the harder they hit.</summary>
     public static void Bounce(Ship a, Ship b, double worldWidth, double worldHeight)
     {
-        if (!a.Alive || !b.Alive) return;
+        if (!a.Solid || !b.Solid) return;
 
         var dx = WrapMath.Delta(a.X, b.X, worldWidth);
         var dy = WrapMath.Delta(a.Y, b.Y, worldHeight);
@@ -61,7 +61,7 @@ public static class Collisions
     /// <summary>Makes a ship bounce off a rock. The ship is hurt, and the rock takes one hit.</summary>
     public static void Bounce(Ship ship, Rock rock, double worldWidth, double worldHeight)
     {
-        if (!ship.Alive || !rock.Alive) return;
+        if (!ship.Solid || !rock.Solid) return;
 
         var dx = WrapMath.Delta(ship.X, rock.X, worldWidth);
         var dy = WrapMath.Delta(ship.Y, rock.Y, worldHeight);

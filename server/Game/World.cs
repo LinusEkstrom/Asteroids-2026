@@ -55,12 +55,14 @@ public sealed class World(double width, double height, Random? random = null)
         {
             if (ship.Alive)
             {
+                var wasProtected = !ship.Solid;
                 ship.Step(seconds, Width, Height);
+                if (wasProtected && ship.Solid && Targets().Any(t => t != ship && t.Solid && Room(t, ship.X, ship.Y) < ship.Radius))
+                    ship.ExtendProtection(seconds);
             }
-            else if (ship.WaitForRespawn(seconds))
+            else
             {
-                var (x, y) = random is null ? StartingPlace(ship.Color) : SafePlace(random, [.. _ships, .. _rocks]);
-                ship.Respawn(x, y);
+                ship.WaitForRespawn(seconds, () => random is null ? StartingPlace(ship.Color) : SafePlace(random, Targets()));
             }
         }
 
@@ -74,7 +76,7 @@ public sealed class World(double width, double height, Random? random = null)
             foreach (var ship in _ships) Collisions.Bounce(ship, rock, Width, Height);
         }
 
-        ITarget[] targets = [.. _ships, .. _rocks];
+        var targets = Targets();
         _shots.RemoveAll(shot => !shot.Step(seconds, targets, Width, Height));
         foreach (var ship in _ships)
         {
@@ -125,11 +127,13 @@ public sealed class World(double width, double height, Random? random = null)
         for (var tries = 0; tries < 200 && most < SafeDistance; tries++)
         {
             var (x, y) = (random.NextDouble() * Width, random.NextDouble() * Height);
-            var room = avoid.Where(t => t.Alive).Select(t => Room(t, x, y)).DefaultIfEmpty(double.MaxValue).Min();
+            var room = avoid.Where(t => t.Solid).Select(t => Room(t, x, y)).DefaultIfEmpty(double.MaxValue).Min();
             if (room > most) (best, most) = ((x, y), room);
         }
         return best;
     }
+
+    private ITarget[] Targets() => [.. _ships, .. _rocks];
 
     private double Room(ITarget target, double x, double y)
     {

@@ -15,7 +15,7 @@ public sealed record StateMessage(long Tick, int Wave, IReadOnlyList<ShipState> 
 }
 
 public sealed record ShipState(int Id, int Color, int Level, double X, double Y, double Angle, bool Thrust, bool Brake,
-    double Health, double MaxHealth, double Shield, double RespawnIn, bool Protected);
+    double Health, double MaxHealth, double Shield, double RespawnIn, bool Ghost, double ProtectedFor);
 
 /// <summary>Vx and Vy are units per second, and Age is in seconds.</summary>
 public sealed record ShotState(int Color, double X, double Y, double Vx, double Vy, double Age);
