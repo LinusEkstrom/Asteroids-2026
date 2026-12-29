@@ -17,6 +17,8 @@ public sealed class Pickup(int id, PickupKind kind, int value, double x, double 
     public double VelocityX { get; private set; } = velocityX;
     public double VelocityY { get; private set; } = velocityY;
     public double Age { get; private set; }
+    /// <summary>A monster swallowed it.</summary>
+    public bool Taken { get; set; }
 
     private Ship? _pulledBy;
     private double _pulledFor;

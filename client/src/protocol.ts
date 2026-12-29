@@ -17,7 +17,7 @@ export interface BaseState { side: number; x: number; y: number; radius: number 
 export interface RoomState { startsIn: number | null; host: number; teamSize: number; computers: number | null }
 export interface State { type: 'state'; tick: number; wave: number; /** In seconds. */ nextWaveIn: number; match: MatchState; /** In the order of teams. */ bases: BaseCondition[]; room: RoomState; ships: ShipState[]; shots: ShotState[]; beams: BeamState[]; rocks: RockState[]; pickups: PickupState[]; /** The last ones, each for a moment. */ crashes: CrashState[]; /** Black holes. */ holes: HoleState[]; monsters: MonsterState[] }
 /** Body is x and y for each part, with the head first. */
-export interface MonsterState { id: number; kind: number; x: number; y: number; angle: number; health: number; maxHealth: number; age: number; body: number[] }
+export interface MonsterState { id: number; kind: number; x: number; y: number; angle: number; health: number; maxHealth: number; age: number; body: number[]; /** Seconds, for the Star Kraken. */ wakesIn: number; /** x, y and age of each burning spot. */ trail: number[]; strikes: { angle: number; length: number; age: number }[] }
 /** age is in seconds. */
 export interface HoleState { x: number; y: number; age: number }
 /** Two things that ran into each other. strength goes from 0 to 1, and ships are the ids of those in it. */
@@ -35,7 +35,7 @@ export interface MatchState {
   onlySide: number | null;
 }
 /** startShield is what a base starts with, and healing and shieldComing are paid for but still to come. */
-export interface BaseCondition { health: number; maxHealth: number; shield: number; startShield: number; maxShield: number; healing: number; shieldComing: number; /** Whether shots have just hit it, and not only rocks. */ underAttack: boolean; /** Healing and new shield wait while it is attacked. */ workPaused: boolean; gun: GunState }
+export interface BaseCondition { health: number; maxHealth: number; shield: number; startShield: number; maxShield: number; healing: number; shieldComing: number; /** Whether shots have just hit it, and not only rocks. */ underAttack: boolean; /** Healing and new shield wait while it is attacked. */ workPaused: boolean; gun: GunState; /** Seconds of double damage, after the other team beat the Star Kraken. */ weakFor: number }
 /** level goes from 1, range is from the middle of the base, and nextPrice is null for the best gun. */
 export interface GunState { level: number; angle: number; range: number; nextPrice: number | null }
 /** vx and vy are units per second, and age is in seconds. */
@@ -45,7 +45,7 @@ export interface BeamState { color: number; x: number; y: number; angle: number;
 /** kind counts as PICKUPS in pickups.ts does, and value is what a coin is worth. */
 export interface PickupState { id: number; kind: number; value: number; x: number; y: number; vx: number; vy: number; age: number }
 /** size goes from 0, huge, to 3, tiny. */
-export interface RockState { id: number; size: number; x: number; y: number; vx: number; vy: number; age: number; health: number; /** By Flint, and dangerous to his opponents. */ thrown: boolean; /** How much light shines out of it, from 0 to 1. There is a monster inside then. */ glow: number }
+export interface RockState { id: number; size: number; x: number; y: number; vx: number; vy: number; age: number; health: number; /** By Flint, and dangerous to his opponents. */ thrown: boolean; /** How much light shines out of it, from 0 to 1. There is a monster inside then. */ glow: number; /** The kind of that monster. */ inside: number }
 export interface ShipState {
   id: number;
   /** The nickname, which can be empty. */

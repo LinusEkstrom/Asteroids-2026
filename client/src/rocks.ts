@@ -34,6 +34,8 @@ export function drawRock(ctx: CanvasRenderingContext2D, rock: RockState, now: nu
 function drawCracks(ctx: CanvasRenderingContext2D, rock: RockState, now: number): void {
   const random = seededRandom(rock.id);
   const radius = ROCK_RADIUS[rock.size]!;
+  // Worms glow like a furnace, and moths like the northern lights.
+  const [light, pale] = rock.inside === 1 ? ['60 230 190', '#d8fff2'] : ['255 135 35', '#fff0b8'];
   const breath = 0.7 + 0.3 * Math.sin(now / 350 + rock.id);
   const cracks = new Path2D();
   for (let i = 0; i < 5; i++) {
@@ -48,12 +50,12 @@ function drawCracks(ctx: CanvasRenderingContext2D, rock: RockState, now: number)
   ctx.globalCompositeOperation = 'lighter';
   ctx.globalAlpha = rock.glow * breath;
   const inside = ctx.createRadialGradient(0, 0, 0, 0, 0, radius * 0.95);
-  inside.addColorStop(0, 'rgba(255, 150, 40, 0.75)');
-  inside.addColorStop(1, 'rgba(255, 90, 0, 0)');
+  inside.addColorStop(0, `rgb(${light} / 0.75)`);
+  inside.addColorStop(1, `rgb(${light} / 0)`);
   ctx.fillStyle = inside;
   ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
   ctx.lineCap = ctx.lineJoin = 'round';
-  for (const [width, color] of [[8, 'rgba(255, 100, 10, 0.45)'], [3.5, '#ff9a2e'], [1.4, '#fff0b8']] as const) {
+  for (const [width, color] of [[8, `rgb(${light} / 0.45)`], [3.5, `rgb(${light})`], [1.4, pale]] as const) {
     ctx.lineWidth = width;
     ctx.strokeStyle = color;
     ctx.stroke(cracks);

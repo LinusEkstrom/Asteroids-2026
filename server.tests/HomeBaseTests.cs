@@ -41,13 +41,13 @@ public class HomeBaseTests
     }
 
     [Fact]
-    public void A_ship_that_flies_in_at_full_speed_stops_inside_by_itself()
+    public void A_ship_that_flies_in_at_full_speed_glides_to_a_stop_inside()
     {
         (_enemy.X, _enemy.Y) = (2400, 200);
         (_home.X, _home.Y, _home.VelocityX, _home.VelocityY) = (800, 1100, 0, -Ship.MaxSpeed);
-        Run(1.5);
-        Assert.True(_home.CanShop);
-        Run(3);
+        Run(1);
+        Assert.False(_home.CanShop); // Not at once.
+        Run(4);
         Assert.True(_home.InBase);
         Assert.Equal((0, 0), (_home.VelocityX, _home.VelocityY));
     }

@@ -29,11 +29,20 @@ You also pick a hero, in the waiting room or in the shop before you leave your b
 
 Breaking rocks and destroying ships gives experience, and teammates nearby get half as much. There are six levels in each match. Levels 2, 4 and 6 give 5% more health and damage each, level 3 the big skill, and at level 5 both skills are ready 20% sooner. Levels are kept when you are destroyed and start over with the next match.
 
-Each team has a home base in its half of the world. The house at the edge of your screen points to yours. You start there, and come back there when you are destroyed. Nothing can hurt you inside it, but you can't fire from there. Your ship slows down by itself inside it, unless you thrust. A repair takes a while, 20 health a second, and you can shop meanwhile. If you leave early, you get coins back for the rest. Press B, or click the base, to buy weapons, a shield, repairs or a bigger ship with the keys 1 to 9, and shield, healing and better guns for the base with Q, W and E. If you steer with WASD, W still thrusts, so click to heal the base. Bought ships are kept when you are destroyed.
+Each team has a home base in its half of the world. The house at the edge of your screen points to yours. You start there, and come back there when you are destroyed. Nothing can hurt you inside it, but you can't fire from there. Your ship slows down by itself inside it, unless you thrust and it takes a second or two, so brake if you are in a hurry. A repair takes a while, 20 health a second, and you can shop meanwhile. If you leave early, you get coins back for the rest. Press B, or click the base, to buy weapons, a shield, repairs or a bigger ship with the keys 1 to 9, and shield, healing and better guns for the base with Q, W and E. If you steer with WASD, W still thrusts, so click to heal the base. Bought ships are kept when you are destroyed.
 
 ### Monsters
 
-From wave 2, some huge rocks have a rock worm inside, and light shines out through the cracks. The harder the game, the fainter the light. The worm bursts out when the rock breaks, no matter who broke it. It belongs to no team: it hunts the nearest ship and bites, and otherwise it eats rocks, which makes it longer and tougher. Ships in a base are safe, and base guns shoot worms that come close. Whoever hits it last gets 200 points and 100 experience, and it leaves 50 coins and a power-up. On easy, worms are slower, weaker and see less far. The numbers are in `server/Game/Monster.cs`.
+Monsters belong to no team, and anyone can hunt them. Whoever hits one last gets the points and experience, and what it leaves is for whoever picks it up. Ships in a base are safe, and base guns shoot monsters that come close. Some hide in rocks, and light shines out through the cracks. The harder the game, the fainter the light. On easy, monsters are slower, weaker and see less far.
+
+| Monster | Where | What it does | Reward |
+| --- | --- | --- | --- |
+| **Rock worm** | In huge rocks with an orange glow, from wave 2 | Hunts ships and bites for 20. Eats rocks and grows | 200 points, 100 experience, 50 coins and a power-up |
+| **Glow moths** | Five in a large rock with a green glow, from minute 1 | Chase engine flames and bite for 10. Stop thrusting, and they forget you | 20 points, 10 experience and 5 coins each |
+| **Coin ray** | Glides around from minute 4, one at a time | Swallows coins nobody picked up. Flees when it is hit, and leaves a trail that burns | 150 points, 80 experience, 25 coins and all it has swallowed |
+| **Star Kraken** | Between the bases at minute 7, and again at minute 12 if it was beaten. A purple star points to it | Strikes for 40 with arms that reach 400, or 660 at a ship that hurts it. A red lane shows where, so move aside. Heals if left alone for 10 s | 500 points, 300 experience, a power-up, 50 coins for each in the team, and double damage to the other base for 90 s |
+
+If everyone is on the same team, the Star Kraken goes for your base. The numbers are in `Monster.cs`, `GlowMoth.cs`, `CoinRay.cs` and `StarKraken.cs` in `server/Game`, and the times in `Match.cs`.
 
 ## Play
 

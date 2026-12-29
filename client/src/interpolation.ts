@@ -61,10 +61,12 @@ export class StateBuffer {
     });
     const monsters = to.monsters.map((b) => {
       const a = from.monsters.find((m) => m.id === b.id);
-      if (!a) return b;
+      const age = Math.max(0, b.age - seconds);
+      const strikes = b.strikes.map((s) => ({ ...s, age: Math.max(0, s.age - seconds) }));
+      if (!a) return { ...b, age, strikes };
       const glide = (last: number, next: number, size: number) => wrap(last + delta(last, next, size) * t, size);
       return {
-        ...b,
+        ...b, age, strikes,
         x: glide(a.x, b.x, width),
         y: glide(a.y, b.y, height),
         angle: a.angle + delta(a.angle, b.angle, 2 * Math.PI) * t,

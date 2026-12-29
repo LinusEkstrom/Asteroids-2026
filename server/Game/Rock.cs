@@ -56,7 +56,7 @@ public sealed class Rock(int id, int size, double x, double y, double velocityX,
     public bool Passing { get; init; }
 
     /// <summary>The monster that comes out when it breaks, if there is one inside.</summary>
-    public MonsterKind? Hides { get; init; }
+    public MonsterKind? Hides { get; set; }
     /// <summary>A worm swallowed it, so it is gone without pieces, points or drops.</summary>
     public bool Eaten { get; private set; }
     public void Eat() => (Eaten, Health) = (true, 0);

@@ -1,3 +1,4 @@
+import { krakenNews } from './monsters.ts';
 import { HeroPicker, savedHero, whyNoSkill } from './heroes.ts';
 import { StateBuffer } from './interpolation.ts';
 import { listenToKeyboard, usesLetters } from './keyboard.ts';
@@ -114,10 +115,15 @@ function showStart(message = ''): void {
   start.show(message);
 }
 
-function statusFor({ match, wave, nextWaveIn, room }: State): string {
+function statusFor({ match, wave, nextWaveIn, room, monsters, bases, ships }: State): string {
   if (room.startsIn !== null) return '';
   if (match.phase === 0) return `The match starts in ${Math.ceil(match.left)}`;
   if (match.phase === 2) return '';
+  const kraken = monsters.find((m) => m.wakesIn > 0);
+  if (kraken) return `The Star Kraken wakes in ${clock(kraken.wakesIn)} · match ends in ${clock(match.left)}`;
+  const own = ships.find((s) => s.id === game?.id);
+  const power = own ? bases[1 - own.side]!.weakFor : 0;
+  if (power > 0 && match.onlySide === null) return `Double damage to the other base for ${clock(power)} · match ends in ${clock(match.left)}`;
   return `${wave === 0 ? 'Rocks are coming' : `Wave ${wave}`} · next wave in ${clock(nextWaveIn)} · match ends in ${clock(match.left)}`;
 }
 
@@ -132,6 +138,9 @@ function tellAbout(before: MatchState, now: MatchState): void {
 /** A word of warning when a rock with something inside turns up. */
 function tellAboutMonsters(before: State, now: State): void {
   if (now.match.phase === 1 && !before.rocks.some((r) => r.glow > 0) && before.monsters.length === 0 && now.rocks.some((r) => r.glow > 0)) panel.say('Something is glowing inside a rock…');
+  const own = now.ships.find((s) => s.id === game?.id);
+  const news = own && krakenNews(before, now, own.side);
+  if (news) panel.say(news);
 }
 
 function showNotice(own: ShipState, { match, room }: State): void {

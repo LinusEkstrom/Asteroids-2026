@@ -1,6 +1,6 @@
 namespace Asteroids.Server.Game;
 
-public enum MonsterKind { Worm }
+public enum MonsterKind { Worm, Moth, Ray, Kraken }
 
 /// <summary>What everyone can earn by destroying a monster.</summary>
 public sealed record MonsterReward(int Experience, int Score, int Coins, bool PowerUp);
@@ -41,6 +41,14 @@ public abstract class Monster(int id, double x, double y, double health)
     /// <summary>Everything that can be hit, with the head first.</summary>
     public abstract IReadOnlyList<MonsterPart> Parts { get; }
 
+    /// <summary>Burning spots that hurt ships.</summary>
+    public virtual IReadOnlyList<Ember> Trail => [];
+    public virtual IReadOnlyList<Strike> Strikes => [];
+    /// <summary>Seconds until it wakes up. Nothing can hurt it before that.</summary>
+    public virtual double WakesIn => 0;
+    protected virtual bool RemembersAttacker => false;
+    private Ship? _lastAttacker;
+
     /// <summary>The ship that hit it last, for as long as it is angry about it.</summary>
     protected Ship? Attacker { get; private set; }
     private double _angryFor;
@@ -51,10 +59,10 @@ public abstract class Monster(int id, double x, double y, double health)
 
     public void TakeDamage(double amount, Ship? by)
     {
-        if (!Alive) return;
+        if (!Alive || WakesIn > 0) return;
         Health = Math.Max(0, Health - amount);
-        if (by is not null) (Attacker, _angryFor) = (by, AngrySeconds);
-        if (!Alive) KilledBy = by;
+        if (by is not null) (Attacker, _lastAttacker, _angryFor) = (by, by, AngrySeconds);
+        if (!Alive) KilledBy = by ?? (RemembersAttacker ? _lastAttacker : null);
     }
 
     public void Step(World world, double seconds, Random random)
@@ -64,6 +72,8 @@ public abstract class Monster(int id, double x, double y, double health)
         if (_angryFor <= 0 || Attacker is not { Alive: true }) Attacker = null;
         Move(world, MonsterSkill.Of(world.Difficulty), seconds, random);
     }
+
+    protected void Heal(double amount) => Health = Math.Min(MaxHealth, Health + amount);
 
     protected abstract void Move(World world, MonsterSkill skill, double seconds, Random random);
 
@@ -77,10 +87,10 @@ public abstract class Monster(int id, double x, double y, double health)
     }
 
     /// <summary>Whoever attacked it, or else the nearest ship that it can see. Ships in their base are out of reach.</summary>
-    protected Ship? FindPrey(World world, double sight)
+    protected Ship? FindPrey(World world, double sight, Func<Ship, bool>? wanted = null)
     {
-        if (Attacker is { Solid: true } attacker && !world.UnderUmbrella(attacker) && Distance(world, attacker.X, attacker.Y) < sight * 2) return attacker;
-        var nearest = world.Ships.Where(s => s.Solid && !world.UnderUmbrella(s)).MinBy(s => Distance(world, s.X, s.Y));
+        if (wanted is null && Attacker is { Solid: true } attacker && !world.UnderUmbrella(attacker) && Distance(world, attacker.X, attacker.Y) < sight * 2) return attacker;
+        var nearest = world.Ships.Where(s => s.Solid && !world.UnderUmbrella(s) && (wanted is null || wanted(s))).MinBy(s => Distance(world, s.X, s.Y));
         return nearest is not null && Distance(world, nearest.X, nearest.Y) < sight ? nearest : null;
     }
 
@@ -125,7 +135,7 @@ public sealed class MonsterPart(Monster monster, double radius) : ITarget
     public double X { get; set; } = monster.X;
     public double Y { get; set; } = monster.Y;
     public double Radius { get; } = radius;
-    public bool Solid => Monster.Alive;
+    public bool Solid => Monster is { Alive: true, WakesIn: <= 0 };
     public void TakeDamage(double amount, Ship? by = null) => Monster.TakeDamage(amount, by);
 }
 

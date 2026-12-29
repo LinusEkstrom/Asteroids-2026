@@ -208,7 +208,7 @@ public sealed class RunningGame
     private static StateMessage Describe(World world, RoomState room) => new(world.Tick, world.Wave, Math.Round(world.NextWaveIn, 1),
         new MatchState(world.MatchNumber, world.Phase, Math.Round(world.PhaseLeft, 1), Math.Round(world.BaseSafeFor, 1), world.BaseSales, world.Winner, world.OnlySide),
         [.. world.Bases.Select(b => new BaseCondition(Math.Round(b.Health, 1), HomeBase.MaxHealth, Math.Round(b.Shield, 1), HomeBase.FirstShield, HomeBase.MaxShield, Math.Round(b.Healing), Math.Round(b.ShieldComing), b.UnderAttack, b.WorkPaused,
-            new GunState(b.Gun.Level, Math.Round(b.Gun.Angle, 3), b.Gun.Class.Range, b.Gun.NextPrice)))],
+            new GunState(b.Gun.Level, Math.Round(b.Gun.Angle, 3), b.Gun.Class.Range, b.Gun.NextPrice), Math.Round(b.WeakFor, 1)))],
         room,
         [.. world.Ships.Select(s => new ShipState(s.Id, s.Name, s.Color, s.Level, Math.Round(s.X, 2), Math.Round(s.Y, 2), Math.Round(s.Angle, 4),
             s.Input.Thrust, s.Input.Brake && (s.VelocityX != 0 || s.VelocityY != 0),
@@ -222,11 +222,13 @@ public sealed class RunningGame
         [.. world.Beams.Select(b => new BeamState(b.Color, Math.Round(b.X, 2), Math.Round(b.Y, 2), Math.Round(b.Angle, 4), b.Length, Math.Round(b.Age, 3)))],
         [.. world.Rocks.Select(r => new RockState(r.Id, r.Size, Math.Round(r.X, 1), Math.Round(r.Y, 1),
             Math.Round(r.VelocityX, 1), Math.Round(r.VelocityY, 1), Math.Round(r.Age, 3), r.Health, r.ThrownBy is not null,
-            r.Hides is null ? 0 : MonsterSkill.Of(world.Difficulty).Glow))],
+            r.Hides is null ? 0 : MonsterSkill.Of(world.Difficulty).Glow, r.Hides ?? 0))],
         [.. world.Pickups.Select(p => new PickupState(p.Id, p.Kind, p.Value, Math.Round(p.X, 1), Math.Round(p.Y, 1),
             Math.Round(p.VelocityX, 1), Math.Round(p.VelocityY, 1), Math.Round(p.Age, 3)))],
         [.. world.Crashes.Select(c => new CrashState(c.Id, Math.Round(c.X), Math.Round(c.Y), Math.Round(c.Strength, 2), c.Ships))],
         [.. world.Holes.Select(h => new HoleState(Math.Round(h.X), Math.Round(h.Y), Math.Round(h.Age, 2)))],
         [.. world.Monsters.Select(m => new MonsterState(m.Id, m.Kind, Math.Round(m.X, 1), Math.Round(m.Y, 1), Math.Round(m.Angle, 3), Math.Round(m.Health), m.MaxHealth, Math.Round(m.Age, 2),
-            [.. m.Parts.SelectMany(p => new[] { Math.Round(p.X), Math.Round(p.Y) })]))]);
+            [.. m.Parts.SelectMany(p => new[] { Math.Round(p.X), Math.Round(p.Y) })], Math.Round(m.WakesIn, 1),
+            [.. m.Trail.SelectMany(e => new[] { Math.Round(e.X), Math.Round(e.Y), Math.Round(m.Age - e.LitAt, 2) })],
+            [.. m.Strikes.Select(s => new StrikeState(Math.Round(s.Angle, 3), Math.Round(s.Length), Math.Round(s.Age, 2)))]))]);
 }

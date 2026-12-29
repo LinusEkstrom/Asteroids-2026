@@ -167,8 +167,7 @@ function drawShieldWork(ctx: CanvasRenderingContext2D, radius: number, paused: b
 
 /** Small workers in space suits, who walk around on the ring and mend it. Under attack they hide behind the house in the middle, and only peek out. */
 function drawWorkers(ctx: CanvasRenderingContext2D, hides: boolean, now: number): void {
-  const suits = ['#ff9238', '#ffe03d', '#f4f6fb', '#ff9238'];
-  suits.forEach((suit, i) => {
+  for (let i = 0; i < 4; i++) {
     // Each works for a while, and then walks on to the next place.
     const time = now / 1000 + i * 1.7;
     const [round, part] = [Math.floor(time / 5), (time % 5) / 5];
@@ -178,86 +177,76 @@ function drawWorkers(ctx: CanvasRenderingContext2D, hides: boolean, now: number)
     ctx.save();
     if (hides) {
       ctx.rotate((i * Math.PI) / 2 + 0.8);
-      ctx.translate(30 + 2 * Math.sin(now / 200 + i * 2), 0);
-      ctx.fillStyle = suit;
-      circle(ctx, 0, 0, 6);
+      ctx.translate(28 + 1.5 * Math.sin(now / 200 + i * 2), 0);
+      ctx.fillStyle = '#e8edf6';
+      circle(ctx, 0, 0, 3);
       ctx.fill();
-      ctx.fillStyle = '#123055';
-      circle(ctx, 1.6, 0, 3.6);
+      ctx.fillStyle = '#1b2a44';
+      circle(ctx, 0.8, 0, 1.8);
       ctx.fill();
       ctx.restore();
-      return;
+      continue;
     }
     ctx.rotate(angle);
     ctx.translate(80, 0);
     ctx.rotate(Math.PI / 2); // Feet on the ring, and up is away from the station.
-    ctx.scale(1.5, 1.5);
-    drawWorker(ctx, suit, i, works, now);
+    ctx.scale(0.75, 0.75);
+    drawWorker(ctx, i, works, now);
     ctx.restore();
-  });
+  }
 }
 
 /** Two workers who mend a ship, at (0, 0) of ctx and not turned with the ship. */
 export function drawShipWorkers(ctx: CanvasRenderingContext2D, reach: number, now: number): void {
   for (const [i, side] of [-1, 1].entries()) {
     ctx.save();
-    ctx.translate(side * reach, 9);
-    ctx.scale(-side * 1.15, 1.15);
-    drawWorker(ctx, i === 0 ? '#ff9238' : '#ffe03d', i, true, now);
+    ctx.translate(side * (reach - 6), 5);
+    ctx.scale(-side * 0.6, 0.6);
+    drawWorker(ctx, i, true, now);
     ctx.restore();
   }
 }
 
-/** One worker, standing at (0, 0) of ctx. Even ones hammer and odd ones weld. */
-function drawWorker(ctx: CanvasRenderingContext2D, suit: string, i: number, works: boolean, now: number): void {
+/** One worker in a plain space suit, standing at (0, 0) of ctx and welding. */
+function drawWorker(ctx: CanvasRenderingContext2D, i: number, works: boolean, now: number): void {
+  const step = works ? 1.4 : 1.4 + 2 * Math.sin(now / 90 + i);
   ctx.lineCap = 'round';
-  const step = works ? 1.8 : 1.8 + 2.2 * Math.sin(now / 70);
-  ctx.strokeStyle = '#20283c';
-  ctx.lineWidth = 6;
-  const body = () => {
-    ctx.beginPath();
-    ctx.moveTo(-step, 0);
-    ctx.lineTo(0, -5);
-    ctx.lineTo(step, 0);
-    ctx.moveTo(0, -5);
-    ctx.lineTo(0, -10);
-    ctx.stroke();
-  };
-  body();
-  ctx.strokeStyle = suit;
-  ctx.lineWidth = 3.6;
-  body();
-  ctx.fillStyle = suit;
-  circle(ctx, 0, -14.5, 4.8);
-  ctx.fill();
-  ctx.fillStyle = '#123055';
-  circle(ctx, 1.3, -14.5, 3);
-  ctx.fill();
-  // The arm swings a hammer, or welds.
-  const welds = i % 2 === 1;
-  const swing = works && !welds ? Math.abs(Math.sin(now / 110 + i)) * 1.5 : 0.2;
-  ctx.translate(0, -9);
-  ctx.rotate(works ? 0.9 - swing : 0.9);
-  ctx.strokeStyle = suit;
+  // The pack with air, on the back.
+  ctx.fillStyle = '#5b6780';
+  ctx.fillRect(-5, -12, 3.5, 7);
+  ctx.strokeStyle = '#c9d2e2';
   ctx.lineWidth = 2.6;
   ctx.beginPath();
-  ctx.moveTo(0, 0);
-  ctx.lineTo(7, 0);
+  ctx.moveTo(-step, 0);
+  ctx.lineTo(0, -5);
+  ctx.lineTo(step, 0);
   ctx.stroke();
-  ctx.fillStyle = '#c7d0e2';
-  ctx.fillRect(6.5, -4, 2.8, welds ? 5 : 8);
-  if (works && (welds ? Math.sin(now / 37 + i) > -0.3 : swing < 0.25)) {
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.strokeStyle = welds ? '#bff0ff' : '#ffd27a';
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    for (let ray = 0; ray < 6; ray++) {
-      const way = ray + now / 45;
-      ctx.moveTo(9, 3);
-      ctx.lineTo(9 + Math.cos(way) * (5 + (ray % 3) * 2), 3 + Math.sin(way) * (5 + (ray % 2) * 3));
-    }
-    ctx.stroke();
-  }
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(0, -5.5);
+  ctx.lineTo(0, -10);
+  ctx.stroke();
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0.5, -9);
+  ctx.lineTo(works ? 6 : 3, works ? -5 : -5.5);
+  ctx.stroke();
+  ctx.fillStyle = '#e8edf6';
+  circle(ctx, 0.4, -14, 3.3);
+  ctx.fill();
+  ctx.fillStyle = '#1b2a44';
+  circle(ctx, 1.5, -14, 2);
+  ctx.fill();
+  // The torch goes on and off, not in step with the others.
+  if (!works || Math.sin(now / 400 + i * 2.1) < -0.4) return;
+  const flicker = 0.7 + 0.3 * Math.sin(now / 23 + i);
+  const light = ctx.createRadialGradient(8, -3.5, 0, 8, -3.5, 13);
+  light.addColorStop(0, `rgba(235, 250, 255, ${flicker})`);
+  light.addColorStop(0.25, `rgba(120, 200, 255, ${0.6 * flicker})`);
+  light.addColorStop(1, 'rgba(60, 140, 255, 0)');
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.fillStyle = light;
+  ctx.fillRect(-5, -17, 26, 26);
 }
 
 /** The gun stands on the ring of the station and turns to whoever it fires at. Each step looks stronger. */

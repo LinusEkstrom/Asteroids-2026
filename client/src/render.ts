@@ -3,8 +3,8 @@ import { drawBeam, drawHole, drawShot, drawUmbrella, Explosions } from './effect
 import type { Scene } from './interpolation.ts';
 import { barsFor, drawBars, drawMark, relationTo } from './marks.ts';
 import { drawPickup } from './pickups.ts';
-import type { BaseState, MatchState, ShipState, State } from './protocol.ts';
-import { drawWorm, WORM_REACH } from './monsters.ts';
+import type { BaseState, MatchState, ShipState, State, MonsterState } from './protocol.ts';
+import { drawEmber, drawKraken, drawMoth, drawRay, drawWorm, KRAKEN, MOTH, RAY, REACH, WORM } from './monsters.ts';
 import { drawRock, drawThrown, ROCK_RADIUS } from './rocks.ts';
 import { COLORS, drawShip } from './ships.ts';
 import { Space } from './space.ts';
@@ -143,19 +143,13 @@ export class Renderer {
       ctx.restore();
     }
     this.explosions.watchMonsters(match.phase === 1 ? monsters : [], now);
-    for (const monster of monsters) {
-      const [x, y] = place(monster.x, monster.y);
-      const reach = 40 * (monster.body.length / 2);
-      if (Math.abs(x) > view.width / 2 + reach || Math.abs(y) > view.height / 2 + reach) continue;
-      const hit = this.wasJustHit(`monster ${monster.id}`, monster.health, now);
-      const body: [number, number][] = [];
-      for (let i = 0; i < monster.body.length; i += 2) body.push([delta(monster.x, monster.body[i]!, world.width), delta(monster.y, monster.body[i + 1]!, world.height)]);
+    for (const { trail } of monsters) for (let i = 0; i < trail.length; i += 3) {
       ctx.save();
-      ctx.translate(x, y);
-      drawWorm(ctx, { ...monster, body, hit }, now);
-      if (monster.health < monster.maxHealth) drawBars(ctx, { shield: 0, health: monster.health / monster.maxHealth }, WORM_REACH);
+      ctx.translate(...place(trail[i]!, trail[i + 1]!));
+      drawEmber(ctx, trail[i + 2]!, now, trail[i]!);
       ctx.restore();
     }
+    for (const monster of monsters) this.drawMonster(monster, ...place(monster.x, monster.y), now);
     for (const beam of beams) {
       ctx.save();
       ctx.translate(...place(beam.x, beam.y));
@@ -220,6 +214,49 @@ export class Renderer {
         ctx.restore();
       }
     }
+    ctx.restore();
+  }
+
+  private drawMonster(monster: MonsterState, x: number, y: number, now: number): void {
+    const { ctx, view, world } = this;
+    const reach = monster.kind === KRAKEN ? 700 : 40 * (monster.body.length / 2);
+    if (Math.abs(x) > view.width / 2 + reach || Math.abs(y) > view.height / 2 + reach) {
+      if (monster.kind === KRAKEN) this.drawKrakenPointer(x, y, now);
+      return;
+    }
+    const hit = this.wasJustHit(`monster ${monster.id}`, monster.health, now);
+    ctx.save();
+    ctx.translate(x, y);
+    if (monster.kind === WORM) {
+      const body: [number, number][] = [];
+      for (let i = 0; i < monster.body.length; i += 2) body.push([delta(monster.x, monster.body[i]!, world.width), delta(monster.y, monster.body[i + 1]!, world.height)]);
+      drawWorm(ctx, { ...monster, body, hit }, now);
+    } else if (monster.kind === MOTH) drawMoth(ctx, { ...monster, hit }, monster.id, now);
+    else if (monster.kind === RAY) drawRay(ctx, { ...monster, hit }, now);
+    else drawKraken(ctx, { ...monster, hit }, now);
+    if (monster.health < monster.maxHealth) drawBars(ctx, { shield: 0, health: monster.health / monster.maxHealth }, REACH[monster.kind]!, monster.kind === KRAKEN ? 130 : 46);
+    ctx.restore();
+    if (monster.kind === KRAKEN && (Math.abs(x) > view.width / 2 || Math.abs(y) > view.height / 2)) this.drawKrakenPointer(x, y, now);
+  }
+
+  /** A purple star at the edge of the view, in the direction of the Star Kraken. */
+  private drawKrakenPointer(x: number, y: number, now: number): void {
+    const { ctx, view } = this;
+    const fit = Math.min((view.width / 2 - 26) / Math.abs(x), (view.height / 2 - 26) / Math.abs(y));
+    ctx.save();
+    ctx.translate(x * fit, y * fit);
+    ctx.fillStyle = '#c79bff';
+    ctx.strokeStyle = '#28104f';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const turn = (i / 10) * 2 * Math.PI - Math.PI / 2;
+      const out = i % 2 === 0 ? 15 + 2 * Math.sin(now / 200) : 6.5;
+      ctx.lineTo(Math.cos(turn) * out, Math.sin(turn) * out);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
     ctx.restore();
   }
 

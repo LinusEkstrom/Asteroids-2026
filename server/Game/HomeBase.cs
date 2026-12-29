@@ -43,7 +43,7 @@ public sealed class HomeBase(int side, double x, double y) : ITarget
     public void TakeDamage(double amount, Ship? by = null)
     {
         if (!Vulnerable || Health <= 0 || by?.Side == Side) return;
-        amount = Math.Min(amount, Shield + Health);
+        amount = Math.Min(amount * (WeakFor > 0 ? 2 : 1), Shield + Health);
         var absorbed = Math.Min(Shield, amount);
         Shield -= absorbed;
         Health -= amount - absorbed;
@@ -51,6 +51,9 @@ public sealed class HomeBase(int side, double x, double y) : ITarget
         _attacker = by;
         if (by is not null) by.DamageDone += amount;
     }
+
+    /// <summary>Seconds of double damage from ships, after the opponents have beaten the Star Kraken.</summary>
+    public double WeakFor { get; set; }
 
     /// <summary>Rocks come all the time, so they don't interrupt healing or building shield.</summary>
     public void TakeRock(double amount)
@@ -93,6 +96,7 @@ public sealed class HomeBase(int side, double x, double y) : ITarget
     public void Reset()
     {
         (Health, Shield, Healing, ShieldComing, Vulnerable, _attacker, _sinceHit) = (MaxHealth, FirstShield, 0, 0, false, null, double.MaxValue);
+        WeakFor = 0;
         Gun.Reset();
     }
 

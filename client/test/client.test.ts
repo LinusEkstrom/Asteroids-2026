@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { levelNews, whyNoSkill } from '../src/heroes.ts';
 import { StateBuffer } from '../src/interpolation.ts';
+import { krakenNews } from '../src/monsters.ts';
 import { barsFor, relationTo } from '../src/marks.ts';
 import { whyNot } from '../src/panel.ts';
 import { ITEMS, priceOf, refusal } from '../src/shop.ts';
@@ -241,11 +242,21 @@ test('Q, W and E buy for the base', () => {
 
 test('every part of a worm crosses an edge the short way, and new parts just appear', () => {
   const buffer = new StateBuffer({ width: 3200, height: 1800, tickRate: 60 });
-  const worm = { id: 1, kind: 0, y: 10, angle: 0, health: 300, maxHealth: 300, age: 5 };
+  const worm = { id: 1, kind: 0, y: 10, angle: 0, health: 300, maxHealth: 300, age: 5, wakesIn: 0, trail: [], strikes: [] };
   const rest = { type: 'state' as const, room: { startsIn: null, host: 1, teamSize: 4, computers: null }, ships: [], shots: [], beams: [], pickups: [], crashes: [], holes: [], rocks: [], wave: 0 } as unknown as State;
   buffer.add({ ...rest, tick: 60, monsters: [{ ...worm, x: 3190, body: [3190, 1790] }] }, 1000);
   buffer.add({ ...rest, tick: 63, monsters: [{ ...worm, x: 20, body: [20, 10, 5, 6] }] }, 1050);
   const [moved] = buffer.at(1100).monsters;
   close(moved!.x, 5);
   assert.deepEqual(moved!.body.map(Math.round), [5, 0, 5, 6]);
+});
+
+test('the kraken is announced, and both teams hear who beat it', () => {
+  const kraken = (wakesIn: number) => ({ kind: 3, wakesIn });
+  const state = (monsters: object[], weakFor = [0, 0]) => ({ monsters, bases: weakFor.map((w) => ({ weakFor: w })) }) as unknown as State;
+  assert.match(krakenNews(state([]), state([kraken(30)]), 0)!, /wakes in 30/);
+  assert.match(krakenNews(state([kraken(0.05)]), state([kraken(0)]), 0)!, /awake/);
+  assert.equal(krakenNews(state([kraken(0)]), state([kraken(0)]), 0), null);
+  assert.match(krakenNews(state([kraken(0)]), state([], [0, 90]), 0)!, /^Your team/);
+  assert.match(krakenNews(state([kraken(0)]), state([], [0, 90]), 1)!, /^The other team/);
 });

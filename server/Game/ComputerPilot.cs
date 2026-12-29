@@ -143,14 +143,16 @@ public sealed class ComputerPilot(Ship ship, Random random)
         ITarget? target = threatened || opponentAway < skill.Sight && _wantsShip || rock is null ? opponent : rock;
 
         // A monster this close can't be ignored, and is worth hunting.
-        var monster = world.Monsters.Where(m => m.Alive).MinBy(m => Distance(world, m.X, m.Y));
-        if (!threatened && monster is not null && Distance(world, monster.X, monster.Y) < Threat)
+        // Easy ones are no match for the Star Kraken alone, so they only help when somebody has hurt it badly.
+        var monster = world.Monsters.Where(m => m is { Alive: true, WakesIn: <= 0 } && (m is not StarKraken || skill.Weapons || m.Health < m.MaxHealth * 0.7)).MinBy(m => Distance(world, m.X, m.Y));
+        if (!threatened && monster is not null && Distance(world, monster.X, monster.Y) < (monster is StarKraken ? KrakenSight : Threat))
             target = monster.Parts.MinBy(p => Distance(world, p.X, p.Y));
 
         var enemyBase = world.Bases[1 - Ship.Side];
         if (target is not MonsterPart && _raids && enemyBase.Vulnerable && !threatened) target = enemyBase;
 
         if (Dodge(world, target) is { } dodge) return dodge;
+        if (!Ship.InBase && DodgeStrike(world, skill) is { } aside) return aside;
 
         var pickup = world.Pickups.Where(p => p.Age < Pickup.Lifetime - 3 && p.IsUsefulTo(Ship)).MinBy(p => Distance(world, p.X, p.Y));
         if (pickup is not null && Distance(world, pickup.X, pickup.Y) < (threatened ? 150 : 420))
@@ -166,6 +168,27 @@ public sealed class ComputerPilot(Ship ship, Random random)
         }
 
         return target is null ? new ShipInput(false, false, false, Brake: true) : Attack(world, skill, target);
+    }
+
+    private const double KrakenSight = 800;
+
+    /// <summary>Moves aside when an arm of the Star Kraken is about to strike. Easy ones notice late.</summary>
+    private ShipInput? DodgeStrike(World world, PilotSkill skill)
+    {
+        foreach (var monster in world.Monsters)
+            foreach (var strike in monster.Strikes)
+            {
+                if (strike.HasHit || strike.Age < skill.Reaction) continue;
+                var (dx, dy) = Towards(world, monster.X, monster.Y);
+                var (alongX, alongY) = (Math.Cos(strike.Angle), Math.Sin(strike.Angle));
+                if (-(dx * alongX + dy * alongY) is var along && (along < 0 || along > strike.Length + 30)) continue;
+                var beside = dx * alongY - dy * alongX;
+                if (Math.Abs(beside) > Strike.HalfWidth + Ship.Radius + 15) continue;
+                var side = beside >= 0 ? -1 : 1;
+                var off = TurnTo(Math.Atan2(alongX * -side, alongY * side));
+                return new ShipInput(off < -0.04, off > 0.04, Thrust: Math.Abs(off) < 1.0);
+            }
+        return null;
     }
 
     private ShipInput Attack(World world, PilotSkill skill, ITarget target)
@@ -190,7 +213,7 @@ public sealed class ComputerPilot(Ship ship, Random random)
 
         var reach = weapon.Shot is null ? weapon.BeamLength : 620;
         var closing = distance > 0 ? -(relativeX * dx + relativeY * dy) / distance : 0;
-        var close = distance < KeepDistance + (target is HomeBase ? HomeBase.Size : target.Radius);
+        var close = distance < (target is MonsterPart { Monster: StarKraken } ? StarKraken.Reach : KeepDistance) + (target is HomeBase ? HomeBase.Size : target.Radius);
         return new ShipInput(off < -0.04, off > 0.04,
             Thrust: Math.Abs(off) < 0.4 && (Ship.InBase || !close && closing < skill.Speed),
             Brake: !Ship.InBase && close && closing > 20,

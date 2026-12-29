@@ -74,6 +74,7 @@ public sealed class World(double width, double height, Random? random = null, Ma
         _holes.Clear();
         _monsters.Clear();
         (Wave, _untilWave) = (0, WaveDelay);
+        (_untilRay, _krakens) = (0, 0);
         foreach (var home in Bases) home.Reset();
         foreach (var ship in _ships) ship.Reset(rules.StartCoins);
         foreach (var ship in _ships) PlaceInBase(ship);
@@ -102,6 +103,7 @@ public sealed class World(double width, double height, Random? random = null, Ma
                 foreach (var home in Bases)
                 {
                     home.Vulnerable = _phaseTime >= rules.BaseSafe && (only is null || only == home.Side);
+                    home.WeakFor = Math.Max(0, home.WeakFor - seconds);
                     home.Step(seconds);
                 }
                 if (Bases.FirstOrDefault(home => home.Health <= 0) is { } destroyed) EndMatch(1 - destroyed.Side);
@@ -619,7 +621,7 @@ public sealed class World(double width, double height, Random? random = null, Ma
         // Those on their way to the base before those that will pass.
         var (rock, hitsIn) = _rocks.Where(r => r.Alive && Away(r) < gun.Class.Range).Select(r => (Rock: r, HitsIn: home.HitsIn(r, Width, Height)))
             .OrderBy(r => r.HitsIn).ThenBy(r => Away(r.Rock)).FirstOrDefault((null!, double.MaxValue));
-        var monster = _monsters.Where(m => m.Alive).SelectMany(m => m.Parts).Where(p => Away(p) < gun.Class.Range).MinBy(Away);
+        var monster = _monsters.SelectMany(m => m.Parts).Where(p => p.Solid && Away(p) < gun.Class.Range).MinBy(Away);
         if (hitsIn < aboutToHit) opponent = null;
         (double, double, double, double)? target = opponent is not null ? Seen(opponent, opponent.VelocityX, opponent.VelocityY)
             : monster is not null && hitsIn >= aboutToHit ? Seen(monster, monster.Monster.VelocityX, monster.Monster.VelocityY)
@@ -664,7 +666,7 @@ public sealed class World(double width, double height, Random? random = null, Ma
         foreach (var pickup in _pickups) pickup.Step(seconds, Width, Height);
         _pickups.RemoveAll(pickup =>
         {
-            if (pickup.Age >= Pickup.Lifetime) return true;
+            if (pickup.Taken || pickup.Age >= Pickup.Lifetime) return true;
             return _ships.Any(s => s.Alive && Room(s, pickup.X, pickup.Y) < Pickup.Radius && pickup.GiveTo(s));
         });
     }
@@ -701,8 +703,13 @@ public sealed class World(double width, double height, Random? random = null, Ma
         _rocks.RemoveAll(r => !r.Alive);
         foreach (var rock in broken.Where(r => !r.Passing && !r.Eaten))
         {
-            if (rock.Hides is { } hidden) AddMonster(hidden, rock.X, rock.Y, random);
-            _rocks.AddRange(rock.Split(() => _nextRockId++, random, Width, Height));
+            for (var i = rock.Hides switch { null => 0, MonsterKind.Moth => GlowMoth.Swarm, _ => 1 }; i > 0; i--) AddMonster(rock.Hides!.Value, rock.X + i, rock.Y, random);
+            foreach (var piece in rock.Split(() => _nextRockId++, random, Width, Height))
+            {
+                if (piece.Size == 1 && rules is not null && _phaseTime >= rules.Moths && random.NextDouble() < MothChance
+                    && _monsters.Count(m => m is GlowMoth) + _rocks.Count(r => r.Hides == MonsterKind.Moth) * GlowMoth.Swarm < MostMoths) piece.Hides = MonsterKind.Moth;
+                _rocks.Add(piece);
+            }
             if (rock.BrokenBy is { } ship)
             {
                 ship.Score += rock.Class.Points;
@@ -736,9 +743,13 @@ public sealed class World(double width, double height, Random? random = null, Ma
 
     /// <summary>Puts a certain rock in the world, for tests.</summary>
     internal void AddRock(Rock rock) => _rocks.Add(rock);
+    internal void AddPickup(Pickup pickup) => _pickups.Add(pickup);
 
     private const int FirstWormWave = 2;
     private const double WormChance = 0.2; // for each huge rock
+    private const double MothChance = 0.1; // for each large rock
+    private const int MostMoths = 10;
+    private const double RayPause = 60; // seconds after one is destroyed
     private const int MostWorms = 3; // at the same time, hidden ones included
 
     private readonly List<Monster> _monsters = [];
@@ -747,8 +758,11 @@ public sealed class World(double width, double height, Random? random = null, Ma
 
     internal Monster AddMonster(MonsterKind kind, double x, double y, Random random)
     {
-        var monster = kind switch
+        Monster monster = kind switch
         {
+            MonsterKind.Moth => new GlowMoth(_nextMonsterId++, WrapMath.Wrap(x, Width), y, random.NextDouble() * 2 * Math.PI, Difficulty),
+            MonsterKind.Ray => new CoinRay(_nextMonsterId++, x, y, random.NextDouble() * 2 * Math.PI, Difficulty),
+            MonsterKind.Kraken => new StarKraken(_nextMonsterId++, x, y, Difficulty),
             _ => new Worm(_nextMonsterId++, x, y, random.NextDouble() * 2 * Math.PI, Difficulty),
         };
         _monsters.Add(monster);
@@ -762,8 +776,37 @@ public sealed class World(double width, double height, Random? random = null, Ma
         ship.TakeDamage(damage);
     }
 
+    /// <summary>Brings those that come by the clock and not out of rocks.</summary>
+    private void CallMonsters(MatchRules rules, Random random, double seconds)
+    {
+        if (_monsters.Any(m => m is CoinRay)) _untilRay = RayPause;
+        else if (_phaseTime >= rules.Ray && (_untilRay -= seconds) <= 0)
+        {
+            var (x, y) = SafePlace(random, [.. _ships, .. Bases]);
+            AddMonster(MonsterKind.Ray, x, y, random);
+        }
+
+        var due = _krakens switch { 0 => rules.Kraken, 1 => rules.KrakenAgain, _ => double.MaxValue } - StarKraken.Sleeps;
+        if (_phaseTime < due) return;
+        _krakens++;
+        if (_monsters.Any(m => m is StarKraken)) return; // The first one is still there.
+        // Right between the bases, first on one side of the world and then on the other.
+        var between = Bases[0].X + WrapMath.Delta(Bases[0].X, Bases[1].X, Width) / 2 + (_krakens == 2 ? Width / 2 : 0);
+        AddMonster(MonsterKind.Kraken, WrapMath.Wrap(between, Width), Bases[0].Y, random);
+    }
+    private double _untilRay;
+    private int _krakens;
+
+    /// <summary>The whole team is rewarded for the Star Kraken, and hits the other base twice as hard for a while.</summary>
+    private void RewardTeam(int side)
+    {
+        foreach (var ship in _ships.Where(s => s.Side == side)) ship.Coins += StarKraken.TeamCoins;
+        Bases[1 - side].WeakFor = StarKraken.PowerSeconds;
+    }
+
     private void MoveMonsters(Random random, double seconds)
     {
+        if (rules is not null) CallMonsters(rules, random, seconds);
         foreach (var monster in _monsters.Where(m => m.Alive)) monster.Step(this, seconds, random);
         foreach (var monster in _monsters.Where(m => !m.Alive))
         {
@@ -772,6 +815,7 @@ public sealed class World(double width, double height, Random? random = null, Ma
             {
                 killer.Score += reward.Score;
                 Teach(killer, reward.Experience);
+                if (monster is StarKraken) RewardTeam(killer.Side);
             }
             // The coins lie along its body.
             for (var (left, i) = (reward.Coins, 0); left > 0; i++)
@@ -819,7 +863,7 @@ public sealed class World(double width, double height, Random? random = null, Ma
 
     private ITarget[] Targets() => [.. _ships, .. _rocks, .. _monsters.SelectMany(m => m.Parts)];
 
-    private double Room(ITarget target, double x, double y)
+    internal double Room(ITarget target, double x, double y)
     {
         var dx = WrapMath.Delta(target.X, x, Width);
         var dy = WrapMath.Delta(target.Y, y, Height);

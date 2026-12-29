@@ -18,6 +18,14 @@ public sealed record MatchRules
     public double BaseSalesEnd { get; init; } = 12 * 60;
     /// <summary>When the time is up, the base in the best shape wins.</summary>
     public double Length { get; init; } = 15 * 60;
+    /// <summary>From when swarms of glow moths hide in large rocks.</summary>
+    public double Moths { get; init; } = 60;
+    /// <summary>From when a coin ray glides around.</summary>
+    public double Ray { get; init; } = 4 * 60;
+    /// <summary>When the Star Kraken wakes up, and when it comes back if it was beaten. The warning comes 30 seconds before.</summary>
+    public double Kraken { get; init; } = 7 * 60;
+    public double KrakenAgain { get; init; } = 12 * 60;
+
     public double Results { get; init; } = 20;
 
     /// <summary>What a rock does to a base that it hits: this many times what it does to a ship.</summary>

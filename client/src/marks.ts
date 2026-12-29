@@ -44,8 +44,7 @@ export function barsFor({ health, maxHealth, shield }: { health: number; maxHeal
 const MAX_SHIELD = 100;
 
 /** Two thin bars below the name of a ship at (0, 0) of ctx, in the colors of those of a base. */
-export function drawBars(ctx: CanvasRenderingContext2D, bars: { shield: number; health: number }, reach: number): void {
-  const width = 46;
+export function drawBars(ctx: CanvasRenderingContext2D, bars: { shield: number; health: number }, reach: number, width = 46): void {
   const rows = [[bars.shield, '#5cc4ff'], [bars.health, bars.health <= 0.3 ? '#ff7f7f' : '#5fe08a']] as const;
   ctx.globalAlpha = 0.9;
   rows.forEach(([share, color], i) => {
