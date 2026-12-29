@@ -4,9 +4,9 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { levelNews, whyNoSkill } from '../src/heroes.ts';
 import { StateBuffer } from '../src/interpolation.ts';
-import { relationTo } from '../src/marks.ts';
+import { barsFor, relationTo } from '../src/marks.ts';
 import { whyNot } from '../src/panel.ts';
-import { priceOf, refusal } from '../src/shop.ts';
+import { ITEMS, priceOf, refusal } from '../src/shop.ts';
 import { news } from '../src/panel.ts';
 import { placeOf } from '../src/scores.ts';
 import { describeGame, readChoice } from '../src/start.ts';
@@ -227,4 +227,14 @@ test('the big skill comes at level 3, and news tells what a level brings', () =>
   assert.equal(why({ heroLevel: 3, inBase: true }), 'Skills only work outside your base');
   assert.equal(levelNews({ heroLevel: 3, hero: 2 }), 'Level 3! Press F for Black hole');
   assert.equal(levelNews({ heroLevel: 4, hero: 2 }), 'Level 4! More health and damage');
+});
+
+test('ships show bars when they are damaged or have a shield, as shares of their own maximum', () => {
+  assert.equal(barsFor({ health: 200, maxHealth: 200, shield: 0 }), null);
+  assert.deepEqual(barsFor({ health: 100, maxHealth: 200, shield: 0 }), { shield: 0, health: 0.5 });
+  assert.deepEqual(barsFor({ health: 100, maxHealth: 100, shield: 25 }), { shield: 0.25, health: 1 });
+});
+
+test('Q, W and E buy for the base', () => {
+  assert.deepEqual(['Q', 'W', 'E'].map((key) => ITEMS.find((item) => item.key === key)?.name), ['Base shield', 'Heal base', 'Better gun']);
 });

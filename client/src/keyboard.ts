@@ -8,8 +8,22 @@ const controls: Record<string, keyof Input> = {
   Space: 'fire',
 };
 
-/** Calls onChange each time the set of pressed controls changes, onNumber for the keys 1 to 9, and onLetter for P, B, M, Q, E, R and F. */
-export function listenToKeyboard(onChange: (input: Input) => void, onNumber: (number: number) => void, onLetter: (letter: string) => void): void {
+const LETTERS = 'asteroids.letters';
+
+/** Whether the player steers with A, S, D and W rather than the arrows. W keeps its thrust for them, even in the shop. */
+let steersWithLetters = globalThis.localStorage?.getItem(LETTERS) === 'yes';
+export const usesLetters = (): boolean => steersWithLetters;
+
+function noticeSteering(code: string): void {
+  const letters = /^Key[ASD]$/.test(code);
+  if (!letters && !code.startsWith('Arrow') || letters === steersWithLetters) return;
+  steersWithLetters = letters;
+  localStorage.setItem(LETTERS, letters ? 'yes' : 'no');
+}
+
+/** Calls onChange each time the set of pressed controls changes, onNumber for the keys 1 to 9, and onLetter for P, B, M, Q, E, R and F.
+ * onW gets W first, and returns whether it used it for something else than thrust. */
+export function listenToKeyboard(onChange: (input: Input) => void, onNumber: (number: number) => void, onLetter: (letter: string) => void, onW: () => boolean): void {
   const held = new Set<string>();
   let last = '';
 
@@ -28,7 +42,9 @@ export function listenToKeyboard(onChange: (input: Input) => void, onNumber: (nu
     const number = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);
     if (number && !e.repeat) onNumber(Number(number[1]));
     if (/^Key[PBMQERF]$/.test(e.code) && !e.repeat) onLetter(e.code.slice(3));
+    if (e.code === 'KeyW' && !held.has(e.code) && (e.repeat || onW())) return;
     if (!(e.code in controls)) return;
+    noticeSteering(e.code);
     e.preventDefault();
     held.add(e.code);
     update();

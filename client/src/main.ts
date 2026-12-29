@@ -1,6 +1,6 @@
 import { HeroPicker, savedHero, whyNoSkill } from './heroes.ts';
 import { StateBuffer } from './interpolation.ts';
-import { listenToKeyboard } from './keyboard.ts';
+import { listenToKeyboard, usesLetters } from './keyboard.ts';
 import { Panel, SAVED_KINDS, type SavedKind, whyNot } from './panel.ts';
 import type { Input, MatchState, Settings, ShipState, State, Welcome } from './protocol.ts';
 import { clock, Renderer } from './render.ts';
@@ -213,8 +213,11 @@ listenToKeyboard((changed) => {
 }, (letter) => {
   if (!game && letter !== 'M') return;
   if (letter === 'P') panel.toggle();
-  else if (letter === 'Q') useSaved('health');
-  else if (letter === 'E') useSaved('shield');
+  else if (letter === 'Q' || letter === 'E') {
+    // In the shop they buy for the base, and just after it has closed they do nothing, so that no saved one is used by mistake.
+    if (shop.isOpen) shop.pressLetter(letter);
+    else if (!shop.hasJustClosed) useSaved(letter === 'Q' ? 'health' : 'shield');
+  }
   else if (letter === 'R' || letter === 'F') useSkill(letter === 'F');
   else if (letter === 'M') {
     sound.change({ muted: !sound.settings.muted });
@@ -222,6 +225,10 @@ listenToKeyboard((changed) => {
     panel.say(sound.settings.muted ? 'Sound off' : 'Sound on');
   }
   else openShop();
+}, () => {
+  if (!shop.isOpen || usesLetters()) return false;
+  shop.pressLetter('W');
+  return true;
 });
 
 function openShop(): void {

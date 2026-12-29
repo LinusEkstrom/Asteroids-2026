@@ -1,7 +1,7 @@
 import { drawBase, drawGunRange, drawHomePointer, drawShipWorkers } from './base.ts';
 import { drawBeam, drawHole, drawShot, drawUmbrella, Explosions } from './effects.ts';
 import type { Scene } from './interpolation.ts';
-import { drawMark, relationTo } from './marks.ts';
+import { barsFor, drawBars, drawMark, relationTo } from './marks.ts';
 import { drawPickup } from './pickups.ts';
 import type { BaseState, MatchState, ShipState, State } from './protocol.ts';
 import { drawRock, drawThrown, ROCK_RADIUS } from './rocks.ts';
@@ -188,6 +188,8 @@ export class Renderer {
       ctx.save();
       ctx.translate(x, y);
       drawMark(ctx, relationTo(ship.side, own.side), ship.side, MARK_REACH[ship.level] ?? MARK_REACH[0]!, ship.name, ship.heroLevel);
+      const bars = barsFor(ship);
+      if (bars) drawBars(ctx, bars, MARK_REACH[ship.level] ?? MARK_REACH[0]!);
       ctx.restore();
     }
     this.explosions.draw(ctx, now, place);

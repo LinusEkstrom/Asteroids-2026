@@ -12,7 +12,7 @@ A multiplayer Asteroids game for the browser with a C# server. On the start scre
 
 Other power-ups give you 25, 50 or 100 shield or health, up to your ship's maximum. If it doesn't all fit, it is saved, up to three of each. Q uses saved health and E saved shield, and they are lost with the ship. The first waves only drop small ones and simple weapons, and later waves drop better ones. P or a click makes the stats panel smaller. 
 
-There are two teams, the Comets and the Meteors. New players join the one with fewer players. You can change in the waiting room, or later under "Game" in the top right corner, as long as the other team has room. Opponents have a small diamond over them and teammates a small triangle, both in the color of their team. Teammates can't hurt each other, so put everyone in one team to play together against the rocks.
+There are two teams, the Comets and the Meteors. New players join the one with fewer players. You can change in the waiting room, or later under "Game" in the top right corner, as long as the other team has room. Opponents have a small diamond over them and teammates a small triangle, both in the color of their team. Bars below a ship show its shield and health when it is damaged or has a shield. Teammates can't hurt each other, so put everyone in one team to play together against the rocks.
 
 Computer ships take the places that no player has: easy, moderate, hard or none at all, which you can also change later under "Game". A player who joins takes over one of their ships, and when a player leaves, a computer takes over the ship with everything it has, as long as someone else is still playing.
 
@@ -29,7 +29,7 @@ You also pick a hero, in the waiting room or in the shop before you leave your b
 
 Breaking rocks and destroying ships gives experience, and teammates nearby get half as much. There are six levels in each match. Levels 2, 4 and 6 give 5% more health and damage each, level 3 the big skill, and at level 5 both skills are ready 20% sooner. Levels are kept when you are destroyed and start over with the next match.
 
-Each team has a home base in its half of the world. The house at the edge of your screen points to yours. You start there, and come back there when you are destroyed. Nothing can hurt you inside it, but you can't fire from there. Your ship slows down by itself inside it, unless you thrust. A repair takes a while, 20 health a second, and you can shop meanwhile. If you leave early, you get coins back for the rest. Press B, or click the base, to buy weapons, a shield, repairs or a bigger ship. Bought ships are kept when you are destroyed.
+Each team has a home base in its half of the world. The house at the edge of your screen points to yours. You start there, and come back there when you are destroyed. Nothing can hurt you inside it, but you can't fire from there. Your ship slows down by itself inside it, unless you thrust. A repair takes a while, 20 health a second, and you can shop meanwhile. If you leave early, you get coins back for the rest. Press B, or click the base, to buy weapons, a shield, repairs or a bigger ship with the keys 1 to 9, and shield, healing and better guns for the base with Q, W and E. If you steer with WASD, W still thrusts, so click to heal the base. Bought ships are kept when you are destroyed.
 
 ## Play
 

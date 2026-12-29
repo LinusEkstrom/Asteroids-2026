@@ -1,7 +1,8 @@
+import { usesLetters } from './keyboard.ts';
 import type { BaseCondition, ShipState } from './protocol.ts';
 
 /** In the order of ShopItem in server/Game/Shop.cs. level is set for ships, and part for what isn't always there. */
-export const ITEMS: { name: string; what: string; level?: number; part?: 'base' | 'starters' }[] = [
+export const ITEMS: { name: string; what: string; level?: number; part?: 'base' | 'starters'; /** A letter that buys it while the shop is open. */ key?: string }[] = [
   { name: 'Heavy shots', what: '40 shots' },
   { name: 'Short laser', what: '15 beams' },
   { name: 'Long laser', what: '10 beams' },
@@ -10,12 +11,12 @@ export const ITEMS: { name: string; what: string; level?: number; part?: 'base' 
   { name: 'Repair', what: '20 a second' },
   { name: 'Fighter', what: '150 health', level: 1 },
   { name: 'Cruiser', what: '200 health', level: 2 },
-  { name: 'Base shield', what: '+50% in 30 s', part: 'base' },
-  { name: 'Heal base', what: '+20% in 30 s', part: 'base' },
+  { name: 'Base shield', what: '+50% in 30 s', part: 'base', key: 'Q' },
+  { name: 'Heal base', what: '+20% in 30 s', part: 'base', key: 'W' },
   { name: 'Heavy shots', what: '10 shots', part: 'starters' },
   { name: 'Short laser', what: '3 beams', part: 'starters' },
   { name: 'Small shield', what: '+20 shield', part: 'starters' },
-  { name: 'Better gun', what: '', part: 'base' },
+  { name: 'Better gun', what: '', part: 'base', key: 'E' },
 ];
 /** The guns of a base, in the order of GunClass in server/Game/BaseGun.cs. Every base starts with the first. */
 export const GUNS = [
@@ -99,9 +100,9 @@ export class Shop {
     this.starters = part('To start with, until you leave the base');
     const ship = part('For your ship');
     const base = part('For your base, shared by the team');
-    // The keys 1 to 9 are for the ship. The rest is bought by clicking.
-    this.rows = ITEMS.map(({ name, what, part: where }, i) =>
-      add(where === 'starters' ? this.starters : where === 'base' ? base : ship, where ? '' : String(i + FIRST_KEY), name, what, () => this.choose(i)));
+    // The keys 1 to 9 are for the ship, and Q, W and E for the base. The rest is bought by clicking.
+    this.rows = ITEMS.map(({ name, what, part: where, key }, i) =>
+      add(where === 'starters' ? this.starters : where === 'base' ? base : ship, key ?? (where ? '' : String(i + FIRST_KEY)), name, what, () => this.choose(i)));
     const scout = add(ship, '1', 'Scout', '100 health', () => this.actions.change(0));
     scout.price.textContent = 'Yours';
     this.scout = scout.button;
@@ -133,7 +134,18 @@ export class Shop {
   }
 
   close(): void {
+    if (this.isOpen) this.closedAt = performance.now();
     this.root.hidden = true;
+  }
+
+  private closedAt = -Infinity;
+  get hasJustClosed(): boolean {
+    return performance.now() - this.closedAt < 600;
+  }
+
+  /** Q, W or E pressed while the shop is open. */
+  pressLetter(letter: string): void {
+    this.choose(ITEMS.findIndex((item) => item.key === letter));
   }
 
   /** A number key pressed while the shop is open. */
@@ -160,7 +172,7 @@ export class Shop {
 
   private show(): void {
     const own = this.own!;
-    const content = JSON.stringify([own.coins, own.shield, own.health, own.repairing, own.level, own.owned, own.canShop, own.canBuyStarters, own.canPickHero, this.home && [this.home.shield + this.home.shieldComing >= this.home.maxShield, this.home.health < this.home.maxHealth, this.home.healing > 0, this.home.gun.level]]);
+    const content = JSON.stringify([own.coins, own.shield, own.health, own.repairing, own.level, own.owned, own.canShop, own.canBuyStarters, own.canPickHero, usesLetters(), this.home && [this.home.shield + this.home.shieldComing >= this.home.maxShield, this.home.health < this.home.maxHealth, this.home.healing > 0, this.home.gun.level]]);
     if (content === this.shown) return;
     this.shown = content;
     this.coins.textContent = own.canShop ? `You have ${own.coins} coins` : 'Slow down to buy';
@@ -174,6 +186,9 @@ export class Shop {
       const next = GUNS[Math.min(this.home.gun.level, GUNS.length - 1)]!;
       [gun.name.textContent, gun.what.textContent] = [next.name, next.what];
     }
+    // W is thrust for those who steer with letters.
+    const heal = ITEMS.findIndex((item) => item.key === 'W');
+    this.rows[heal]!.button.querySelector('kbd')!.textContent = usesLetters() ? '' : 'W';
     this.rows.forEach(({ button, price }, i) => {
       const cost = priceOf(i, own, this.prices, this.home);
       const no = refusal(i, own, cost, this.home);
