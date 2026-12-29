@@ -94,7 +94,9 @@ public class PowerUpTests
         while (_world.Shots.Any(s => s.Kind == ShotKind.Bomblet)) _world.Step(Tick);
         Assert.Equal((20, 20), (_world.Shots.Count(s => s.Kind == ShotKind.Fragment), _world.Shots.Count));
         Assert.All(_world.Shots, s => Assert.True(s.VelocityX * Math.Cos(_shooter.Angle) + s.VelocityY * Math.Sin(_shooter.Angle) > 280)); // The way that it was fired.
-        for (var i = 0; i < 40; i++) _world.Step(Tick);
+        for (var i = 0; i < 45; i++) _world.Step(Tick);
+        Assert.NotEmpty(_world.Shots);
+        for (var i = 0; i < 5; i++) _world.Step(Tick);
         Assert.Empty(_world.Shots);
     }
 
@@ -102,7 +104,17 @@ public class PowerUpTests
     [InlineData(60)]
     [InlineData(200)]
     [InlineData(330)]
-    public void All_or_most_of_a_cluster_bomb_hits_a_base(double away)
+    public void All_or_most_of_a_cluster_bomb_hits_a_base(double away) => Assert.InRange(BombBase(away), 160, 200);
+
+    [Fact]
+    public void A_ship_that_stands_still_cannot_bomb_a_base_from_where_its_gun_does_not_answer()
+    {
+        Assert.InRange(BombBase(650), 80, 160);
+        Assert.Equal(0, BombBase(BaseGun.AnswerRange + 30 - 130));
+    }
+
+    /// <summary>What one bomb takes from a base, from this far outside it.</summary>
+    private static double BombBase(double away)
     {
         var world = new World(3200, 1800, null, new MatchRules { Opening = 0, BaseSafe = 0 });
         var ship = world.AddShip(0)!;
@@ -116,8 +128,8 @@ public class PowerUpTests
         ship.Input = new ShipInput(false, false, false, Fire: true);
         world.Step(Tick);
         ship.Input = default;
-        for (var i = 0; i < 90; i++) world.Step(Tick);
-        Assert.InRange(HomeBase.FirstShield - home.Shield, 160, 200);
+        for (var i = 0; i < 110; i++) world.Step(Tick);
+        return HomeBase.FirstShield - home.Shield;
     }
 
     [Fact]

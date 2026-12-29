@@ -13,7 +13,8 @@ public sealed record ShotClass(double Speed, double Lifetime, double Damage, dou
         new(Speed: 750, Lifetime: 1.0, Damage: 3 * Shot.Damage, Radius: 6),
         // A bomb and its bomblets do no damage themselves. All of it is in the fragments.
         new(Speed: 430, Lifetime: 0.4, Damage: 0, Radius: 9),
-        new(Speed: 430, Lifetime: 0.6, Damage: Shot.Damage, Radius: 4),
+        // Much longer, and they would reach a base from where its gun doesn't answer.
+        new(Speed: 430, Lifetime: 0.8, Damage: Shot.Damage, Radius: 4),
         new(Speed: 430, Lifetime: 0.4, Damage: 0, Radius: 6),
     ];
 
