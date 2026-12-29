@@ -5,10 +5,12 @@ namespace Asteroids.Server;
 
 // Everything sent over the WebSocket is JSON, with enums as numbers. client/src/protocol.ts describes the same messages.
 
-public sealed record WelcomeMessage(int Id, double Width, double Height, int TickRate)
+public sealed record WelcomeMessage(int Id, double Width, double Height, int TickRate, IReadOnlyList<BaseState> Bases, IReadOnlyList<int> Prices)
 {
     public string Type => "welcome";
 }
+
+public sealed record BaseState(int Side, double X, double Y, double Radius);
 
 public sealed record StateMessage(long Tick, int Wave, IReadOnlyList<ShipState> Ships,
     IReadOnlyList<ShotState> Shots, IReadOnlyList<BeamState> Beams, IReadOnlyList<RockState> Rocks, IReadOnlyList<PickupState> Pickups)
@@ -18,7 +20,8 @@ public sealed record StateMessage(long Tick, int Wave, IReadOnlyList<ShipState> 
 
 public sealed record ShipState(int Id, int Color, int Level, double X, double Y, double Angle, bool Thrust, bool Brake,
     double Health, double MaxHealth, double Shield, double RespawnIn, bool Ghost, double ProtectedFor,
-    int Score, int Coins, Weapon Weapon, IReadOnlyList<int> Ammunition);
+    int Score, int Coins, Weapon Weapon, IReadOnlyList<int> Ammunition,
+    int Side, bool InBase, bool CanShop, IEnumerable<int> Owned);
 
 /// <summary>Vx and Vy are units per second, and Age is in seconds.</summary>
 public sealed record ShotState(ShotKind Kind, int Color, double X, double Y, double Vx, double Vy, double Age);
@@ -31,8 +34,9 @@ public sealed record PickupState(int Id, PickupKind Kind, int Value, double X, d
 /// <summary>Size goes from 0, huge, to 3, tiny.</summary>
 public sealed record RockState(int Id, int Size, double X, double Y, double Vx, double Vy, double Age, double Health);
 
-/// <summary>From the browser. Type "input" holds the pressed controls, "settings" the wanted color and level, and "weapon" the wanted weapon.</summary>
-public sealed record ClientMessage(string? Type, bool Left, bool Right, bool Thrust, bool Brake, bool Fire, int? Color, int? Level, int? Weapon);
+/// <summary>From the browser. Type "input" holds the pressed controls, "settings" the wanted color,
+/// "weapon" the wanted weapon, "buy" something to buy in the base, and "ship" the level of an owned ship to change to.</summary>
+public sealed record ClientMessage(string? Type, bool Left, bool Right, bool Thrust, bool Brake, bool Fire, int? Color, int? Level, int? Weapon, int? Item);
 
 public static class Json
 {

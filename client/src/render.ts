@@ -1,25 +1,26 @@
+import { drawBase, drawHomePointer } from './base.ts';
 import { drawBeam, drawShot, Explosions } from './effects.ts';
 import type { Scene } from './interpolation.ts';
 import { drawPickup } from './pickups.ts';
-import type { ShipState } from './protocol.ts';
+import type { BaseState, ShipState } from './protocol.ts';
 import { drawRock, ROCK_RADIUS } from './rocks.ts';
 import { COLORS, drawShip } from './ships.ts';
 import { Space } from './space.ts';
+import { viewFor } from './view.ts';
 import { delta } from './wrap.ts';
-
-/** Everyone sees this much of the world, whatever the size of their screen. */
-const VIEW = { width: 1600, height: 900 };
 
 export class Renderer {
   private readonly canvas: HTMLCanvasElement;
-  private readonly world: { width: number; height: number };
+  private readonly world: { width: number; height: number; bases: BaseState[] };
   private readonly ctx: CanvasRenderingContext2D;
   private readonly space: Space;
+  /** The size of what we see, in world units. */
+  private view = viewFor(16, 9);
   private readonly explosions = new Explosions();
   /** When each ship and rock last lost health or shield, and what it had left. */
   private readonly hits = new Map<string, { left: number; at: number }>();
 
-  constructor(canvas: HTMLCanvasElement, world: { width: number; height: number }) {
+  constructor(canvas: HTMLCanvasElement, world: { width: number; height: number; bases: BaseState[] }) {
     this.canvas = canvas;
     this.world = world;
     this.ctx = canvas.getContext('2d')!;
@@ -42,22 +43,28 @@ export class Renderer {
     ctx.fillRect(0, 0, width, height);
 
     // From here on, (0, 0) is the middle of the screen and one unit is one world unit.
-    const scale = Math.min(width / VIEW.width, height / VIEW.height);
+    const view = this.view = viewFor(width, height);
+    const scale = width / view.width;
     ctx.setTransform(scale, 0, 0, scale, width / 2, height / 2);
-    ctx.beginPath();
-    ctx.rect(-VIEW.width / 2, -VIEW.height / 2, VIEW.width, VIEW.height);
-    ctx.clip();
-    this.space.draw(ctx, own, VIEW, now);
+    this.space.draw(ctx, own, view, now);
 
     // Everything is placed by its shortest distance from our own ship. That is the whole wrapping trick.
     const place = (x: number, y: number): [number, number] => [delta(own.x, x, world.width), delta(own.y, y, world.height)];
 
+    for (const base of world.bases) {
+      const [x, y] = place(base.x, base.y);
+      if (Math.abs(x) > view.width / 2 + base.radius || Math.abs(y) > view.height / 2 + base.radius + 30) continue;
+      ctx.save();
+      ctx.translate(x, y);
+      drawBase(ctx, base, base.side === own.side, now);
+      ctx.restore();
+    }
     this.explosions.watchRocks(rocks, now);
     for (const rock of rocks) {
       const [x, y] = place(rock.x, rock.y);
       const hit = this.wasJustHit(`rock ${rock.id}`, rock.health, now);
       const reach = ROCK_RADIUS[rock.size]! * 1.3;
-      if (Math.abs(x) > VIEW.width / 2 + reach || Math.abs(y) > VIEW.height / 2 + reach) continue;
+      if (Math.abs(x) > view.width / 2 + reach || Math.abs(y) > view.height / 2 + reach) continue;
       ctx.save();
       ctx.translate(x, y);
       drawRock(ctx, rock, now, hit);
@@ -85,7 +92,7 @@ export class Renderer {
       this.explosions.watch(ship, now);
       if (ship.health <= 0 && !ship.ghost) continue;
       const [x, y] = place(ship.x, ship.y);
-      if (Math.abs(x) > VIEW.width / 2 || Math.abs(y) > VIEW.height / 2) {
+      if (Math.abs(x) > view.width / 2 || Math.abs(y) > view.height / 2) {
         this.drawPointer(x, y, ship);
         continue;
       }
@@ -98,6 +105,17 @@ export class Renderer {
       ctx.restore();
     }
     this.explosions.draw(ctx, now, place);
+    const home = world.bases.find((b) => b.side === own.side);
+    if (home) {
+      const [x, y] = place(home.x, home.y);
+      const fit = Math.min((view.width / 2 - 34) / Math.abs(x), (view.height / 2 - 34) / Math.abs(y));
+      if (fit < 1) {
+        ctx.save();
+        ctx.translate(x * fit, y * fit);
+        drawHomePointer(ctx, Math.atan2(y, x));
+        ctx.restore();
+      }
+    }
     ctx.restore();
   }
 
@@ -112,7 +130,7 @@ export class Renderer {
   /** An arrow at the edge of the view, pointing at a ship too far away to see. */
   private drawPointer(x: number, y: number, ship: ShipState): void {
     const { ctx } = this;
-    const fit = Math.min((VIEW.width / 2 - 30) / Math.abs(x), (VIEW.height / 2 - 30) / Math.abs(y));
+    const fit = Math.min((this.view.width / 2 - 30) / Math.abs(x), (this.view.height / 2 - 30) / Math.abs(y));
     ctx.save();
     ctx.translate(x * fit, y * fit);
     ctx.rotate(Math.atan2(y, x));

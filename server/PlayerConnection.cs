@@ -56,8 +56,12 @@ public static class PlayerConnection
             var message = JsonSerializer.Deserialize<ClientMessage>(buffer.AsSpan(0, length), Json.Options);
             if (message?.Type == "input")
                 game.SetInput(player, new ShipInput(message.Left, message.Right, message.Thrust, message.Brake, message.Fire));
-            else if (message?.Type == "settings")
-                game.SetLook(player, message.Color, message.Level);
+            else if (message is { Type: "settings", Color: { } color })
+                game.SetColor(player, color);
+            else if (message is { Type: "buy", Item: { } item })
+                game.Buy(player, (ShopItem)item);
+            else if (message is { Type: "ship", Level: { } level })
+                game.SwitchShip(player, level);
             else if (message is { Type: "weapon", Weapon: { } weapon })
                 game.SelectWeapon(player, (Weapon)weapon);
         }

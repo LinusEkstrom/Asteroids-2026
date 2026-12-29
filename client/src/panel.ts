@@ -40,8 +40,8 @@ export class Panel {
     });
     // Without blur, the space bar would press the button again instead of only firing.
     this.button.onclick = () => { this.button.blur(); this.toggle(); };
-    let small = false;
-    try { small = localStorage.getItem(SAVED) === 'small'; } catch { /* Not remembered, then. */ }
+    let small = innerWidth < 800;
+    try { small = (localStorage.getItem(SAVED) ?? (small ? 'small' : 'large')) === 'small'; } catch { /* Not remembered, then. */ }
     this.setSmall(small);
   }
 

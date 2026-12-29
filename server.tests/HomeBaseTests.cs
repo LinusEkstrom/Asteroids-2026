@@ -1,0 +1,127 @@
+using Asteroids.Server.Game;
+
+namespace Asteroids.Server.Tests;
+
+public class HomeBaseTests
+{
+    private const double Tick = 1.0 / 60;
+    private readonly World _world = new(3200, 1800);
+    private readonly Ship _home;
+    private readonly Ship _enemy;
+
+    public HomeBaseTests()
+    {
+        _home = _world.AddShip()!;
+        _enemy = _world.AddShip()!;
+        (_home.X, _home.Y) = (800, 900); // In the middle of its own base.
+        (_enemy.X, _enemy.Y) = (800, 1300); // Points up, at the base.
+        _world.Step(Tick);
+    }
+
+    private void Run(double seconds)
+    {
+        for (var i = 0; i < Math.Round(seconds / Tick); i++) _world.Step(Tick);
+    }
+
+    [Theory]
+    [InlineData(Weapon.Basic)]
+    [InlineData(Weapon.Heavy)]
+    [InlineData(Weapon.LongLaser)]
+    [InlineData(Weapon.ClusterBomb)]
+    public void Nothing_that_is_fired_from_outside_hurts_a_ship_in_its_base(Weapon weapon)
+    {
+        if (weapon != Weapon.Basic) _enemy.AddAmmunition(weapon);
+        _enemy.SelectWeapon(weapon);
+        _enemy.Input = new ShipInput(false, false, false, Fire: true);
+        _world.Step(Tick);
+        if (weapon == Weapon.LongLaser) Assert.InRange(_world.Beams[0].Length, 200, 260); // Stops at the edge.
+        Run(3);
+        Assert.True(_home.InBase);
+        Assert.Equal(100, _home.Health);
+    }
+
+    [Fact]
+    public void Ships_of_the_other_side_bounce_off_unhurt()
+    {
+        _enemy.Input = new ShipInput(false, false, true);
+        for (var i = 0; i < 300; i++)
+        {
+            _world.Step(Tick);
+            Assert.True(Math.Abs(_enemy.Y - 900) >= HomeBase.Size);
+        }
+        Assert.False(_enemy.InBase);
+        Assert.Equal((100, 100), (_enemy.Health, _home.Health));
+    }
+
+    [Fact]
+    public void Rocks_bounce_off()
+    {
+        var rock = new Rock(1, 0, 800, 1100, 0, -100);
+        for (var i = 0; i < 120; i++)
+        {
+            rock.Step(Tick, 3200, 1800);
+            _world.Bases[0].KeepOut(rock, 3200, 1800);
+        }
+        Assert.True(rock.VelocityY > 0);
+        Assert.True(rock.Y > 900 + HomeBase.Size + rock.Radius - 1);
+    }
+
+    [Fact]
+    public void A_ship_cannot_fire_from_its_base_or_waste_ammunition_there()
+    {
+        _home.AddAmmunition(Weapon.Heavy);
+        _home.SelectWeapon(Weapon.Heavy);
+        _home.Input = new ShipInput(false, false, false, Fire: true);
+        Run(1);
+        Assert.Empty(_world.Shots);
+        Assert.Equal(40, _home.Ammunition[(int)Weapon.Heavy]);
+    }
+
+    [Fact]
+    public void Buying_needs_the_base_a_slow_ship_and_enough_coins()
+    {
+        _home.Coins = 60;
+        Assert.True(Shop.TryBuy(_home, ShopItem.Heavy));
+        Assert.Equal((30, 40), (_home.Coins, _home.Ammunition[(int)Weapon.Heavy]));
+        Assert.False(Shop.TryBuy(_home, ShopItem.LongLaser)); // Too expensive.
+        Assert.False(Shop.TryBuy(_home, (ShopItem)99));
+
+        _home.VelocityX = 200;
+        Assert.False(Shop.TryBuy(_home, ShopItem.Heavy)); // Too fast.
+        _enemy.Coins = 1000;
+        Assert.False(Shop.TryBuy(_enemy, ShopItem.Heavy)); // Not at home.
+        Assert.Equal((30, 1000), (_home.Coins, _enemy.Coins));
+    }
+
+    [Fact]
+    public void Things_you_have_no_use_for_cost_nothing()
+    {
+        _home.Coins = 1000;
+        Assert.False(Shop.TryBuy(_home, ShopItem.Repair));
+        _home.Shield = Ship.MaxShield;
+        Assert.False(Shop.TryBuy(_home, ShopItem.Shield));
+        Assert.Equal(1000, _home.Coins);
+
+        _home.Shield = 0;
+        _home.TakeDamage(50);
+        Assert.True(Shop.TryBuy(_home, ShopItem.Repair));
+        Assert.Equal((100, 975), (_home.Health, _home.Coins));
+    }
+
+    [Fact]
+    public void A_bought_ship_is_kept_after_being_destroyed_and_changing_between_your_ships_is_free()
+    {
+        _home.Coins = 400;
+        Assert.False(Shop.TrySwitch(_home, 2));
+        Assert.True(Shop.TryBuy(_home, ShopItem.Cruiser));
+        Assert.Equal((2, 200, 0), (_home.Level, _home.Health, _home.Coins));
+        Assert.True(Shop.TrySwitch(_home, 0));
+        Assert.True(Shop.TrySwitch(_home, 2));
+        Assert.False(Shop.TrySwitch(_home, 1));
+
+        _home.TakeDamage(1000);
+        Run(4);
+        Assert.True(_home.Alive);
+        Assert.Equal(2, _home.Level);
+    }
+}

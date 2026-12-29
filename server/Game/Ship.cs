@@ -101,6 +101,11 @@ public sealed class Ship(int id, int color) : ITarget
     /// <summary>Seconds left during which the ship can't be hurt, right after coming back.</summary>
     public double ProtectedFor { get; private set; }
 
+    private readonly HashSet<int> _owned = [0];
+    public bool Owns(int level) => _owned.Contains(level);
+    public void AddShip(int level) => _owned.Add(level);
+    public IEnumerable<int> Owned => _owned.Order();
+
     /// <summary>Changes the kind of ship. A damaged ship stays equally damaged, so switching never repairs it.</summary>
     public void SetLevel(int level)
     {
@@ -134,7 +139,12 @@ public sealed class Ship(int id, int color) : ITarget
     /// <summary>Destroyed, but already waiting at the place where it will come back.</summary>
     public bool Ghost { get; private set; }
 
-    public bool Solid => Alive && ProtectedFor <= 0;
+    public bool Solid => Alive && ProtectedFor <= 0 && !InBase;
+
+    /// <summary>Safe inside the home base of its own side.</summary>
+    public bool InBase { get; set; }
+
+    public bool CanShop => Alive && InBase && VelocityX * VelocityX + VelocityY * VelocityY <= Shop.MaxSpeed * Shop.MaxSpeed;
 
     /// <summary>Counts down while the ship is destroyed, and brings it back at the end.</summary>
     /// <param name="findPlace">Called once, to choose where it comes back.</param>
@@ -156,12 +166,12 @@ public sealed class Ship(int id, int color) : ITarget
     /// <summary>Keeps a ship protected a little longer, so that it never turns solid inside something.</summary>
     public void ExtendProtection(double seconds) => ProtectedFor = Math.Max(ProtectedFor, seconds);
 
-    /// <summary>Returns the weapon that goes off now, or null if the ship isn't firing or hasn't reloaded.</summary>
+    /// <summary>Returns the weapon that goes off now, or null if the ship isn't firing, hasn't reloaded or is in its base.</summary>
     public Weapon? TryFire(double seconds)
     {
         _reload = Math.Max(0, _reload - seconds);
-        var fires = Alive && _reload < 1e-9 && (_wantsToFire || Input.Fire);
-        if (fires || !Alive) _wantsToFire = false;
+        var fires = Alive && !InBase && _reload < 1e-9 && (_wantsToFire || Input.Fire);
+        if (fires || !Alive || InBase) _wantsToFire = false;
         if (!fires) return null;
 
         var fired = Weapon;

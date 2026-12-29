@@ -3,6 +3,7 @@ import { listenToKeyboard } from './keyboard.ts';
 import { Panel } from './panel.ts';
 import type { Input, Settings, ShipState, State, Welcome } from './protocol.ts';
 import { Renderer } from './render.ts';
+import { Shop } from './shop.ts';
 import { savedSettings, SettingsPanel } from './settings.ts';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
@@ -25,6 +26,7 @@ function connect(): void {
     const message = JSON.parse(event.data) as Welcome | State;
     if (message.type === 'welcome') {
       game = { id: message.id, buffer: new StateBuffer(message), renderer: new Renderer(canvas, message) };
+      shop.setPrices(message.prices);
       sendSettings(savedSettings());
       sendInput();
     } else {
@@ -35,6 +37,7 @@ function connect(): void {
         showNotice(own);
         panel.update(message.ships, own, message.wave);
         settingsPanel.update(message.ships, own);
+        shop.update(own);
       }
     }
   };
@@ -43,6 +46,7 @@ function connect(): void {
     if (game) wasPlaying = true;
     game = null;
     panel.hide();
+    shop.close();
     notice.textContent = '';
     status.textContent = event.reason === 'full' ? 'The game is full. Trying again…' : 'Lost the server. Trying again…';
     setTimeout(connect, 1500);
@@ -53,28 +57,45 @@ function showNotice(own: ShipState): void {
   if (own.ghost) notice.textContent = `You start here in ${Math.max(1, Math.ceil(own.respawnIn))}…`;
   else if (own.health <= 0) notice.textContent = 'Your ship was destroyed';
   else if (own.protectedFor > 0) notice.textContent = `Nothing can hit you for ${Math.ceil(own.protectedFor)}…`;
+  else if (own.canShop && !shop.isOpen) notice.textContent = 'Press B to buy things';
+  else if (own.inBase && !own.canShop) notice.textContent = 'Slow down to buy things';
   else notice.textContent = '';
 }
 
 function sendInput(): void {
-  if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'input', ...input }));
+  send({ type: 'input', ...input });
+}
+
+function send(message: object): void {
+  if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
 }
 
 function selectWeapon(weapon: number): void {
-  if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'weapon', weapon }));
+  send({ type: 'weapon', weapon });
 }
 
 function sendSettings(settings: Settings): void {
-  if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'settings', ...settings }));
+  send({ type: 'settings', ...settings });
 }
 
 const settingsPanel = new SettingsPanel(sendSettings);
 const panel = new Panel(selectWeapon);
+const shop = new Shop({
+  buy: (item) => send({ type: 'buy', item }),
+  change: (level) => send({ type: 'ship', level }),
+});
 
 listenToKeyboard((changed) => {
   input = changed;
   sendInput();
-}, selectWeapon, () => panel.toggle());
+}, (number) => {
+  // In the shop the number keys buy, and outside it they choose a weapon.
+  if (shop.isOpen) shop.press(number);
+  else if (number <= 5) selectWeapon(number - 1);
+}, (letter) => {
+  if (letter === 'P') panel.toggle();
+  else shop.toggle();
+});
 
 function frame(now: number): void {
   if (game) game.renderer.draw(game.buffer.at(now), game.id, now);

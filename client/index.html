@@ -23,14 +23,17 @@
     </section>
     <p id="news" role="status"></p>
     <p id="notice" role="status"></p>
-    <button id="settings-button" type="button" aria-expanded="false" aria-controls="settings">Your ship</button>
-    <section id="settings" aria-label="Your ship" hidden>
-      <h2>Color</h2>
+    <button id="settings-button" type="button" aria-expanded="false" aria-controls="settings">Color</button>
+    <section id="settings" aria-label="Color" hidden>
       <div id="colors"></div>
-      <h2>Ship</h2>
-      <div id="ships"></div>
     </section>
-    <p id="help">Turn with ← → or A D. Thrust with ↑ or W. Brake with ↓ or S. Fire with space. Weapons 1 to 5. Panel P.</p>
+    <section id="shop" aria-label="Shop" hidden>
+      <button id="shop-close" type="button" title="Close (B)" aria-label="Close (B)">×</button>
+      <h2>Your base</h2>
+      <div id="shop-coins"></div>
+      <div id="shop-items"></div>
+    </section>
+    <p id="help">Turn with ← → or A D. Thrust with ↑ or W. Brake with ↓ or S. Fire with space. Weapons 1 to 5. Panel P. Shop B in your base.</p>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

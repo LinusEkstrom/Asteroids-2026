@@ -31,6 +31,9 @@ public sealed class World(double width, double height, Random? random = null)
     public IReadOnlyList<Pickup> Pickups => _pickups;
     public int Wave { get; private set; }
 
+    /// <summary>One in the middle of each half.</summary>
+    public IReadOnlyList<HomeBase> Bases { get; } = [new(0, width / 4, height / 2), new(1, width * 3 / 4, height / 2)];
+
     /// <summary>Adds a ship in the half of the world with the fewest ships, or returns null when the game is full.</summary>
     public Ship? AddShip()
     {
@@ -63,11 +66,14 @@ public sealed class World(double width, double height, Random? random = null)
             {
                 var wasProtected = !ship.Solid;
                 ship.Step(seconds, Width, Height);
+                foreach (var home in Bases) home.KeepOut(ship, Width, Height);
+                ship.InBase = Bases.Any(home => home.Shelters(ship, Width, Height));
                 if (wasProtected && ship.Solid && Targets().Any(t => t != ship && t.Solid && Room(t, ship.X, ship.Y) < ship.Radius))
                     ship.ExtendProtection(seconds);
             }
             else
             {
+                ship.InBase = false;
                 ship.WaitForRespawn(seconds, () => StartingPlace(ship));
             }
         }
@@ -79,6 +85,7 @@ public sealed class World(double width, double height, Random? random = null)
         foreach (var rock in _rocks)
         {
             rock.Step(seconds, Width, Height);
+            foreach (var home in Bases) home.KeepOut(rock, Width, Height);
             foreach (var ship in _ships) Collisions.Bounce(ship, rock, Width, Height);
         }
 
@@ -102,7 +109,7 @@ public sealed class World(double width, double height, Random? random = null)
         foreach (var beam in _beams) beam.Age += seconds;
         _beams.RemoveAll(beam => beam.Age >= Beam.Lifetime);
 
-        var targets = Targets();
+        ITarget[] targets = [.. Targets(), .. Bases];
         var gone = _shots.Where(shot => !shot.Step(seconds, targets, Width, Height)).ToHashSet();
         _shots.RemoveAll(gone.Contains);
         foreach (var shot in gone) _shots.AddRange(shot.Burst());
@@ -122,13 +129,16 @@ public sealed class World(double width, double height, Random? random = null)
             return;
         }
 
-        // A laser goes straight through, so everything along it is hit.
-        _beams.Add(new Beam(ship.Color, x, y, ship.Angle, weapon.BeamLength));
+        // A laser goes straight through ships and rocks, so everything along it is hit. Only a base stops it.
+        var length = weapon.BeamLength * Bases.Min(home => Collisions.FirstTouch(
+            WrapMath.Delta(x, home.X, Width), WrapMath.Delta(y, home.Y, Height),
+            dirX * weapon.BeamLength, dirY * weapon.BeamLength, home.Radius) ?? 1);
+        _beams.Add(new Beam(ship.Color, x, y, ship.Angle, length));
         foreach (var target in Targets())
         {
             if (target == ship || !target.Solid) continue;
             if (Collisions.FirstTouch(WrapMath.Delta(x, target.X, Width), WrapMath.Delta(y, target.Y, Height),
-                    dirX * weapon.BeamLength, dirY * weapon.BeamLength, target.Radius + 2) is not null)
+                    dirX * length, dirY * length, target.Radius + 2) is not null)
                 target.TakeDamage(weapon.BeamDamage, ship);
         }
     }
@@ -198,7 +208,7 @@ public sealed class World(double width, double height, Random? random = null)
     private Rock NewRock(Random random)
     {
         var size = RockSize.All[0];
-        var (x, y) = SafePlace(random, _ships, (0, 0, Width, Height));
+        var (x, y) = SafePlace(random, [.. _ships, .. Bases], (0, 0, Width, Height));
         var direction = random.NextDouble() * 2 * Math.PI;
         var speed = size.MinSpeed + random.NextDouble() * (size.MaxSpeed - size.MinSpeed);
         return new Rock(_nextRockId++, 0, x, y, Math.Cos(direction) * speed, Math.Sin(direction) * speed);

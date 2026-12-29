@@ -8,8 +8,8 @@ const controls: Record<string, keyof Input> = {
   Space: 'fire',
 };
 
-/** Calls onChange each time the set of pressed controls changes, and onWeapon with 0 to 4 for the keys 1 to 5. */
-export function listenToKeyboard(onChange: (input: Input) => void, onWeapon: (weapon: number) => void, onPanel: () => void): void {
+/** Calls onChange each time the set of pressed controls changes, onNumber for the keys 1 to 9, and onLetter for P and B. */
+export function listenToKeyboard(onChange: (input: Input) => void, onNumber: (number: number) => void, onLetter: (letter: string) => void): void {
   const held = new Set<string>();
   let last = '';
 
@@ -24,9 +24,9 @@ export function listenToKeyboard(onChange: (input: Input) => void, onWeapon: (we
 
   addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    const weapon = /^(?:Digit|Numpad)([1-5])$/.exec(e.code);
-    if (weapon && !e.repeat) onWeapon(Number(weapon[1]) - 1);
-    if (e.code === 'KeyP' && !e.repeat) onPanel();
+    const number = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);
+    if (number && !e.repeat) onNumber(Number(number[1]));
+    if ((e.code === 'KeyP' || e.code === 'KeyB') && !e.repeat) onLetter(e.code.slice(3));
     if (!(e.code in controls)) return;
     e.preventDefault();
     held.add(e.code);

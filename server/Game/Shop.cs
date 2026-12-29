@@ -1,0 +1,53 @@
+namespace Asteroids.Server.Game;
+
+/// <summary>What a home base sells.</summary>
+public enum ShopItem { Heavy, ShortLaser, LongLaser, ClusterBomb, Shield, Repair, Fighter, Cruiser }
+
+public static class Shop
+{
+    /// <summary>Ships must slow down to this before they can buy anything.</summary>
+    public const double MaxSpeed = 60.0;
+
+    /// <summary>In coins, in the order of ShopItem.</summary>
+    public static readonly IReadOnlyList<int> Prices = [30, 50, 100, 80, 40, 25, 150, 400];
+
+    /// <summary>Buys something, or returns false and takes no coins when the ship can't buy it or has no use for it.</summary>
+    public static bool TryBuy(Ship ship, ShopItem item)
+    {
+        if (!ship.CanShop || !Enum.IsDefined(item)) return false;
+
+        // A ship that you own is yours to change back to for free. The Scout is everyone's first ship.
+        if (item is ShopItem.Fighter or ShopItem.Cruiser && ship.Owns(LevelOf(item))) return false;
+        if (item == ShopItem.Shield && ship.Shield >= Ship.MaxShield) return false;
+        if (item == ShopItem.Repair && ship.Health >= ship.MaxHealth) return false;
+
+        var price = Prices[(int)item];
+        if (ship.Coins < price) return false;
+        ship.Coins -= price;
+        switch (item)
+        {
+            case ShopItem.Heavy: ship.AddAmmunition(Weapon.Heavy); break;
+            case ShopItem.ShortLaser: ship.AddAmmunition(Weapon.ShortLaser); break;
+            case ShopItem.LongLaser: ship.AddAmmunition(Weapon.LongLaser); break;
+            case ShopItem.ClusterBomb: ship.AddAmmunition(Weapon.ClusterBomb); break;
+            case ShopItem.Shield: ship.AddShield(); break;
+            case ShopItem.Repair: ship.Repair(); break;
+            case ShopItem.Fighter or ShopItem.Cruiser:
+                ship.AddShip(LevelOf(item));
+                ship.SetLevel(LevelOf(item));
+                ship.Repair(); // A new ship has nothing wrong with it.
+                break;
+        }
+        return true;
+    }
+
+    /// <summary>Changes to a ship that the player already owns.</summary>
+    public static bool TrySwitch(Ship ship, int level)
+    {
+        if (!ship.CanShop || !ship.Owns(level)) return false;
+        ship.SetLevel(level);
+        return true;
+    }
+
+    private static int LevelOf(ShopItem item) => item == ShopItem.Fighter ? 1 : 2;
+}

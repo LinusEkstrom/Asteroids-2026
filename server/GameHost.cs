@@ -31,7 +31,8 @@ public sealed class GameHost(ILogger<GameHost> logger) : BackgroundService
         {
             if (_world.AddShip() is not { } ship) return null;
             var player = new Player(ship);
-            player.Outbox.Writer.TryWrite(Json.Write(new WelcomeMessage(ship.Id, _world.Width, _world.Height, TickRate)));
+            player.Outbox.Writer.TryWrite(Json.Write(new WelcomeMessage(ship.Id, _world.Width, _world.Height, TickRate,
+                [.. _world.Bases.Select(b => new BaseState(b.Side, b.X, b.Y, b.Radius))], Shop.Prices)));
             _players.Add(player);
             logger.LogInformation("Player {Id} joined, {Count} in the game", ship.Id, _players.Count);
             return player;
@@ -58,13 +59,19 @@ public sealed class GameHost(ILogger<GameHost> logger) : BackgroundService
         lock (_lock) player.Ship.SelectWeapon(weapon);
     }
 
-    public void SetLook(Player player, int? color, int? level)
+    public void SetColor(Player player, int color)
     {
-        lock (_lock)
-        {
-            if (color is { } wantedColor) _world.TrySetColor(player.Ship, wantedColor);
-            if (level is { } wantedLevel) player.Ship.SetLevel(wantedLevel);
-        }
+        lock (_lock) _world.TrySetColor(player.Ship, color);
+    }
+
+    public void Buy(Player player, ShopItem item)
+    {
+        lock (_lock) Shop.TryBuy(player.Ship, item);
+    }
+
+    public void SwitchShip(Player player, int level)
+    {
+        lock (_lock) Shop.TrySwitch(player.Ship, level);
     }
 
     protected override async Task ExecuteAsync(CancellationToken stopping)
@@ -100,7 +107,8 @@ public sealed class GameHost(ILogger<GameHost> logger) : BackgroundService
         [.. world.Ships.Select(s => new ShipState(s.Id, s.Color, s.Level, Math.Round(s.X, 2), Math.Round(s.Y, 2), Math.Round(s.Angle, 4),
             s.Input.Thrust, s.Input.Brake && (s.VelocityX != 0 || s.VelocityY != 0),
             Math.Round(s.Health, 1), s.MaxHealth, Math.Round(s.Shield, 1), Math.Round(s.RespawnIn, 2), s.Ghost, Math.Round(s.ProtectedFor, 2),
-            s.Score, s.Coins, s.Weapon, s.Ammunition))],
+            s.Score, s.Coins, s.Weapon, s.Ammunition,
+            s.Side, s.InBase, s.CanShop, s.Owned))],
         [.. world.Shots.Select(s => new ShotState(s.Kind, s.Color, Math.Round(s.X, 2), Math.Round(s.Y, 2),
             Math.Round(s.VelocityX, 1), Math.Round(s.VelocityY, 1), Math.Round(s.Age, 3)))],
         [.. world.Beams.Select(b => new BeamState(b.Color, Math.Round(b.X, 2), Math.Round(b.Y, 2), Math.Round(b.Angle, 4), b.Length, Math.Round(b.Age, 3)))],
