@@ -59,7 +59,7 @@ export interface ShipState {
   owned: number[];
   computer: boolean;
   /** To the other team and its base in this match. */
-  damage: number; kills: number;
+  damage: number; kills: number; deaths: number;
   /** Whether the small starter items are for sale. */
   canBuyStarters: boolean;
   /** Wants to skip the rest of the results. */

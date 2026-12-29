@@ -202,7 +202,7 @@ public sealed class RunningGame
             Math.Round(s.Health, 1), s.MaxHealth, Math.Round(s.Shield, 1), Math.Round(s.RespawnIn, 2), Math.Round(s.ProtectedFor, 2),
             s.Score, s.Coins, s.Weapon, s.Ammunition,
             s.Side, s.InBase, s.CanShop, s.Owned, world.IsComputer(s),
-            Math.Round(s.DamageDone), s.Kills, s.CanBuyStarters, s.Ready, s.SavedHealth, s.SavedShield))],
+            Math.Round(s.DamageDone), s.Kills, s.Deaths, s.CanBuyStarters, s.Ready, s.SavedHealth, s.SavedShield))],
         [.. world.Shots.Select(s => new ShotState(s.Kind, s.Color, Math.Round(s.X, 2), Math.Round(s.Y, 2),
             Math.Round(s.VelocityX, 1), Math.Round(s.VelocityY, 1), Math.Round(s.Age, 3)))],
         [.. world.Beams.Select(b => new BeamState(b.Color, Math.Round(b.X, 2), Math.Round(b.Y, 2), Math.Round(b.Angle, 4), b.Length, Math.Round(b.Age, 3)))],

@@ -70,7 +70,7 @@ export class Results {
       team.textContent = TEAMS[ship.side]!.name;
       team.style.color = TEAMS[ship.side]!.color;
       row.classList.toggle('own', ship.id === own.id);
-      row.append(name, team, ...[ship.score, ship.damage, ship.kills].map((value) => {
+      row.append(name, team, ...[ship.score, ship.damage, ship.kills, ship.deaths].map((value) => {
         const cell = document.createElement('td');
         cell.textContent = String(value);
         return cell;

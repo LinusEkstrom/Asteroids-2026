@@ -79,6 +79,8 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
     /// <summary>To ships of the other team and their base, in this match.</summary>
     public double DamageDone { get; set; }
     public int Kills { get; private set; }
+    /// <summary>How often it was destroyed in this match, by ships, rocks or guns.</summary>
+    public int Deaths { get; private set; }
 
     /// <summary>Whether the small starter items are for sale: from the start until the ship leaves its base.</summary>
     public bool CanBuyStarters { get; set; }
@@ -96,7 +98,7 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
         SetLevel(0);
         (Weapon, Input, _wantsToFire, _reload) = (Weapon.Basic, default, false, 0);
         (Health, Shield, RespawnIn, ProtectedFor, JustDestroyed) = (MaxHealth, 0, 0, 0, false);
-        (Score, Coins, DamageDone, Kills, Ready, CanBuyStarters) = (0, coins, 0, 0, false, true);
+        (Score, Coins, DamageDone, Kills, Deaths, Ready, CanBuyStarters) = (0, coins, 0, 0, 0, false, true);
     }
 
     public Weapon Weapon { get; private set; }
@@ -207,6 +209,7 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
         Shield = 0;
         VelocityX = VelocityY = 0;
         JustDestroyed = true;
+        Deaths++;
         // The extra weapons and what was saved are lost with the ship.
         Array.Clear(_ammunition);
         LoseSaved();
