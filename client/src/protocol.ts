@@ -17,8 +17,8 @@ export interface MatchState {
   /** The team that everyone is in, if the other one is empty. Rocks damage its base then. */
   onlySide: number | null;
 }
-/** startShield is what a base starts with, and healing the health that it is still to get back. */
-export interface BaseCondition { health: number; maxHealth: number; shield: number; startShield: number; maxShield: number; healing: number }
+/** startShield is what a base starts with, and healing and shieldComing are paid for but still to come. */
+export interface BaseCondition { health: number; maxHealth: number; shield: number; startShield: number; maxShield: number; healing: number; shieldComing: number }
 /** vx and vy are units per second, and age is in seconds. */
 export interface ShotState { kind: number; color: number; x: number; y: number; vx: number; vy: number; age: number }
 /** A laser beam. x and y are where it starts. */

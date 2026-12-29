@@ -11,7 +11,7 @@ export interface BaseLook {
 }
 
 /** Two bars above a base: shield and health. */
-function drawBars(ctx: CanvasRenderingContext2D, y: number, { shield, startShield, health, maxHealth, healing }: BaseCondition): void {
+function drawBars(ctx: CanvasRenderingContext2D, y: number, { shield, startShield, health, maxHealth, healing, shieldComing }: BaseCondition): void {
   const width = 130;
   ctx.font = '600 11px system-ui, sans-serif';
   ctx.textBaseline = 'middle';
@@ -22,7 +22,7 @@ function drawBars(ctx: CanvasRenderingContext2D, y: number, { shield, startShiel
     ctx.fillStyle = color;
     ctx.fillRect(-width / 2, top, width * Math.min(1, value / full), 8);
     ctx.textAlign = 'left';
-    ctx.fillText(`${percent(value, full)}${i === 1 && healing > 0 ? ' +' : ''}`, width / 2 + 7, top + 4.5);
+    ctx.fillText(`${percent(value, full)}${(i === 1 ? healing : shieldComing) > 0 ? ' +' : ''}`, width / 2 + 7, top + 4.5);
   }
   ctx.textBaseline = 'alphabetic';
 }

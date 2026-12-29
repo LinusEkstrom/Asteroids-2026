@@ -16,7 +16,7 @@ public sealed record BaseState(int Side, double X, double Y, double Radius);
 /// Winner is a team, or null after a draw. OnlySide is the team that everyone is in, if the other one is empty.</summary>
 public sealed record MatchState(int Number, MatchPhase Phase, double Left, double BaseSafeFor, bool BaseSales, int? Winner, int? OnlySide);
 
-public sealed record BaseCondition(double Health, double MaxHealth, double Shield, double StartShield, double MaxShield, double Healing);
+public sealed record BaseCondition(double Health, double MaxHealth, double Shield, double StartShield, double MaxShield, double Healing, double ShieldComing);
 
 public sealed record StateMessage(long Tick, int Wave, double NextWaveIn, MatchState Match, IReadOnlyList<BaseCondition> Bases, IReadOnlyList<int> Computers, Difficulty Difficulty, IReadOnlyList<ShipState> Ships,
     IReadOnlyList<ShotState> Shots, IReadOnlyList<BeamState> Beams, IReadOnlyList<RockState> Rocks, IReadOnlyList<PickupState> Pickups)

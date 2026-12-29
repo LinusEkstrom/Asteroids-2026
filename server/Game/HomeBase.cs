@@ -13,12 +13,12 @@ public sealed class HomeBase(int side, double x, double y) : ITarget
     private const double Bounciness = 0.6;
 
     public const double MaxHealth = 3000;
-    public const double StartShield = 1000;
+    public const double FirstShield = 1000;
     public const double MaxShield = 2000;
     public const double ShieldSold = 500;
     public const double HealSold = 600; // a fifth of its health
-    private const double HealPerSecond = HealSold / 30;
-    private const double HealPause = 3; // seconds after a hit
+    private const double BuildSeconds = 30; // for one purchase of either
+    private const double BuildPause = 3; // seconds after a hit
 
     public int Side { get; } = side;
     public double X { get; } = x;
@@ -27,9 +27,11 @@ public sealed class HomeBase(int side, double x, double y) : ITarget
     public bool Solid => true;
 
     public double Health { get; private set; } = MaxHealth;
-    public double Shield { get; private set; } = StartShield;
+    public double Shield { get; private set; } = FirstShield;
     /// <summary>Health that has been paid for but not given back yet.</summary>
     public double Healing { get; private set; }
+    /// <summary>Shield that has been paid for but not built yet. More can be bought meanwhile, and is built after it.</summary>
+    public double ShieldComing { get; private set; }
     /// <summary>Whether it can be damaged now.</summary>
     public bool Vulnerable { get; set; }
     private double _sinceHit;
@@ -45,21 +47,28 @@ public sealed class HomeBase(int side, double x, double y) : ITarget
         if (by is not null) by.DamageDone += amount;
     }
 
-    public void AddShield() => Shield = Math.Min(MaxShield, Shield + ShieldSold);
+    public bool HasRoomForShield => Shield + ShieldComing < MaxShield;
+    public void StartShield() => ShieldComing = Math.Min(MaxShield - Shield, ShieldComing + ShieldSold);
     public void StartHealing() => Healing = Math.Min(HealSold, MaxHealth - Health);
 
-    /// <summary>Heals slowly, but not while it is being attacked.</summary>
+    /// <summary>Heals and builds shield slowly, but not while it is being attacked.</summary>
     public void Step(double seconds)
     {
         _sinceHit += seconds;
-        if (Healing <= 0 || _sinceHit < HealPause) return;
-        var healed = Math.Min(Healing, HealPerSecond * seconds);
+        if (_sinceHit < BuildPause) return;
+
+        var built = Math.Min(ShieldComing, ShieldSold / BuildSeconds * seconds);
+        ShieldComing -= built;
+        Shield = Math.Min(MaxShield, Shield + built);
+
+        if (Healing <= 0) return;
+        var healed = Math.Min(Healing, HealSold / BuildSeconds * seconds);
         Healing -= healed;
         Health = Math.Min(MaxHealth, Health + healed);
         if (Health >= MaxHealth) Healing = 0;
     }
 
-    public void Reset() => (Health, Shield, Healing, Vulnerable) = (MaxHealth, StartShield, 0, false);
+    public void Reset() => (Health, Shield, Healing, ShieldComing, Vulnerable) = (MaxHealth, FirstShield, 0, 0, false);
 
     /// <summary>Keeps a ship of its own side inside.</summary>
     public void KeepIn(Ship ship, double worldWidth, double worldHeight)

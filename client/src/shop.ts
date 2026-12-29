@@ -10,7 +10,7 @@ export const ITEMS: { name: string; what: string; level?: number; part?: 'base' 
   { name: 'Repair', what: '4 per coin' },
   { name: 'Fighter', what: '150 health', level: 1 },
   { name: 'Cruiser', what: '200 health', level: 2 },
-  { name: 'Base shield', what: '+50%', part: 'base' },
+  { name: 'Base shield', what: '+50% in 30 s', part: 'base' },
   { name: 'Heal base', what: '+20% in 30 s', part: 'base' },
   { name: 'Heavy shots', what: '10 shots', part: 'starters' },
   { name: 'Short laser', what: '3 beams', part: 'starters' },
@@ -33,7 +33,7 @@ export function refusal(item: number, own: ShipState, price: number, home: BaseC
   if (part === 'starters' && !own.canBuyStarters) return 'Too late';
   if (part === 'base') {
     if (!home) return 'Too late';
-    if (name === 'Base shield' && home.shield >= home.maxShield) return 'Full';
+    if (name === 'Base shield' && home.shield + home.shieldComing >= home.maxShield) return 'Full';
     if (name === 'Heal base' && home.healing > 0) return 'Healing';
     if (name === 'Heal base' && home.health >= home.maxHealth) return 'Not damaged';
   }
@@ -147,7 +147,7 @@ export class Shop {
 
   private show(): void {
     const own = this.own!;
-    const content = JSON.stringify([own.coins, own.shield, own.health, own.level, own.owned, own.canShop, own.canBuyStarters, this.home && [this.home.shield, this.home.health < this.home.maxHealth, this.home.healing > 0]]);
+    const content = JSON.stringify([own.coins, own.shield, own.health, own.level, own.owned, own.canShop, own.canBuyStarters, this.home && [this.home.shield + this.home.shieldComing >= this.home.maxShield, this.home.health < this.home.maxHealth, this.home.healing > 0]]);
     if (content === this.shown) return;
     this.shown = content;
     this.coins.textContent = own.canShop ? `You have ${own.coins} coins` : 'Slow down to buy';

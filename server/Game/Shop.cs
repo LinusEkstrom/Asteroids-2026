@@ -33,7 +33,7 @@ public static class Shop
 
         if (item >= ShopItem.StarterHeavy && !ship.CanBuyStarters) return false;
         if (item == ShopItem.StarterShield && ship.Shield >= Ship.MaxShield) return false;
-        if (item == ShopItem.BaseShield && home is not { Shield: < HomeBase.MaxShield }) return false;
+        if (item == ShopItem.BaseShield && home is not { HasRoomForShield: true }) return false;
         if (item == ShopItem.BaseHealing && home is not { Healing: <= 0, Health: < HomeBase.MaxHealth }) return false;
 
         var price = Prices[(int)item];
@@ -49,7 +49,7 @@ public static class Shop
             case ShopItem.ClusterBomb: ship.AddAmmunition(Weapon.ClusterBomb); break;
             case ShopItem.Shield: ship.AddShield(ShieldSold); break;
             case ShopItem.Repair: ship.Heal(price * HealthPerCoin); break;
-            case ShopItem.BaseShield: home!.AddShield(); break;
+            case ShopItem.BaseShield: home!.StartShield(); break;
             case ShopItem.BaseHealing: home!.StartHealing(); break;
             case ShopItem.StarterHeavy: ship.AddAmmunition(Weapon.Heavy, StarterHeavyShots); break;
             case ShopItem.StarterLaser: ship.AddAmmunition(Weapon.ShortLaser, StarterLaserBeams); break;
