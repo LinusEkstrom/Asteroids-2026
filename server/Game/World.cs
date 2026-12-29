@@ -27,6 +27,14 @@ public sealed class World(double width, double height)
         return ship;
     }
 
+    /// <summary>Gives a ship another color, unless that color doesn't exist or another ship has it.</summary>
+    public bool TrySetColor(Ship ship, int color)
+    {
+        if (color is < 0 or >= MaxShips || _ships.Any(s => s != ship && s.Color == color)) return false;
+        ship.Color = color;
+        return true;
+    }
+
     public void RemoveShip(Ship ship) => _ships.Remove(ship);
 
     public void Step(double seconds)

@@ -14,10 +14,11 @@ public sealed record StateMessage(long Tick, IReadOnlyList<ShipState> Ships)
     public string Type => "state";
 }
 
-public sealed record ShipState(int Id, int Color, double X, double Y, double Angle, bool Thrust, bool Brake,
-    double Health, double Shield, double RespawnIn, bool Protected);
+public sealed record ShipState(int Id, int Color, int Level, double X, double Y, double Angle, bool Thrust, bool Brake,
+    double Health, double MaxHealth, double Shield, double RespawnIn, bool Protected);
 
-public sealed record InputMessage(bool Left, bool Right, bool Thrust, bool Brake);
+/// <summary>From the browser. Type "input" holds the pressed controls, and "settings" the wanted color and level.</summary>
+public sealed record ClientMessage(string? Type, bool Left, bool Right, bool Thrust, bool Brake, int? Color, int? Level);
 
 public static class Json
 {

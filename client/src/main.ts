@@ -1,7 +1,8 @@
 import { StateBuffer } from './interpolation.ts';
 import { listenToKeyboard } from './keyboard.ts';
-import type { Input, ShipState, State, Welcome } from './protocol.ts';
+import type { Input, Settings, ShipState, State, Welcome } from './protocol.ts';
 import { Renderer } from './render.ts';
+import { savedSettings, SettingsPanel } from './settings.ts';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
 const status = document.querySelector<HTMLElement>('#status')!;
@@ -20,6 +21,7 @@ function connect(): void {
     const message = JSON.parse(event.data) as Welcome | State;
     if (message.type === 'welcome') {
       game = { id: message.id, buffer: new StateBuffer(message), renderer: new Renderer(canvas, message) };
+      sendSettings(savedSettings());
       sendInput();
     } else {
       game?.buffer.add(message, performance.now());
@@ -28,7 +30,10 @@ function connect(): void {
         ? 'Only you are here. Open this page in another window to add a ship.'
         : `${message.ships.length} players`;
       const own = message.ships.find((s) => s.id === game?.id);
-      if (own) showCondition(own);
+      if (own) {
+        showCondition(own);
+        settingsPanel.update(message.ships, own);
+      }
     }
   };
 
@@ -41,14 +46,20 @@ function connect(): void {
 }
 
 function showCondition(own: ShipState): void {
-  health.textContent = `Health ${Math.ceil(own.health)}${own.shield > 0 ? ` · Shield ${Math.ceil(own.shield)}` : ''}`;
-  health.classList.toggle('low', own.health <= 30);
+  health.textContent = `Health ${Math.ceil(own.health)} of ${own.maxHealth}${own.shield > 0 ? ` · Shield ${Math.ceil(own.shield)}` : ''}`;
+  health.classList.toggle('low', own.health <= own.maxHealth * 0.3);
   notice.textContent = own.health > 0 ? '' : `Your ship was destroyed. Back in ${Math.max(1, Math.ceil(own.respawnIn))}…`;
 }
 
 function sendInput(): void {
-  if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(input));
+  if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'input', ...input }));
 }
+
+function sendSettings(settings: Settings): void {
+  if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'settings', ...settings }));
+}
+
+const settingsPanel = new SettingsPanel(sendSettings);
 
 listenToKeyboard((changed) => {
   input = changed;

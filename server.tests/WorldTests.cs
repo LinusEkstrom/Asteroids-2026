@@ -84,6 +84,57 @@ public class WorldTests
     }
 
     [Fact]
+    public void Two_ships_never_get_the_same_color()
+    {
+        var a = _world.AddShip()!;
+        var b = _world.AddShip()!;
+        Assert.False(_world.TrySetColor(b, a.Color));
+        Assert.True(_world.TrySetColor(b, 5));
+        Assert.True(_world.TrySetColor(b, 5)); // Keeping your own color is fine.
+        Assert.False(_world.TrySetColor(b, 8));
+        Assert.False(_world.TrySetColor(b, -1));
+
+        while (_world.AddShip() is not null) { }
+        Assert.Equal(World.MaxShips, _world.Ships.Select(s => s.Color).Distinct().Count());
+    }
+
+    [Fact]
+    public void A_higher_level_has_more_health_and_switching_does_not_repair()
+    {
+        var ship = _world.AddShip()!;
+        ship.TakeDamage(50);
+        ship.SetLevel(2);
+        Assert.Equal((100, 200), (ship.Health, ship.MaxHealth));
+        ship.SetLevel(0);
+        Assert.Equal((50, 100), (ship.Health, ship.MaxHealth));
+        ship.SetLevel(7);
+        Assert.Equal(0, ship.Level);
+    }
+
+    [Fact]
+    public void Each_level_is_tougher_but_bigger_and_slower_to_speed_up_and_brake()
+    {
+        double SpeedAfter(int level, double from, ShipInput input)
+        {
+            var ship = new Ship(1, 0) { VelocityY = -from, Input = input };
+            ship.SetLevel(level);
+            for (var i = 0; i < 30; i++) ship.Step(Tick, 3200, 1800);
+            return Math.Abs(ship.VelocityY);
+        }
+
+        for (var level = 1; level < ShipClass.Levels.Length; level++)
+        {
+            var (small, big) = (ShipClass.Levels[level - 1], ShipClass.Levels[level]);
+            Assert.True(big.Health > small.Health && big.Radius > small.Radius);
+
+            var thrust = new ShipInput(false, false, Thrust: true);
+            Assert.True(SpeedAfter(level, 0, thrust) < SpeedAfter(level - 1, 0, thrust));
+            var brake = new ShipInput(false, false, false, Brake: true);
+            Assert.True(SpeedAfter(level, 400, brake) > SpeedAfter(level - 1, 400, brake));
+        }
+    }
+
+    [Fact]
     public void A_place_is_free_again_when_a_ship_leaves()
     {
         for (var i = 0; i < World.MaxShips; i++) _world.AddShip();

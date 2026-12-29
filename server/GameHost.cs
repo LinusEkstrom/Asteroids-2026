@@ -53,6 +53,15 @@ public sealed class GameHost(ILogger<GameHost> logger) : BackgroundService
         lock (_lock) player.Ship.Input = input;
     }
 
+    public void SetLook(Player player, int? color, int? level)
+    {
+        lock (_lock)
+        {
+            if (color is { } wantedColor) _world.TrySetColor(player.Ship, wantedColor);
+            if (level is { } wantedLevel) player.Ship.SetLevel(wantedLevel);
+        }
+    }
+
     protected override async Task ExecuteAsync(CancellationToken stopping)
     {
         // Timers are imprecise, especially on Windows, so the clock decides how many ticks are due.
@@ -79,9 +88,9 @@ public sealed class GameHost(ILogger<GameHost> logger) : BackgroundService
         if (_world.Tick % TicksPerState != 0 || _players.Count == 0) return;
 
         var state = Json.Write(new StateMessage(_world.Tick, _world.Ships
-            .Select(s => new ShipState(s.Id, s.Color, Math.Round(s.X, 2), Math.Round(s.Y, 2), Math.Round(s.Angle, 4), s.Input.Thrust,
+            .Select(s => new ShipState(s.Id, s.Color, s.Level, Math.Round(s.X, 2), Math.Round(s.Y, 2), Math.Round(s.Angle, 4), s.Input.Thrust,
                 s.Input.Brake && (s.VelocityX != 0 || s.VelocityY != 0),
-                Math.Round(s.Health, 1), Math.Round(s.Shield, 1), Math.Round(s.RespawnIn, 1), s.ProtectedFor > 0))
+                Math.Round(s.Health, 1), s.MaxHealth, Math.Round(s.Shield, 1), Math.Round(s.RespawnIn, 1), s.ProtectedFor > 0))
             .ToList()));
         foreach (var player in _players) player.Outbox.Writer.TryWrite(state);
     }

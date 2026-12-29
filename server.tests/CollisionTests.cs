@@ -24,14 +24,14 @@ public class CollisionTests
     private double Distance => Math.Abs(WrapMath.Delta(_a.X, _b.X, 3200));
 
     [Theory]
-    [InlineData(1000, 1034)]
-    [InlineData(3190, 24)] // Across the edge of the world.
+    [InlineData(1000, 1040)]
+    [InlineData(3190, 30)] // Across the edge of the world.
     public void Ships_that_meet_bounce_apart_and_both_lose_health(double aX, double bX)
     {
         Meet(aX, bX, 300, -300);
         for (var i = 0; i < 10; i++) _world.Step(Tick);
         Assert.True(_a.VelocityX < 0 && _b.VelocityX > 0);
-        Assert.True(Distance > 2 * Ship.Radius);
+        Assert.True(Distance > _a.Class.Radius + _b.Class.Radius);
         Assert.InRange(_a.Health, 60, 70); // One hit of about 36, not one per tick.
         Assert.Equal(_a.Health, _b.Health, 6);
     }
@@ -39,7 +39,7 @@ public class CollisionTests
     [Fact]
     public void A_harder_crash_costs_more_and_a_gentle_bump_costs_nothing()
     {
-        Meet(1000, 1033, 15, -15);
+        Meet(1000, 1036.4, 15, -15);
         _world.Step(Tick);
         _world.Step(Tick);
         _world.Step(Tick);
@@ -47,10 +47,10 @@ public class CollisionTests
         Assert.True(_a.VelocityX < 0);
         Assert.Equal(100, _a.Health);
 
-        Meet(1000, 1033, 100, -100);
+        Meet(1000, 1036.4, 100, -100);
         _world.Step(Tick);
         var afterSmall = _a.Health;
-        Meet(1000, 1033, 400, -400);
+        Meet(1000, 1036.4, 400, -400);
         _world.Step(Tick);
         Assert.True(100 - afterSmall > 0);
         Assert.True(afterSmall - _a.Health > 100 - afterSmall);
@@ -61,7 +61,7 @@ public class CollisionTests
     {
         Meet(1000, 1000, 0, 0);
         _world.Step(Tick);
-        Assert.Equal(2 * Ship.Radius, Distance, 6);
+        Assert.Equal(_a.Class.Radius + _b.Class.Radius, Distance, 6);
     }
 
     [Fact]

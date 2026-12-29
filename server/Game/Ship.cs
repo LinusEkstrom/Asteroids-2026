@@ -6,20 +6,35 @@ namespace Asteroids.Server.Game;
 /// </summary>
 public readonly record struct ShipInput(bool Left, bool Right, bool Thrust, bool Brake = false);
 
+/// <summary>What sets one level of ship apart. Bigger ships last longer, but are slower to steer and easier to hit.</summary>
+/// <param name="Health">Full health.</param>
+/// <param name="Radius">Size in world units. Ships collide as circles.</param>
+/// <param name="Acceleration">Units per second, per second.</param>
+/// <param name="Braking">Units per second, per second.</param>
+public sealed record ShipClass(double Health, double Radius, double Acceleration, double Braking)
+{
+    /// <summary>One per level. client/src/ships.ts holds the matching pictures.</summary>
+    public static readonly ShipClass[] Levels =
+    [
+        new(Health: 100, Radius: 18, Acceleration: 420, Braking: 420), // Scout
+        new(Health: 150, Radius: 22, Acceleration: 350, Braking: 340), // Fighter
+        new(Health: 200, Radius: 27, Acceleration: 290, Braking: 270), // Cruiser
+    ];
+}
+
 public sealed class Ship(int id, int color)
 {
     public const double TurnSpeed = 4.0;       // radians per second
-    public const double Acceleration = 420.0;  // units per second, per second
-    public const double Braking = 420.0;       // units per second, per second
     public const double Drag = 0.35;           // share of the speed lost per second, roughly
     public const double MaxSpeed = 520.0;      // units per second
-    public const double Radius = 16.0;         // units; ships collide as circles
-    public const double MaxHealth = 100.0;
     public const double RespawnSeconds = 3.0;
     public const double ProtectedSeconds = 2.0;
 
     public int Id { get; } = id;
-    public int Color { get; } = color;
+    public int Color { get; set; } = color;
+    public int Level { get; private set; }
+    public ShipClass Class => ShipClass.Levels[Level];
+    public double MaxHealth => Class.Health;
     public ShipInput Input { get; set; }
 
     public double X { get; set; }
@@ -30,7 +45,7 @@ public sealed class Ship(int id, int color)
     /// <summary>Radians. 0 points right and, because y grows downwards, -π/2 points up.</summary>
     public double Angle { get; set; } = -Math.PI / 2;
 
-    public double Health { get; private set; } = MaxHealth;
+    public double Health { get; private set; } = ShipClass.Levels[0].Health;
 
     /// <summary>Takes damage before the ship does. Nothing hands out shields yet; power-ups will.</summary>
     public double Shield { get; set; }
@@ -42,6 +57,15 @@ public sealed class Ship(int id, int color)
 
     /// <summary>Seconds left during which the ship can't be hurt, right after coming back.</summary>
     public double ProtectedFor { get; private set; }
+
+    /// <summary>Changes the kind of ship. A damaged ship stays equally damaged, so switching never repairs it.</summary>
+    public void SetLevel(int level)
+    {
+        if (level < 0 || level >= ShipClass.Levels.Length) return;
+        var share = Health / MaxHealth;
+        Level = level;
+        Health = share * MaxHealth;
+    }
 
     public void TakeDamage(double amount)
     {
@@ -75,8 +99,8 @@ public sealed class Ship(int id, int color)
 
         if (Input.Thrust)
         {
-            VelocityX += Math.Cos(Angle) * Acceleration * seconds;
-            VelocityY += Math.Sin(Angle) * Acceleration * seconds;
+            VelocityX += Math.Cos(Angle) * Class.Acceleration * seconds;
+            VelocityY += Math.Sin(Angle) * Class.Acceleration * seconds;
         }
 
         var scale = Math.Exp(-Drag * seconds);
@@ -84,7 +108,7 @@ public sealed class Ship(int id, int color)
         if (speed > MaxSpeed) scale *= MaxSpeed / speed;
 
         // The brakes work against the direction of travel, whichever way the ship points, and stop at standstill.
-        if (Input.Brake && speed > 0) scale *= Math.Max(0, 1 - Braking * seconds / Math.Min(speed, MaxSpeed));
+        if (Input.Brake && speed > 0) scale *= Math.Max(0, 1 - Class.Braking * seconds / Math.Min(speed, MaxSpeed));
         VelocityX *= scale;
         VelocityY *= scale;
 

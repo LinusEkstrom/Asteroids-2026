@@ -1,6 +1,6 @@
 # Asteroids-2026
 
-A multiplayer Asteroids game for the browser with a C# server. So far: up to 8 ships flying in one wrapping world. Ships that collide bounce off each other and lose health, more the harder they hit. No rocks or shooting yet.
+A multiplayer Asteroids game for the browser with a C# server. So far: up to 8 ships flying in one wrapping world. Ships that collide bounce off each other and lose health, more the harder they hit. Pick your color and one of three ships (the tougher it is, the bigger and slower) under "Your ship". No rocks or shooting yet.
 
 ## Play
 

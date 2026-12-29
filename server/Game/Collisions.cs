@@ -14,7 +14,7 @@ public static class Collisions
         var dx = WrapMath.Delta(a.X, b.X, worldWidth);
         var dy = WrapMath.Delta(a.Y, b.Y, worldHeight);
         var distance = Math.Sqrt(dx * dx + dy * dy);
-        var overlap = 2 * Ship.Radius - distance;
+        var overlap = a.Class.Radius + b.Class.Radius - distance;
         if (overlap <= 0) return;
 
         // The direction from a to b. Any direction will do if they are on exactly the same spot.

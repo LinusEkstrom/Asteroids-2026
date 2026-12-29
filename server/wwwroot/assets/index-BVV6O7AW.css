@@ -1,1 +1,0 @@
-html,body{background:#000;height:100%;margin:0;overflow:hidden}canvas{width:100vw;height:100vh;display:block}p{text-align:center;color:#b8c4d6;pointer-events:none;margin:0;font:15px system-ui,sans-serif;position:fixed;left:0;right:0}#status{top:14px}#help{bottom:14px}#health{text-align:left;top:14px;left:18px}#health.low{color:#ff7f7f}#notice{font-size:22px;top:40%}

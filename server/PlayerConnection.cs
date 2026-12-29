@@ -53,8 +53,11 @@ public static class PlayerConnection
                 length += part.Count;
             } while (!part.EndOfMessage);
 
-            var input = JsonSerializer.Deserialize<InputMessage>(buffer.AsSpan(0, length), Json.Options);
-            if (input is not null) game.SetInput(player, new ShipInput(input.Left, input.Right, input.Thrust, input.Brake));
+            var message = JsonSerializer.Deserialize<ClientMessage>(buffer.AsSpan(0, length), Json.Options);
+            if (message?.Type == "input")
+                game.SetInput(player, new ShipInput(message.Left, message.Right, message.Thrust, message.Brake));
+            else if (message?.Type == "settings")
+                game.SetLook(player, message.Color, message.Level);
         }
     }
 
