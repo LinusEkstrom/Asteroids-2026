@@ -26,11 +26,23 @@ You also pick a hero, in the waiting room or in the shop before you leave your b
 | **Uncle Bulk** | Defender: within reach of the gun of his own base, 50% more damage to rocks and 15% more to opponents, but speeds up 15% slower | 25 shield for himself and teammates nearby, every 20 s | Umbrella: stops the other team's shots, and rocks, around him for 4 s, every 60 s |
 | **Magda Magnet** | Collector: coins are worth 20% more, but 10% less damage to opponents and their base | Pulls in coins and pickups from a cone in front of her, 100 degrees wide, every 12 s | Black hole: drags in rocks and opponents for 3 s, every 50 s |
 | **Flint Pebble** | Miner: 25% more damage to rocks, but 15% less to opponents and their base | Hurls the nearest rock forward for 60 damage, every 10 s | Rock shower: eight rocks in a fan, 25 damage each, every 50 s |
-| **Wilma Whistle** | Hunter: 25% more damage to monsters, but 15% less to opponents and their base | Sharp whistle: monsters nearby freeze for 2 s, and opponents fly at half speed, every 12 s | New best friend: the nearest monster helps her for 20 s, every 60 s |
+| **Wilma Whistle** | Hunter: 25% more damage to monsters, but 15% less to opponents and their base | Sharp whistle: monsters nearby freeze, and opponents fly at half speed for 2 s, every 12 s | New best friend: the nearest monster helps her for a while, every 60 s |
 
 The differences in damage count for shots and lasers. Skills do the same for everyone.
 
-A charmed monster has hearts over it, and the triangle or diamond of the team that it helps. That team can't hurt it, and it can't hurt them. Glow moths circle Wilma and bite opponents who come close, a rock worm also eats rocks around her, and a coin ray brings her all coins nearby and burns opponents with its trail. What it destroys counts as hers. If no monster is near, three glow moths come. The Star Kraken can't be charmed. When the time is up, or Wilma is destroyed, it is wild again, but leaves her alone for 5 seconds.
+A charmed monster has hearts over it, and the triangle or diamond of the team that it helps. That team can't hurt it, and it can't hurt them. Glow moths circle Wilma and bite opponents who come close, a rock worm also eats rocks around her, and a coin ray brings her all coins nearby and burns opponents with its trail. What it destroys counts as hers. If no monster is near, three glow moths come. When the time is up, or Wilma is destroyed, it is wild again, but leaves her alone for 5 seconds.
+
+Monsters have a level from 1 to 5, and Wilma's hero level decides for how long her skills work on them. If one is too strong, it says so, and F takes another monster or the three moths. Seconds that monsters freeze and, after the slash, stay charmed:
+
+| Monster level | Hero level 1 | 2 | 3 | 4 | 5 | 6 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1: glow moths | 3 | 3.5 | 4 / 30 | 4.5 / 35 | 5 / 40 | 5.5 / 45 |
+| 2: coin ray | 2 | 2.5 | 3 / 25 | 3.5 / 30 | 4 / 35 | 4.5 / 40 |
+| 3: rock worm | 1 | 1.5 | 2 / 20 | 2.5 / 25 | 3 / 30 | 3.5 / 35 |
+| 4: rock worm that has eaten four rocks | 0.3 | 0.5 | 1 / 8 | 1.5 / 12 | 2 / 16 | 2.5 / 20 |
+| 5: Star Kraken | no | no | 0.3 / no | 0.5 / no | 1 / no | 1.5 / no |
+
+A new monster only needs a `Level`; the table is `Taming` in `server/Game/Hero.cs`.
 
 Breaking rocks and destroying ships gives experience, and teammates nearby get half as much. There are six levels in each match. Levels 2, 4 and 6 give 5% more health and damage each, level 3 the big skill, and at level 5 both skills are ready 20% sooner. Levels are kept when you are destroyed and start over with the next match.
 

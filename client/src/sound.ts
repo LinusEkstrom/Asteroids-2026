@@ -5,7 +5,7 @@ import { delta } from './wrap.ts';
 const FILES = {
   shoot: ['laserRetro_000', 0.35], strongShot: ['laser4', 0.6], laser: ['laserLarge_000', 0.55], clusterBomb: ['lowFrequency_explosion_000', 0.9],
   hit: ['impactMetal_003', 0.8], crash: ['impactMetal_000', 1], shieldHit: ['forceField_000', 0.7], shieldDown: ['phaserDown1', 0.8], shieldUp: ['phaserUp3', 0.7],
-  rockBreak: ['explosionCrunch_000', 0.6], shipExplode: ['explosionCrunch_003', 1], coin: ['coin', 0.4], powerUp: ['powerUp3', 0.6],
+  rockBreak: ['explosionCrunch_000', 0.6], shipExplode: ['explosionCrunch_003', 1], coin: ['coin', 0.4], powerUp: ['powerUp3', 0.6], levelUp: ['levelUp', 0.7],
   buy: ['handleCoins', 1], refused: ['error_006', 0.6], enterBase: ['doorOpen_000', 1], click: ['click_001', 0.5],
   wave: ['jingles_NES12', 0.6], baseHit: ['zapThreeToneDown', 0.6], baseExplode: ['explosionCrunch_004', 1],
   matchWon: ['jingles_NES03', 0.8], matchLost: ['jingles_NES11', 0.8], countdown: ['confirmation_001', 0.6], matchStart: ['confirmation_002', 0.8], computerJoins: ['zapTwoTone', 0.35], engine: ['spaceEngineSmall_000', 0.3],
@@ -79,7 +79,7 @@ export function listen(before: State, now: State, ownId: number, world: { width:
     const last = before.ships.find((s) => s.id === ship.id);
     if (last && ship.health > 0 && ship.skillReadyIn > last.skillReadyIn + 1) heard.push({ ...SKILL_SOUNDS[ship.hero]!, ...at(ship) });
     if (last && ship.health > 0 && ship.bigReadyIn > last.bigReadyIn + 1) heard.push({ ...BIG_SKILL_SOUNDS[ship.hero]!, ...at(ship) });
-    if (last && ship.heroLevel > last.heroLevel && ship === own) heard.push({ name: 'powerUp', rate: 0.8 });
+    if (last && ship.heroLevel > last.heroLevel && ship === own) heard.push({ name: 'levelUp' });
     if (!last) {
       if (ship.computer) heard.push({ name: 'computerJoins' });
     } else if (last.health > 0 && ship.health <= 0) heard.push({ name: 'shipExplode', ...at(ship) });

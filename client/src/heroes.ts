@@ -76,8 +76,8 @@ export const HEROES: HeroInfo[] = [
   {
     name: 'Wilma Whistle', about: 'A retired circus tamer who knits sweaters for rock worms.', line: "He only bites because he's shy.",
     role: { name: 'Hunter', better: '25% more damage to monsters', worse: '15% less to opponents and their base' },
-    skill: { name: 'Sharp whistle', what: 'Freezes monsters and slows opponents nearby for 2 seconds.', pause: 12 },
-    big: { name: 'New best friend', what: 'A monster nearby helps you for 20 seconds, or three moths do.', pause: 60 },
+    skill: { name: 'Sharp whistle', what: 'Freezes monsters and slows opponents nearby.', pause: 12 },
+    big: { name: 'New best friend', what: 'A monster nearby helps you, or three moths do. R and F last longer on weak monsters and as you level up.', pause: 60 },
     flame: ['150, 255, 240', '20, 190, 180'],
     // A top hat with a feather, silver curls, rosy cheeks and a brass whistle.
     face: `<path d="M10 62c2-10 10-14 22-14s20 4 22 14z" fill="#c9304a"/><path d="M27 48l5 8 5-8z" fill="#fff"/><path d="M16 53l4 9M48 53l-4 9" stroke="#ffd45e" stroke-width="3"/>
@@ -101,10 +101,9 @@ export function pauseOf(skill: SkillInfo, own: Pick<ShipState, 'heroLevel'>): nu
 }
 
 /** What a new level brings. */
-export function levelNews({ heroLevel, hero }: Pick<ShipState, 'heroLevel' | 'hero'>): string {
-  const what = heroLevel === BIG_SKILL_LEVEL ? `Press F for ${HEROES[hero]!.big.name}` : heroLevel === QUICK_LEVEL ? 'Your skills are ready sooner'
+export function levelGain({ heroLevel, hero }: Pick<ShipState, 'heroLevel' | 'hero'>): string {
+  return heroLevel === BIG_SKILL_LEVEL ? `Press F for ${HEROES[hero]!.big.name}` : heroLevel === QUICK_LEVEL ? 'Your skills are ready sooner'
     : heroLevel === LEVEL_NEEDS.length ? 'More health and damage, and golden edges' : 'More health and damage';
-  return `Level ${heroLevel}! ${what}`;
 }
 
 /** The face of a hero, as large as its style says. */

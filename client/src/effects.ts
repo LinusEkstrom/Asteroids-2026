@@ -1,4 +1,5 @@
 import type { BeamState, CrashState, RockState, ShipState, ShotState, MonsterState } from './protocol.ts';
+import { levelGain } from './heroes.ts';
 import { wearOf } from './ships.ts';
 import { ROCK_RADIUS } from './rocks.ts';
 import { COLORS } from './ships.ts';
@@ -222,6 +223,8 @@ const RING_MS = 650;
 const SPARK_MS = 480;
 const SHAKE_MS = 320;
 const NOTE_MS = 1300;
+const GLOW_MS = 1500;
+const LEVEL_NEWS_MS = 3200;
 
 /** Notices when a ship or a rock is destroyed and plays an explosion there. */
 export class Explosions {
@@ -268,6 +271,76 @@ export class Explosions {
       ctx.arc(...place(ring.x, ring.y), Math.max(1, reach * (inward ? (1 - t) ** 2 : 1 - (1 - t) ** 2)), 0, 2 * Math.PI);
       ctx.stroke();
     }
+  }
+
+  private readonly levels = new Map<number, number>();
+  private readonly glows = new Map<number, { x: number; y: number; start: number }>();
+  private news: { level: number; what: string; start: number } | null = null;
+
+  /** Notices when a ship reaches a new level. Everyone sees it glow, and its own player reads what it brings. */
+  watchLevel(ship: ShipState, own: boolean, now: number): void {
+    if (ship.heroLevel > (this.levels.get(ship.id) ?? Infinity)) {
+      this.glows.set(ship.id, { x: ship.x, y: ship.y, start: now });
+      if (own) this.news = { level: ship.heroLevel, what: levelGain(ship), start: now };
+    }
+    this.levels.set(ship.id, ship.heroLevel);
+    const glow = this.glows.get(ship.id);
+    if (glow) [glow.x, glow.y] = [ship.x, ship.y];
+  }
+
+  private drawGlows(ctx: CanvasRenderingContext2D, now: number, place: (x: number, y: number) => [number, number]): void {
+    for (const [ship, { x, y, start }] of this.glows) {
+      const t = (now - start) / GLOW_MS;
+      if (t >= 1) {
+        this.glows.delete(ship);
+        continue;
+      }
+      ctx.save();
+      ctx.translate(...place(x, y));
+      const light = ctx.createRadialGradient(0, 0, 0, 0, 0, 95);
+      light.addColorStop(0, `rgba(255, 224, 120, ${0.65 * (1 - t)})`);
+      light.addColorStop(1, 'rgba(255, 200, 60, 0)');
+      ctx.fillStyle = light;
+      ctx.fillRect(-95, -95, 190, 190);
+      // Small stars that rise around it.
+      ctx.fillStyle = '#ffe58a';
+      for (let i = 0; i < 10; i++) {
+        const rise = Math.min(1, t * 1.5 + (i % 3) * 0.12);
+        ctx.globalAlpha = 1 - rise;
+        ctx.save();
+        ctx.translate(48 * Math.cos(i * 2.4), 40 - 105 * rise + 14 * Math.sin(i * 5));
+        ctx.rotate(Math.PI / 4);
+        ctx.fillRect(-3.5, -3.5, 7, 7);
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+  }
+
+  /** The message about our own new level, above the ship in the middle. */
+  drawNews(ctx: CanvasRenderingContext2D, now: number): void {
+    if (!this.news) return;
+    const t = (now - this.news.start) / LEVEL_NEWS_MS;
+    if (t >= 1) {
+      this.news = null;
+      return;
+    }
+    const grow = Math.min(1, t * 14);
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, 5 * (1 - t));
+    ctx.translate(0, -172);
+    ctx.scale(0.6 + 0.4 * grow, 0.6 + 0.4 * grow);
+    ctx.textAlign = 'center';
+    ctx.strokeStyle = '#050812';
+    ctx.lineJoin = 'round';
+    for (const [text, y, size, color] of [['Level up!', 0, 46, '#ffd45e'], [`Level ${this.news.level}: ${this.news.what}`, 32, 21, '#ffffff']] as const) {
+      ctx.font = `800 ${size}px system-ui, sans-serif`;
+      ctx.lineWidth = size / 6;
+      ctx.strokeText(text, 0, y);
+      ctx.fillStyle = color;
+      ctx.fillText(text, 0, y);
+    }
+    ctx.restore();
   }
 
   private lastCrash = -1;
@@ -465,6 +538,7 @@ export class Explosions {
     }
     ctx.globalCompositeOperation = 'source-over';
     this.drawNotes(ctx, now, place);
+    this.drawGlows(ctx, now, place);
     ctx.restore();
   }
 }

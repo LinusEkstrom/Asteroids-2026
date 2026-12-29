@@ -37,6 +37,8 @@ public abstract class Monster(int id, double x, double y, double health)
     public double MaxHealth { get; protected set; } = health;
     public bool Alive => Health > 0;
     public abstract MonsterReward Reward { get; }
+    /// <summary>From 1 to 5. Strong ones are harder to freeze and charm, as Taming says.</summary>
+    public abstract int Level { get; }
 
     /// <summary>Everything that can be hit, with the head first.</summary>
     public abstract IReadOnlyList<MonsterPart> Parts { get; }
@@ -63,10 +65,15 @@ public abstract class Monster(int id, double x, double y, double health)
     public double CharmedFor { get; private set; }
     /// <summary>Seconds left until it can move again after a whistle.</summary>
     public double FrozenFor { get; private set; }
+    /// <summary>Seconds left to show that it was too strong for a skill.</summary>
+    public double ResistedFor { get; private set; }
+    private const double ResistSeconds = 1.5;
     private Ship? _oldFriend;
     private double _thankfulFor;
 
     public void Freeze(double seconds) => (FrozenFor, VelocityX, VelocityY) = (seconds, 0, 0);
+
+    public void Resist() => ResistedFor = ResistSeconds;
 
     public void Charm(Ship by, double seconds) =>
         (Friend, CharmedFor, FrozenFor, Attacker, _lastAttacker) = (by, seconds, 0, null, null);
@@ -86,6 +93,7 @@ public abstract class Monster(int id, double x, double y, double health)
     {
         Age += seconds;
         _angryFor -= seconds;
+        ResistedFor = Math.Max(0, ResistedFor - seconds);
         if (_angryFor <= 0 || Attacker is not { Alive: true }) Attacker = null;
         if (_oldFriend is not null && (_thankfulFor -= seconds) <= 0) _oldFriend = null;
         if (Friend is { } friend && ((CharmedFor -= seconds) <= 0 || !friend.Alive || !world.Ships.Contains(friend)))
@@ -190,6 +198,7 @@ public sealed class Worm : Monster
     public const double FullHealth = 300;
     public const int FirstLength = 7;
     public const int MostLength = 13;
+    public const int LongLength = 11;          // from here on it counts as one level stronger
     private const double HeadRadius = 20;
     private const double BodyRadius = 15;
     private const double Spacing = 21;
@@ -213,6 +222,7 @@ public sealed class Worm : Monster
     }
 
     public override MonsterKind Kind => MonsterKind.Worm;
+    public override int Level => _parts.Count < LongLength ? 3 : 4;
     public override MonsterReward Reward => new(Experience: 100, Score: 200, Coins: 50, DropLevel.Good);
     public override IReadOnlyList<MonsterPart> Parts => _parts;
 

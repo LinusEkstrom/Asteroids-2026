@@ -1,7 +1,7 @@
 import { drawBase, drawGunRange, drawHomePointer, drawShipWorkers } from './base.ts';
 import { drawBeam, drawHole, drawShot, drawUmbrella, Explosions } from './effects.ts';
 import type { Scene } from './interpolation.ts';
-import { barsFor, drawBars, drawCharmed, drawDizzy, drawMark, drawOwnBars, relationTo } from './marks.ts';
+import { barsFor, drawBars, drawCharmed, drawDizzy, drawMark, drawMonsterLevel, drawOwnBars, drawTooStrong, relationTo } from './marks.ts';
 import { drawPickup } from './pickups.ts';
 import type { BaseState, MatchState, ShipState, State, MonsterState } from './protocol.ts';
 import { drawEmber, drawKraken, drawMoth, drawRay, drawWorm, KRAKEN, MOTH, RAY, REACH, WORM } from './monsters.ts';
@@ -30,6 +30,7 @@ export function clock(seconds: number): string {
 const LAST_ROCKS = 5;
 
 /** How far from the middle of a ship its mark is, for each level. Outside the shield. */
+const WILMA = 4;
 const MARK_REACH = [38, 46, 56];
 
 export class Renderer {
@@ -150,7 +151,9 @@ export class Renderer {
       drawEmber(ctx, trail[i + 2]!, now, trail[i]!);
       ctx.restore();
     }
-    for (const monster of monsters) this.drawMonster(monster, ...place(monster.x, monster.y), now, own.side);
+    // A swarm shows the seconds that it stays charmed at one of its moths.
+    const counting = new Set([0, 1].map((side) => monsters.find((m) => m.kind === MOTH && m.side === side)?.id));
+    for (const monster of monsters) this.drawMonster(monster, ...place(monster.x, monster.y), now, own, monster.kind !== MOTH || counting.has(monster.id));
     for (const beam of beams) {
       ctx.save();
       ctx.translate(...place(beam.x, beam.y));
@@ -168,6 +171,7 @@ export class Renderer {
     for (const ship of ships) {
       this.explosions.watch(ship, now);
       this.explosions.watchSkill(ship, now);
+      this.explosions.watchLevel(ship, ship.id === ownId, now);
       if (ship.hero === 0 || ship.hero >= 3) this.explosions.watchBigSkill(ship, now);
       if (ship.health <= 0) continue;
       const [x, y] = place(ship.x, ship.y);
@@ -221,6 +225,7 @@ export class Renderer {
       ctx.restore();
     }
     this.explosions.draw(ctx, now, place);
+    this.explosions.drawNews(ctx, now);
     const home = world.bases.find((b) => b.side === own.side);
     if (home) {
       const [x, y] = place(home.x, home.y);
@@ -236,7 +241,7 @@ export class Renderer {
     ctx.restore();
   }
 
-  private drawMonster(monster: MonsterState, x: number, y: number, now: number, ownSide: number): void {
+  private drawMonster(monster: MonsterState, x: number, y: number, now: number, own: ShipState, counts: boolean): void {
     const { ctx, view, world } = this;
     const reach = monster.kind === KRAKEN ? 700 : 40 * (monster.body.length / 2);
     if (Math.abs(x) > view.width / 2 + reach || Math.abs(y) > view.height / 2 + reach) {
@@ -253,8 +258,11 @@ export class Renderer {
     } else if (monster.kind === MOTH) drawMoth(ctx, { ...monster, hit }, monster.id, now);
     else if (monster.kind === RAY) drawRay(ctx, { ...monster, hit }, now);
     else drawKraken(ctx, { ...monster, hit }, now);
-    if (monster.side !== null) drawCharmed(ctx, relationTo(monster.side, ownSide), monster.side, monster.charmedFor, REACH[monster.kind]! + (monster.kind === RAY ? 14 : 0), monster.kind === MOTH, now);
+    if (monster.side !== null) drawCharmed(ctx, relationTo(monster.side, own.side), monster.side, monster.charmedFor, REACH[monster.kind]! + (monster.kind === RAY ? 14 : 0), monster.kind === MOTH, now, counts);
     if (monster.frozen) drawDizzy(ctx, REACH[monster.kind]! + 6, now);
+    if (monster.resisted) drawTooStrong(ctx, REACH[monster.kind]!);
+    // Wilma wants to know it before she tries, and others when they fight it.
+    if (monster.wakesIn <= 0 && (own.hero === WILMA || monster.health < monster.maxHealth)) drawMonsterLevel(ctx, monster.level, REACH[monster.kind]!);
     if (monster.health < monster.maxHealth) drawBars(ctx, { shield: 0, health: monster.health / monster.maxHealth }, REACH[monster.kind]!, monster.kind === KRAKEN ? 130 : 46);
     ctx.restore();
     if (monster.kind === KRAKEN && (Math.abs(x) > view.width / 2 || Math.abs(y) > view.height / 2)) this.drawKrakenPointer(x, y, now);

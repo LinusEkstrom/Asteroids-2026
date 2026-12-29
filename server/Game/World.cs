@@ -310,30 +310,39 @@ public sealed class World(double width, double height, Random? random = null, Ma
         return worked;
     }
 
-    /// <summary>Freezes monsters and slows down opponents nearby. Those that somebody else has charmed freeze too.</summary>
+    /// <summary>Freezes monsters and slows down opponents nearby. Monsters that somebody else has charmed freeze too, but not those that are too strong.</summary>
     private bool Whistle(Ship ship)
     {
         var monsters = _monsters.Where(m => m is { Alive: true, WakesIn: <= 0 } && m.Friend?.Side != ship.Side
             && m.Parts.Any(p => Room(p, ship.X, ship.Y) < HeroClass.WhistleRange)).ToList();
         var opponents = _ships.Where(s => s.Side != ship.Side && s.Solid && Room(s, ship.X, ship.Y) < HeroClass.WhistleRange).ToList();
-        foreach (var monster in monsters) monster.Freeze(HeroClass.WhistleSeconds);
-        foreach (var opponent in opponents) opponent.SlowFor = HeroClass.WhistleSeconds;
-        return monsters.Count + opponents.Count > 0;
+        var worked = opponents.Count > 0;
+        foreach (var monster in monsters)
+        {
+            var seconds = Taming.FreezeSeconds(ship.HeroLevel, monster.Level);
+            if (seconds > 0) monster.Freeze(seconds);
+            else monster.Resist();
+            worked |= seconds > 0;
+        }
+        foreach (var opponent in opponents) opponent.SlowFor = HeroClass.SlowSeconds;
+        return worked;
     }
 
-    /// <summary>The nearest wild monster becomes a friend. A swarm of moths comes along together.</summary>
+    /// <summary>The nearest wild monster that isn't too strong becomes a friend. A swarm of moths comes along together.</summary>
     private void CharmMonster(Ship ship)
     {
         double Away(Monster m) => m.Parts.Min(p => Room(p, ship.X, ship.Y));
-        var nearest = _monsters.Where(m => m is { Alive: true, Friend: null } and not StarKraken && Away(m) < HeroClass.CharmRange).MinBy(Away);
+        var near = _monsters.Where(m => m is { Alive: true, WakesIn: <= 0, Friend: null } && Away(m) < HeroClass.CharmRange).ToList();
+        var nearest = near.Where(m => Taming.CharmSeconds(ship.HeroLevel, m.Level) > 0).MinBy(Away);
+        foreach (var monster in near.Where(m => Taming.CharmSeconds(ship.HeroLevel, m.Level) <= 0)) monster.Resist();
         List<Monster> friends = nearest switch
         {
             null => [.. Enumerable.Range(0, HeroClass.CalledMoths).Select(i => AddMonster(MonsterKind.Moth,
                 ship.X + 90 * Math.Cos(i * 2.1), WrapMath.Wrap(ship.Y + 90 * Math.Sin(i * 2.1), Height), random ?? new Random(i)))],
-            GlowMoth => [.. _monsters.Where(m => m is GlowMoth { Alive: true, Friend: null } && Away(m) < HeroClass.CharmRange)],
+            GlowMoth => [.. near.Where(m => m is GlowMoth)],
             _ => [nearest],
         };
-        foreach (var friend in friends) friend.Charm(ship, HeroClass.CharmSeconds);
+        foreach (var friend in friends) friend.Charm(ship, Taming.CharmSeconds(ship.HeroLevel, friend.Level));
     }
 
     private static bool Dash(Ship ship)

@@ -101,7 +101,7 @@ public sealed class ComputerPilot(Ship ship, Random random)
             Hero.Vega => Ship.Health < Ship.MaxHealth * 0.35 && (away < 500 || raids),
             Hero.Bulk => raids || away < 450 && Ship.Health < Ship.MaxHealth * 0.7,
             Hero.Magda => away is > 200 and < 600 && Hits(world, opponent!),
-            Hero.Wilma => away < 550 || WildNear(world, HeroClass.CharmRange - 50),
+            Hero.Wilma => away < 550 || WildNear(world, HeroClass.CharmRange - 50, Taming.CharmSeconds),
             _ => away < 500 && Hits(world, opponent!) || raids && Hits(world, home),
         };
     }
@@ -123,14 +123,16 @@ public sealed class ComputerPilot(Ship ship, Random random)
                 return world.Pickups.Count(p => world.CanPull(Ship, p) && Distance(world, p.X, p.Y) > 80) >= 2;
             case Hero.Wilma:
                 // When it stops something that is about to hurt, or an opponent from getting away.
-                return away < HeroClass.WhistleRange - 50 || WildNear(world, HeroClass.WhistleRange - 80);
+                return away < HeroClass.WhistleRange - 50 || WildNear(world, HeroClass.WhistleRange - 80, Taming.FreezeSeconds);
             default:
                 var home = world.Bases[1 - Ship.Side];
                 return away < 700 && Hits(world, opponent!) || home.Vulnerable && Distance(world, home.X, home.Y) < 700 && Hits(world, home);
         }
     }
 
-    private bool WildNear(World world, double range) => world.Monsters.Any(m => m is { Alive: true, Friend: null } and not StarKraken && Distance(world, m.X, m.Y) < range);
+    /// <summary>Whether a wild monster is near that a skill works on for a second or more.</summary>
+    private bool WildNear(World world, double range, Func<int, int, double> seconds) => world.Monsters.Any(m => m is { Alive: true, WakesIn: <= 0, Friend: null }
+        && seconds(Ship.HeroLevel, m.Level) >= 1 && Distance(world, m.X, m.Y) < range);
 
     private ShipInput Decide(World world, PilotSkill skill)
     {

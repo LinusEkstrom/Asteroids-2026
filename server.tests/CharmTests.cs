@@ -63,7 +63,9 @@ public class CharmTests
         Assert.True(_opponent.Health < health || !_opponent.Alive);
         Assert.True(_wilma.DamageDone > 0);
         Assert.Equal((_wilma.MaxHealth, _friend.MaxHealth), (_wilma.Health, _friend.Health));
-        Run(12.1);
+        Run(kind == MonsterKind.Moth ? 21.9 : 11.9);
+        Assert.Contains(_world.Monsters, m => m.Friend == _wilma);
+        Run(0.2);
         Assert.All(_world.Monsters, m => Assert.Null(m.Friend));
     }
 
@@ -137,6 +139,57 @@ public class CharmTests
         Run(6);
         Assert.True(rock.Eaten);
         Assert.True(_wilma.Score > 0);
+    }
+
+    [Theory]
+    [InlineData(MonsterKind.Moth, 1)]
+    [InlineData(MonsterKind.Ray, 2)]
+    [InlineData(MonsterKind.Worm, 3)]
+    [InlineData(MonsterKind.Kraken, 5)]
+    public void Each_kind_has_a_level(MonsterKind kind, int level) => Assert.Equal(level, Add(kind, 2600, 500).Level);
+
+    [Fact]
+    public void Skills_last_longer_on_weak_monsters_and_at_high_hero_levels()
+    {
+        foreach (var seconds in new Func<int, int, double>[] { Taming.FreezeSeconds, Taming.CharmSeconds })
+            for (var hero = 1; hero <= HeroLevels.Needs.Count; hero++)
+                for (var monster = 1; monster <= 5; monster++)
+                {
+                    if (hero > 1) Assert.True(seconds(hero, monster) >= seconds(hero - 1, monster));
+                    if (monster > 1) Assert.True(seconds(hero, monster) <= seconds(hero, monster - 1));
+                }
+        var worm = Add(MonsterKind.Worm, 2600, 500);
+        _wilma.Learn(HeroLevels.Needs[^1]);
+        _world.UseBigSkill(_wilma);
+        Assert.Equal(35, worm.CharmedFor);
+    }
+
+    [Fact]
+    public void A_worm_that_has_eaten_a_lot_is_a_level_stronger()
+    {
+        var worm = Add(MonsterKind.Worm, 2600, 1300);
+        for (var i = 0; i < 6; i++) _world.AddRock(new Rock(i + 1, 2, 2600 + 60 * i, 1300, 0, 0));
+        Run(15);
+        Assert.InRange(worm.Parts.Count, Worm.LongLength, Worm.MostLength);
+        Assert.Equal(4, worm.Level);
+    }
+
+    [Fact]
+    public void A_kraken_resists_a_beginner_and_the_whistle_is_not_wasted()
+    {
+        var kraken = Add(MonsterKind.Kraken, 2650, 500);
+        (_wilma.X, _wilma.Y) = (2400, 2300);
+        Run(StarKraken.Sleeps + 0.1);
+        (_wilma.X, _wilma.Y) = (2400, 500);
+        var beginner = _friend;
+        (beginner.Hero, beginner.X, beginner.Y) = (Hero.Wilma, 2400, 450);
+        Assert.False(_world.UseSkill(beginner));
+        Assert.Equal((0, 0), (beginner.SkillReadyIn, kraken.FrozenFor));
+        Assert.True(kraken.ResistedFor > 0);
+        Assert.True(_world.UseSkill(_wilma));
+        Assert.Equal(0.3, kraken.FrozenFor);
+        Run(1.6);
+        Assert.Equal(0, kraken.ResistedFor);
     }
 
     [Fact]

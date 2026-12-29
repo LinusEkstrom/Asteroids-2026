@@ -72,14 +72,13 @@ public sealed record HeroClass(double SkillPause, double BigPause)
     public const double ShowerSpread = 0.5; // radians to each side
     public const double ShowerDamage = 25;
 
-    // Wilma's whistle freezes monsters, and makes opponents fly at half speed.
+    // Wilma's whistle freezes monsters, and makes opponents fly at half speed. Taming says for how long monsters stand still.
     public const double WhistleRange = 350;
-    public const double WhistleSeconds = 2;
+    public const double SlowSeconds = 2;
     public const double WhistleSpeed = 0.5;
 
     // Her new best friend is the nearest monster, or some small moths when there is none.
     public const double CharmRange = 500;
-    public const double CharmSeconds = 20;
     public const int CalledMoths = 3;
     /// <summary>How long a monster leaves her alone afterwards.</summary>
     public const double GoodbyeSeconds = 5;
@@ -105,6 +104,31 @@ public static class HeroLevels
     public static readonly IReadOnlyList<int> ForRock = [10, 5, 2, 1];
     /// <summary>Teammates this near get half as much each.</summary>
     public const double ShareRange = 900;
+}
+
+/// <summary>How long Wilma's skills work on a monster, in seconds. It depends on her level and the monster's, and 0 means that it is too strong for her.</summary>
+public static class Taming
+{
+    // A row for each monster level from 1 to 5, and a column for each hero level from 1 to 6.
+    private static readonly double[][] Freezing =
+    [
+        [3, 3.5, 4, 4.5, 5, 5.5],
+        [2, 2.5, 3, 3.5, 4, 4.5],
+        [1, 1.5, 2, 2.5, 3, 3.5],
+        [0.3, 0.5, 1, 1.5, 2, 2.5],
+        [0, 0, 0.3, 0.5, 1, 1.5],
+    ];
+    private static readonly double[][] Charming =
+    [
+        [0, 0, 30, 35, 40, 45],
+        [0, 0, 25, 30, 35, 40],
+        [0, 0, 20, 25, 30, 35],
+        [0, 0, 8, 12, 16, 20],
+        [0, 0, 0, 0, 0, 0],
+    ];
+
+    public static double FreezeSeconds(int heroLevel, int monsterLevel) => Freezing[monsterLevel - 1][heroLevel - 1];
+    public static double CharmSeconds(int heroLevel, int monsterLevel) => Charming[monsterLevel - 1][heroLevel - 1];
 }
 
 /// <summary>Stops shots from the other team, wherever Bulk is.</summary>

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { levelNews, whyNoSkill } from '../src/heroes.ts';
+import { levelGain, whyNoSkill } from '../src/heroes.ts';
 import { StateBuffer } from '../src/interpolation.ts';
 import { damageOf } from '../src/base.ts';
 import { krakenNews } from '../src/monsters.ts';
@@ -112,6 +112,7 @@ test('sounds follow from what changed between two states', () => {
   assert.equal(names({}, { ships: [{ ...own, health: 0 }] }), 'shipExplode');
   assert.equal(names({ ships: [{ ...own, health: 0 }] }, { ships: [{ ...own, inBase: true }] }), '');
   assert.equal(names({}, { ships: [{ ...own, savedHealth: [50] }] }), 'powerUp');
+  assert.equal(names({}, { ships: [{ ...own, heroLevel: 2 }] }), 'levelUp');
   assert.equal(names({}, { bases: [{ ...base, shield: 990, underAttack: true }, base] }), 'baseHit');
   assert.equal(names({}, { bases: [{ ...base, shield: 990 }, base] }), ''); // Only a rock, and that is a crash.
   const crash = { id: 4, x: 100, y: 0, strength: 0.5, ships: [1] };
@@ -232,8 +233,8 @@ test('the big skill comes at level 3, and news tells what a level brings', () =>
   assert.equal(why({ heroLevel: 3 }), null);
   assert.equal(why({ heroLevel: 3, bigReadyIn: 41.5 }), 'Umbrella is ready in 42');
   assert.equal(why({ heroLevel: 3, inBase: true }), 'Skills only work outside your base');
-  assert.equal(levelNews({ heroLevel: 3, hero: 2 }), 'Level 3! Press F for Black hole');
-  assert.equal(levelNews({ heroLevel: 4, hero: 2 }), 'Level 4! More health and damage');
+  assert.equal(levelGain({ heroLevel: 3, hero: 2 }), 'Press F for Black hole');
+  assert.equal(levelGain({ heroLevel: 4, hero: 2 }), 'More health and damage');
 });
 
 test('ships show bars when they are damaged or have a shield, as shares of their own maximum', () => {

@@ -42,7 +42,7 @@ export function drawMark(ctx: CanvasRenderingContext2D, relation: Relation, side
 }
 
 /** Hearts that rise from a charmed monster at (0, 0) of ctx, with the mark of the team that it helps. They fade in its last seconds. */
-export function drawCharmed(ctx: CanvasRenderingContext2D, relation: Relation, side: number, left: number, reach: number, small: boolean, now: number): void {
+export function drawCharmed(ctx: CanvasRenderingContext2D, relation: Relation, side: number, left: number, reach: number, small: boolean, now: number, counts = !small): void {
   ctx.save();
   ctx.fillStyle = '#ff7ab8';
   const strength = left < 3 ? 0.35 + 0.35 * Math.sin(now / 90) : 1;
@@ -58,6 +58,13 @@ export function drawCharmed(ctx: CanvasRenderingContext2D, relation: Relation, s
     ctx.bezierCurveTo(-11, -2, -5, -9, 0, -4);
     ctx.bezierCurveTo(5, -9, 11, -2, 0, 6);
     ctx.fill();
+    ctx.restore();
+  }
+  // The seconds left, once for a swarm.
+  if (counts) {
+    ctx.save();
+    ctx.translate(reach + 24, 0);
+    write(ctx, String(Math.ceil(left)), 6, 17, left < 5 ? '#ffd0e4' : '#ff9ccb');
     ctx.restore();
   }
   ctx.globalAlpha = 0.85;
@@ -79,6 +86,28 @@ export function drawDizzy(ctx: CanvasRenderingContext2D, reach: number, now: num
     const turn = now / 330 + (i * 2 * Math.PI) / 3;
     ctx.fillText('♪', Math.cos(turn) * reach, 6 + Math.sin(turn) * reach * 0.45 - reach * 0.4);
   }
+  ctx.restore();
+}
+
+/** The level of a monster, below its health bar. */
+export function drawMonsterLevel(ctx: CanvasRenderingContext2D, level: number, reach: number): void {
+  write(ctx, `Lv ${level}`, reach + 41, 12, 'rgba(214, 226, 245, 0.85)');
+}
+
+/** Says that a skill did nothing to a monster. */
+export function drawTooStrong(ctx: CanvasRenderingContext2D, reach: number): void {
+  write(ctx, 'Too strong', -reach - 22, 17, '#ffb37a');
+}
+
+function write(ctx: CanvasRenderingContext2D, text: string, y: number, size: number, color: string): void {
+  ctx.save();
+  ctx.font = `700 ${size}px system-ui, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = '#050812';
+  ctx.strokeText(text, 0, y);
+  ctx.fillStyle = color;
+  ctx.fillText(text, 0, y);
   ctx.restore();
 }
 

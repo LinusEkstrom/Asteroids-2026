@@ -1,4 +1,4 @@
-import { BIG_SKILL_LEVEL, HEROES, LEVEL_NEEDS, levelNews, pauseOf, portrait } from './heroes.ts';
+import { BIG_SKILL_LEVEL, HEROES, LEVEL_NEEDS, pauseOf, portrait } from './heroes.ts';
 import { percent } from './base.ts';
 import type { BaseCondition, ShipState } from './protocol.ts';
 import { COLORS, nameOf } from './ships.ts';
@@ -118,7 +118,7 @@ export class Panel {
   }
 
   update(ships: ShipState[], own: ShipState, wave: number, home: BaseCondition): void {
-    const text = this.before && (own.heroLevel > this.before.heroLevel ? levelNews(own) : news(this.before, own));
+    const text = this.before && news(this.before, own);
     this.before = own;
     if (text) this.say(text);
 

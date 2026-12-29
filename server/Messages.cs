@@ -60,7 +60,7 @@ public sealed record RockState(int Id, int Size, double X, double Y, double Vx, 
 
 /// <summary>Body is x and y for each part, with the head first. Trail is x, y and age for each burning spot. Side is the team that it helps while it is charmed.</summary>
 public sealed record MonsterState(int Id, MonsterKind Kind, double X, double Y, double Angle, double Health, double MaxHealth, double Age, IReadOnlyList<double> Body,
-    double WakesIn, IReadOnlyList<double> Trail, IReadOnlyList<StrikeState> Strikes, int? Side, double CharmedFor, bool Frozen);
+    double WakesIn, IReadOnlyList<double> Trail, IReadOnlyList<StrikeState> Strikes, int? Side, double CharmedFor, bool Frozen, int Level, bool Resisted);
 public sealed record StrikeState(double Angle, double Length, double Age);
 
 /// <summary>From the browser. Type "input" holds the pressed controls, "settings" the wanted color,
