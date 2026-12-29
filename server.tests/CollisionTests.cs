@@ -79,6 +79,7 @@ public class CollisionTests
     {
         ComeBack(_a);
         Meet(1000, 1030, 0, -200);
+        _b.InBase = false; // It has just been moved out of its base.
         _world.Step(Tick);
         Assert.Equal(-200, _b.VelocityX, 1.5);
         Assert.Equal((100, 100), (_a.Health, _b.Health));

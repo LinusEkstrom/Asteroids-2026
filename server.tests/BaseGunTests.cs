@@ -115,6 +115,28 @@ public class BaseGunTests
         Assert.Equal(100, _comet.Health);
     }
 
+    [Fact]
+    public void It_breaks_rocks_that_come_close_but_opponents_come_first_unless_a_rock_is_about_to_hit()
+    {
+        Assert.Equal(2, _world.Ships.Count);
+        var passing = new Rock(1, 2, 2400 + 400, 900, 0, 1);
+        _world.AddRock(passing);
+        Run(2);
+        Assert.False(passing.Alive);
+
+        PutComet(500); // Below, and the rock is above.
+        var far = new Rock(2, 0, 2400, 900 - 500, 0, 20);
+        _world.AddRock(far);
+        Run(3);
+        Assert.Equal(far.Class.Hits * Shot.Damage, far.Health);
+        Assert.True(_comet.Health < 100);
+
+        var near = new Rock(3, 0, 2400, 900 - 240, 0, 40);
+        _world.AddRock(near);
+        Run(1.2);
+        Assert.True(near.Health < near.Class.Hits * Shot.Damage);
+    }
+
     /// <summary>Fires at a ship that flies straight for ten minutes. Returns the share of shots that would hit it, and the damage they would do.</summary>
     private static (double Rate, double Damage) Practice(Difficulty difficulty, int level, double speed = 200)
     {

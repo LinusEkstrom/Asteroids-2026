@@ -29,7 +29,7 @@ export interface MatchState {
   onlySide: number | null;
 }
 /** startShield is what a base starts with, and healing and shieldComing are paid for but still to come. */
-export interface BaseCondition { health: number; maxHealth: number; shield: number; startShield: number; maxShield: number; healing: number; shieldComing: number; gun: GunState }
+export interface BaseCondition { health: number; maxHealth: number; shield: number; startShield: number; maxShield: number; healing: number; shieldComing: number; /** Whether shots have just hit it, and not only rocks. */ underAttack: boolean; gun: GunState }
 /** level goes from 1, range is from the middle of the base, and nextPrice is null for the best gun. */
 export interface GunState { level: number; angle: number; range: number; nextPrice: number | null }
 /** vx and vy are units per second, and age is in seconds. */

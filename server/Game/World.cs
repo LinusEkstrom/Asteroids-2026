@@ -294,7 +294,8 @@ public sealed class World(double width, double height, Random? random = null, Ma
         {
             rock.Step(seconds, Width, Height);
             foreach (var home in Bases)
-                if (home.KeepOut(rock, Width, Height) && OnlySide == home.Side) home.TakeDamage(rock.Class.ShipDamage * (rules?.RockDamage ?? 0));
+                if (home.KeepOut(rock, Width, Height) && rules is not null)
+                    home.TakeRock(rock.Class.ShipDamage * (OnlySide is null ? rules.RockDamage : rules.RockDamageAlone));
             foreach (var ship in _ships) Collisions.Bounce(ship, rock, Width, Height);
         }
 
@@ -369,17 +370,20 @@ public sealed class World(double width, double height, Random? random = null, Ma
         HitAlong(x, y, dirX * length, dirY * length, weapon.BeamDamage, ship.Side, ship);
     }
 
-    /// <summary>The gun of a base fires by itself at opponents who come close, or at rocks when there are no opponents.</summary>
+    /// <summary>The gun of a base fires by itself at opponents and rocks that come close. Opponents come first, unless a rock is about to hit the base.</summary>
     private void FireGun(HomeBase home, double seconds)
     {
-        const double rockRange = 400;
+        const double aboutToHit = 1.5; // seconds
         if (home.Health <= 0 || OnlySide is { } only && only != home.Side) return;
         double Away(ITarget target) => Room(target, home.X, home.Y) + target.Radius;
 
         var gun = home.Gun;
         var opponent = _ships.Where(s => s.Side != home.Side && s is { Alive: true, Solid: true, InBase: false }
             && Away(s) < (home.WasJustHitBy(s) ? BaseGun.AnswerRange : gun.Class.Range)).MinBy(Away);
-        var rock = OnlySide is null ? null : _rocks.Where(r => r.Alive && Away(r) < rockRange).MinBy(Away);
+        // Those on their way to the base before those that will pass.
+        var (rock, hitsIn) = _rocks.Where(r => r.Alive && Away(r) < gun.Class.Range).Select(r => (Rock: r, HitsIn: home.HitsIn(r, Width, Height)))
+            .OrderBy(r => r.HitsIn).ThenBy(r => Away(r.Rock)).FirstOrDefault((null!, double.MaxValue));
+        if (hitsIn < aboutToHit) opponent = null;
         (double, double, double, double)? target = opponent is not null ? Seen(opponent, opponent.VelocityX, opponent.VelocityY)
             : rock is not null ? Seen(rock, rock.VelocityX, rock.VelocityY) : null;
         if (gun.Step(seconds, target, Difficulty, random) is not { } angle) return;
@@ -474,6 +478,9 @@ public sealed class World(double width, double height, Random? random = null, Ma
         var count = Math.Clamp((int)room, 1, (int)(Math.Min(3 + Wave, MaxRocksPerWave) * _rockScale));
         for (var i = 0; i < count; i++) _rocks.Add(NewRock(random));
     }
+
+    /// <summary>Puts a certain rock in the world, for tests.</summary>
+    internal void AddRock(Rock rock) => _rocks.Add(rock);
 
     private Rock NewRock(Random random)
     {

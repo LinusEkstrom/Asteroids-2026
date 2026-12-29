@@ -26,6 +26,8 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
 {
     public const double TurnSpeed = 4.0;       // radians per second
     public const double Drag = 0.35;           // share of the speed lost per second, roughly
+    public const double BaseDrag = 3.5;        // the same inside a ship's own base, which slows it down by itself
+    private const double BaseBraking = 30;     // units per second squared, so that it comes to a full stop there
     public const double MaxSpeed = 520.0;      // units per second
 
     public const double RespawnSeconds = 2.0;    // until a destroyed ship is back in its base
@@ -283,6 +285,10 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
 
         // The brakes work against the direction of travel, whichever way the ship points, and stop at standstill.
         if (Input.Brake && speed > 0) scale *= Math.Max(0, 1 - Class.Braking * seconds / Math.Min(speed, MaxSpeed));
+
+        // A ship's own base slows it down softly, so that it comes to rest inside. Thrusting overrides that.
+        if (InBase && !Input.Thrust && speed > 0)
+            scale *= Math.Max(0, Math.Exp(-BaseDrag * seconds) - BaseBraking * seconds / Math.Min(speed, MaxSpeed));
         VelocityX *= scale;
         VelocityY *= scale;
 

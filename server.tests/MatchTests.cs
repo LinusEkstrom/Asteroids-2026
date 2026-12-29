@@ -173,9 +173,31 @@ public class MatchTests
     }
 
     [Fact]
+    public void Rocks_hurt_the_base_that_they_hit_the_shield_first_and_bigger_ones_more()
+    {
+        var home = _world.Bases[0];
+        home.TakeRock(60);
+        Assert.Equal(HomeBase.FirstShield, home.Shield); // Bases are still safe.
+        home.Vulnerable = true;
+        home.TakeRock(HomeBase.FirstShield + 60);
+        Assert.Equal((0, HomeBase.MaxHealth - 60), (home.Shield, home.Health));
+
+        double HurtBy(int size)
+        {
+            home.Reset();
+            home.Vulnerable = true;
+            _world.AddRock(new Rock(1, size, home.X - 300, home.Y, 200, 0));
+            for (var i = 0; i < 3 / Tick; i++) { home.Vulnerable = true; _world.Step(Tick); }
+            return HomeBase.FirstShield - home.Shield;
+        }
+        var hurt = new[] { HurtBy(0), HurtBy(2) };
+        Assert.True(hurt[0] > hurt[1] && hurt[1] > 0, string.Join(" ", hurt));
+    }
+
+    [Fact]
     public void With_everyone_in_one_team_rocks_attack_the_base_and_the_empty_one_is_safe()
     {
-        var world = new World(3200, 1800, new Random(2), Rules with { BaseSafe = 0, Length = 600, RockDamage = 50 });
+        var world = new World(3200, 1800, new Random(2), Rules with { BaseSafe = 0, Length = 600, RockDamageAlone = 50 });
         var ship = world.AddShip(0)!;
         for (var i = 0; i < 300 / Tick && world.Phase != MatchPhase.Results; i++)
         {

@@ -17,7 +17,7 @@ public sealed record BaseState(int Side, double X, double Y, double Radius);
 /// Winner is a team, or null after a draw. OnlySide is the team that everyone is in, if the other one is empty.</summary>
 public sealed record MatchState(int Number, MatchPhase Phase, double Left, double BaseSafeFor, bool BaseSales, int? Winner, int? OnlySide);
 
-public sealed record BaseCondition(double Health, double MaxHealth, double Shield, double StartShield, double MaxShield, double Healing, double ShieldComing, GunState Gun);
+public sealed record BaseCondition(double Health, double MaxHealth, double Shield, double StartShield, double MaxShield, double Healing, double ShieldComing, bool UnderAttack, GunState Gun);
 
 /// <summary>Level goes from 1, and NextPrice is null for the best gun.</summary>
 public sealed record GunState(int Level, double Angle, double Range, int? NextPrice);

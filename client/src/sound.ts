@@ -72,7 +72,8 @@ function listenToMatch(before: State, now: State, side: number): Heard[] {
   if (match.number !== was.number) return [];
   const heard: Heard[] = [];
   const left = (state: State) => state.bases[side]!.shield + state.bases[side]!.health;
-  if (left(now) < left(before)) heard.push({ name: 'baseHit' });
+  // Rocks hit all the time, so the alarm is for attacks, or for when rocks are the only danger.
+  if (left(now) < left(before)) heard.push(now.bases[side]!.underAttack || match.onlySide !== null ? { name: 'baseHit' } : { name: 'hit', rate: 0.6 });
   if (match.phase === 0 && match.left <= 3 && Math.ceil(match.left) < Math.ceil(was.left)) heard.push({ name: 'countdown' });
   if (match.phase === 1 && was.phase === 0) heard.push({ name: 'matchStart' });
   if (match.phase === 2 && was.phase === 1) {

@@ -41,6 +41,29 @@ public class HomeBaseTests
     }
 
     [Fact]
+    public void A_ship_that_flies_in_at_full_speed_stops_inside_by_itself()
+    {
+        (_enemy.X, _enemy.Y) = (2400, 200);
+        (_home.X, _home.Y, _home.VelocityX, _home.VelocityY) = (800, 1100, 0, -Ship.MaxSpeed);
+        Run(1.5);
+        Assert.True(_home.CanShop);
+        Run(3);
+        Assert.True(_home.InBase);
+        Assert.Equal((0, 0), (_home.VelocityX, _home.VelocityY));
+    }
+
+    [Fact]
+    public void Thrusting_out_of_the_base_is_as_quick_as_in_space()
+    {
+        (_enemy.X, _enemy.Y, _enemy.Angle) = (2400, 200, 0);
+        _home.Angle = 0;
+        _home.Input = _enemy.Input = new ShipInput(false, false, true);
+        Run(0.5);
+        Assert.True(_home.InBase);
+        Assert.Equal(_enemy.VelocityX, _home.VelocityX, 6);
+    }
+
+    [Fact]
     public void Ships_of_the_other_side_bounce_off_unhurt()
     {
         _enemy.Input = new ShipInput(false, false, true);

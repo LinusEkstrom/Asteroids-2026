@@ -6,4 +6,8 @@
     <RootNamespace>Asteroids.Server</RootNamespace>
     <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Asteroids.Server.Tests" />
+  </ItemGroup>
+
 </Project>

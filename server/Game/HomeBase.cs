@@ -34,7 +34,7 @@ public sealed class HomeBase(int side, double x, double y) : ITarget
     public double ShieldComing { get; private set; }
     /// <summary>Whether it can be damaged now.</summary>
     public bool Vulnerable { get; set; }
-    private double _sinceHit;
+    private double _sinceHit = double.MaxValue;
     private Ship? _attacker;
     public BaseGun Gun { get; } = new();
     /// <summary>Color number of what its gun fires. The numbers after the colors of ships are for the teams.</summary>
@@ -51,6 +51,18 @@ public sealed class HomeBase(int side, double x, double y) : ITarget
         _attacker = by;
         if (by is not null) by.DamageDone += amount;
     }
+
+    /// <summary>Rocks come all the time, so they don't interrupt healing or building shield.</summary>
+    public void TakeRock(double amount)
+    {
+        if (!Vulnerable) return;
+        var absorbed = Math.Min(Shield, amount);
+        Shield -= absorbed;
+        Health = Math.Max(0, Health - (amount - absorbed));
+    }
+
+    /// <summary>Whether shots have just hit it.</summary>
+    public bool UnderAttack => _sinceHit < 0.2;
 
     public bool WasJustHitBy(Ship ship) => ship == _attacker && _sinceHit < BaseGun.AnswerSeconds;
 
@@ -77,7 +89,7 @@ public sealed class HomeBase(int side, double x, double y) : ITarget
 
     public void Reset()
     {
-        (Health, Shield, Healing, ShieldComing, Vulnerable, _attacker) = (MaxHealth, FirstShield, 0, 0, false, null);
+        (Health, Shield, Healing, ShieldComing, Vulnerable, _attacker, _sinceHit) = (MaxHealth, FirstShield, 0, 0, false, null, double.MaxValue);
         Gun.Reset();
     }
 
@@ -103,6 +115,14 @@ public sealed class HomeBase(int side, double x, double y) : ITarget
         if (!ship.Alive || ship.Side == Side) return;
         if (PushOut(ship.X, ship.Y, ship.VelocityX, ship.VelocityY, ship.Radius, worldWidth, worldHeight) is { } moved)
             (ship.X, ship.Y, ship.VelocityX, ship.VelocityY) = moved;
+    }
+
+    /// <summary>Seconds until a rock hits the base if nothing stops it, or MaxValue if it will pass.</summary>
+    public double HitsIn(Rock rock, double worldWidth, double worldHeight)
+    {
+        const double ahead = 30; // seconds
+        return Collisions.FirstTouch(WrapMath.Delta(rock.X, X, worldWidth), WrapMath.Delta(rock.Y, Y, worldHeight),
+            rock.VelocityX * ahead, rock.VelocityY * ahead, Size + rock.Radius) * ahead ?? double.MaxValue;
     }
 
     /// <summary>Returns whether the rock hit the base.</summary>

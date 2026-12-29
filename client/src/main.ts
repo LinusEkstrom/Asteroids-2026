@@ -118,7 +118,7 @@ function statusFor({ match, wave, nextWaveIn, room }: State): string {
 function tellAbout(before: MatchState, now: MatchState): void {
   if (now.phase !== 1) return;
   if (before.phase === 0) panel.say(now.onlySide === null ? 'Go! Destroy the other base to win' : 'Go! Protect your base from the rocks');
-  else if (before.baseSafeFor > 0 && now.baseSafeFor <= 0) panel.say(now.onlySide === null ? 'Bases can be attacked now' : 'Rocks can damage your base now');
+  else if (before.baseSafeFor > 0 && now.baseSafeFor <= 0) panel.say(now.onlySide === null ? 'Bases can be damaged now' : 'Rocks can damage your base now');
   else if (before.baseSales && !now.baseSales) panel.say('No more shield or healing for bases');
 }
 
