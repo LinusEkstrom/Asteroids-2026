@@ -116,13 +116,13 @@ public class BaseGunTests
     }
 
     /// <summary>Fires at a ship that flies straight for ten minutes. Returns the share of shots that would hit it, and the damage they would do.</summary>
-    private static (double Rate, double Damage) Practice(Difficulty difficulty, int level)
+    private static (double Rate, double Damage) Practice(Difficulty difficulty, int level, double speed = 200)
     {
         var random = new Random(5);
         var gun = new BaseGun();
         for (var i = 1; i < level; i++) gun.Upgrade();
         var (fired, hits) = (0, 0);
-        const double distance = 400, speed = 200;
+        const double distance = 400;
         var flight = gun.Class.Shot is { } shot ? (distance - HomeBase.Size) / ShotClass.Of(shot).Speed : 0;
         for (var i = 0; i < 600 / Tick; i++)
         {
@@ -131,6 +131,18 @@ public class BaseGunTests
             if (Math.Abs(distance * Math.Tan(angle) - speed * flight) < 30) hits++;
         }
         return ((double)hits / fired, hits * gun.Class.Damage);
+    }
+
+    [Fact]
+    public void A_ship_that_stands_still_is_hit_most_of_the_time_and_a_slow_one_more_often_than_a_fast_one()
+    {
+        foreach (var d in Enum.GetValues<Difficulty>())
+        {
+            var (still, slow, normal) = (Practice(d, 1, 0).Rate, Practice(d, 1, 60).Rate, Practice(d, 1).Rate);
+            output.WriteLine($"near {d}: still {still:0.00}, slow {slow:0.00}, normal {normal:0.00}");
+            Assert.InRange(still, 0.6, 1);
+            Assert.True(still > slow && slow > normal);
+        }
     }
 
     [Fact]

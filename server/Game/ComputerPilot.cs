@@ -88,7 +88,7 @@ public sealed class ComputerPilot(Ship ship, Random random)
 
     private ShipInput Decide(World world, PilotSkill skill)
     {
-        if (WantsToShop(skill))
+        if (WantsToShop(world, skill))
         {
             if (Ship.CanShop) GoShopping(world, skill);
             else if (Dodge(world, null) is { } dodgeOnTheWay && !Ship.InBase) return dodgeOnTheWay;
@@ -226,11 +226,17 @@ public sealed class ComputerPilot(Ship ship, Random random)
         return FlyTowards(world, home.X, home.Y, Math.Min(skill.Speed, 80 + Distance(world, home.X, home.Y) / 2));
     }
 
-    private bool WantsToShop(PilotSkill skill)
+    /// <summary>Whether to heal the base. Easy ones don't think of that. If the others healed sooner, or bought shield too, most matches would run out of time.</summary>
+    private bool WantsToHealBase(World world, PilotSkill skill) =>
+        skill.Weapons && world.BaseSales && world.Bases[Ship.Side] is { Health: < HomeBase.MaxHealth * 0.4, Healing: <= 0 }
+        && Ship.Coins >= Shop.Prices[(int)ShopItem.BaseHealing];
+
+    private bool WantsToShop(World world, PilotSkill skill)
     {
         if (_untilShopping > 0) return false;
         return Ship.Health < Ship.MaxHealth * 0.4 && Ship.Coins * Shop.HealthPerCoin >= Ship.MaxHealth * 0.3
-            || skill.Weapons && Ship.Coins >= 150;
+            || skill.Weapons && Ship.Coins >= 150
+            || WantsToHealBase(world, skill);
     }
 
     private void GoShopping(World world, PilotSkill skill)
@@ -238,6 +244,7 @@ public sealed class ComputerPilot(Ship ship, Random random)
         _untilShopping = ShoppingPause;
         Shop.TryBuy(Ship, ShopItem.Repair);
         if (!skill.Weapons) return;
+        if (WantsToHealBase(world, skill)) world.Buy(Ship, ShopItem.BaseHealing);
         if (random.NextDouble() < 0.5) world.Buy(Ship, ShopItem.BaseGun);
         foreach (var item in new[] { ShopItem.Cruiser, ShopItem.Fighter, ShopItem.Shield, ShopItem.Heavy, ShopItem.ShortLaser })
         {

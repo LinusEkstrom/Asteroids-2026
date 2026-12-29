@@ -27,16 +27,27 @@ public static class GunSkill
     /// <summary>How often it aims right, for each difficulty and then each gun. A ship that turns in time gets away even then.</summary>
     private static readonly double[][] Accuracy =
     [
-        //  Basic Fast  Heavy Laser
+        // At a ship that flies. Basic, fast, heavy and laser.
         [0.15, 0.25, 0.35, 0.50], // Easy
         [0.30, 0.42, 0.55, 0.70], // Moderate
         [0.50, 0.62, 0.75, 0.90], // Hard
     ];
 
+    /// <summary>How often any gun aims right at a ship that stands still, for each difficulty.</summary>
+    private static readonly double[] StillAccuracy = [0.70, 0.85, 0.95];
+    /// <summary>From this speed on, in units per second, only the table counts. Below it, slower ships are hit more often.</summary>
+    public const double SafeSpeed = 120;
+
     /// <summary>What the reload times are multiplied by on each difficulty.</summary>
     private static readonly double[] Slowness = [1.8, 1.4, 1.1];
 
-    public static double AccuracyOf(Difficulty difficulty, int level) => Accuracy[(int)difficulty][level - 1];
+    /// <param name="speed">Of the target.</param>
+    public static double AccuracyOf(Difficulty difficulty, int level, double speed = SafeSpeed)
+    {
+        var moving = Accuracy[(int)difficulty][level - 1];
+        var slowness = Math.Clamp(1 - speed / SafeSpeed, 0, 1);
+        return moving + Math.Max(0, StillAccuracy[(int)difficulty] - moving) * slowness;
+    }
     public static double SlownessOf(Difficulty difficulty) => Slowness[(int)difficulty];
 }
 
@@ -71,7 +82,7 @@ public sealed class BaseGun
         if (_reload > 0 || Math.Abs(off) > 0.1) return null;
 
         _reload = Class.ReloadSeconds * GunSkill.SlownessOf(difficulty);
-        if (random is null || random.NextDouble() < GunSkill.AccuracyOf(difficulty, Level)) return Angle;
+        if (random is null || random.NextDouble() < GunSkill.AccuracyOf(difficulty, Level, Math.Sqrt(velocityX * velocityX + velocityY * velocityY))) return Angle;
         // A miss passes near the target, on either side.
         var miss = (80 + random.NextDouble() * 80) / Math.Max(HomeBase.Size, Math.Sqrt(dx * dx + dy * dy));
         return random.Next(2) == 0 ? Angle + miss : Angle - miss;

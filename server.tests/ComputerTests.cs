@@ -143,4 +143,22 @@ public class ComputerTests(ITestOutputHelper output)
         }
         Assert.True(longest < 7, $"{longest:0.0} seconds without a shot");
     }
+
+    [Theory]
+    [InlineData(Difficulty.Easy, false)]
+    [InlineData(Difficulty.Moderate, true)]
+    public void Better_ones_heal_a_badly_damaged_base(Difficulty difficulty, bool heals)
+    {
+        var world = new World(3200, 1800, new Random(1), new MatchRules { Opening = 0.1, BaseSafe = 0 });
+        world.SetDifficulty(difficulty);
+        world.SetComputers(1, 1);
+        world.AddShip(0);
+        for (var i = 0; i < 30; i++) world.Step(1.0 / 60);
+        var home = world.Bases[1];
+        home.TakeDamage(HomeBase.FirstShield + 2000);
+        world.Ships.First(world.IsComputer).Coins = 140; // Not enough to go shopping for anything else.
+        var most = 0.0;
+        for (var i = 0; i < 40 * 60; i++) { world.Step(1.0 / 60); most = Math.Max(most, home.Healing); }
+        Assert.Equal(heals, most > 0);
+    }
 }
