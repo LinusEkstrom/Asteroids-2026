@@ -18,20 +18,20 @@ public sealed class Shot(Ship owner, double x, double y, double velocityX, doubl
     public double VelocityY { get; } = velocityY;
     public double Age { get; private set; }
 
-    /// <summary>Moves the shot. Returns false when it hit a ship or burnt out, and should be removed.</summary>
-    public bool Step(double seconds, IEnumerable<Ship> ships, double worldWidth, double worldHeight)
+    /// <summary>Moves the shot. Returns false when it hit something or burnt out, and should be removed.</summary>
+    public bool Step(double seconds, IEnumerable<ITarget> targets, double worldWidth, double worldHeight)
     {
         var (moveX, moveY) = (VelocityX * seconds, VelocityY * seconds);
-        Ship? hit = null;
+        ITarget? hit = null;
         var first = double.MaxValue;
-        foreach (var ship in ships)
+        foreach (var target in targets)
         {
-            if (ship == Owner || !ship.Alive) continue;
-            // Check the whole path of this tick, because a fast shot could otherwise jump past a ship.
+            if (target == Owner || !target.Alive) continue;
+            // Check the whole path of this tick, because a fast shot could otherwise jump past its target.
             var along = Collisions.FirstTouch(
-                WrapMath.Delta(X, ship.X, worldWidth), WrapMath.Delta(Y, ship.Y, worldHeight),
-                moveX, moveY, ship.Class.Radius + Radius);
-            if (along is { } distance && distance < first) (hit, first) = (ship, distance);
+                WrapMath.Delta(X, target.X, worldWidth), WrapMath.Delta(Y, target.Y, worldHeight),
+                moveX, moveY, target.Radius + Radius);
+            if (along is { } distance && distance < first) (hit, first) = (target, distance);
         }
 
         X = WrapMath.Wrap(X + moveX, worldWidth);

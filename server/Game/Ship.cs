@@ -22,7 +22,7 @@ public sealed record ShipClass(double Health, double Radius, double Acceleration
     ];
 }
 
-public sealed class Ship(int id, int color)
+public sealed class Ship(int id, int color) : ITarget
 {
     public const double TurnSpeed = 4.0;       // radians per second
     public const double Drag = 0.35;           // share of the speed lost per second, roughly
@@ -35,6 +35,7 @@ public sealed class Ship(int id, int color)
     public int Level { get; private set; }
     public ShipClass Class => ShipClass.Levels[Level];
     public double MaxHealth => Class.Health;
+    public double Radius => Class.Radius;
 
     /// <summary>The controls held down now. A quick tap on fire is remembered until the next tick.</summary>
     public ShipInput Input

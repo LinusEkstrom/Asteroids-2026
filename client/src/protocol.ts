@@ -1,9 +1,11 @@
 // The JSON messages. server/Messages.cs describes the same ones.
 
 export interface Welcome { type: 'welcome'; id: number; width: number; height: number; tickRate: number }
-export interface State { type: 'state'; tick: number; ships: ShipState[]; shots: ShotState[] }
+export interface State { type: 'state'; tick: number; wave: number; ships: ShipState[]; shots: ShotState[]; rocks: RockState[] }
 /** vx and vy are units per second, and age is in seconds. */
 export interface ShotState { color: number; x: number; y: number; vx: number; vy: number; age: number }
+/** size goes from 0, huge, to 3, tiny. */
+export interface RockState { id: number; size: number; x: number; y: number; vx: number; vy: number; age: number; health: number }
 export interface ShipState {
   id: number; color: number; level: number; x: number; y: number; angle: number; thrust: boolean; brake: boolean;
   /** From 0 to maxHealth. A ship with no health left is destroyed until respawnIn, in seconds, has passed. */

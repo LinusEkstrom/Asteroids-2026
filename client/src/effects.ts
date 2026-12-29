@@ -1,8 +1,9 @@
-import type { ShipState, ShotState } from './protocol.ts';
+import type { RockState, ShipState, ShotState } from './protocol.ts';
+import { ROCK_RADIUS } from './rocks.ts';
 import { COLORS } from './ships.ts';
 
 interface Piece { angle: number; speed: number; size: number; color: string }
-interface Explosion { x: number; y: number; start: number; pieces: Piece[] }
+interface Explosion { x: number; y: number; start: number; size: number; glow: number; pieces: Piece[] }
 
 const EXPLOSION_MS = 900;
 
@@ -25,24 +26,38 @@ export function drawShot(ctx: CanvasRenderingContext2D, shot: ShotState): void {
   ctx.restore();
 }
 
-/** Notices when a ship is destroyed and plays an explosion there. */
+/** Notices when a ship or a rock is destroyed and plays an explosion there. */
 export class Explosions {
   private readonly alive = new Map<number, boolean>();
+  private rocks = new Map<number, RockState>();
   private playing: Explosion[] = [];
 
   watch(ship: ShipState, now: number): void {
     const alive = ship.health > 0;
-    if (!alive && this.alive.get(ship.id)) this.start(ship, now);
+    if (!alive && this.alive.get(ship.id)) {
+      const colors = ['#ffffff', '#ffd27a', '#ff8a3c', COLORS[ship.color % COLORS.length]!.value];
+      this.start(ship.x, ship.y, now, { count: 46, size: 1, glow: 1, colors });
+    }
     this.alive.set(ship.id, alive);
   }
 
-  private start(ship: ShipState, now: number): void {
-    const colors = ['#ffffff', '#ffd27a', '#ff8a3c', COLORS[ship.color % COLORS.length]!.value];
+  watchRocks(rocks: RockState[], now: number): void {
+    const present = new Map(rocks.map((r) => [r.id, r]));
+    for (const [id, rock] of this.rocks) {
+      if (present.has(id)) continue;
+      const size = ROCK_RADIUS[rock.size]! / 60;
+      this.start(rock.x, rock.y, now, { count: 8 + Math.round(24 * size), size: 0.35 + size * 0.6, glow: 0.35, colors: ['#d8cbb8', '#9a8f80', '#6d6a72', '#ffcf9a'] });
+    }
+    this.rocks = present;
+  }
+
+  private start(x: number, y: number, now: number, look: { count: number; size: number; glow: number; colors: string[] }): void {
+    const { count, size, glow, colors } = look;
     this.playing.push({
-      x: ship.x, y: ship.y, start: now,
-      pieces: Array.from({ length: 46 }, (_, i) => ({
+      x, y, start: now, size, glow,
+      pieces: Array.from({ length: count }, (_, i) => ({
         angle: Math.random() * 2 * Math.PI,
-        speed: 30 + Math.random() * 190,
+        speed: (30 + Math.random() * 190) * size,
         size: 1.5 + Math.random() * 3.5,
         color: colors[i % colors.length]!,
       })),
@@ -59,10 +74,10 @@ export class Explosions {
       const eased = 1 - (1 - t) ** 3;
       const [x, y] = place(explosion.x, explosion.y);
 
-      const radius = 30 + 90 * eased;
+      const radius = (30 + 90 * eased) * explosion.size;
       const flash = ctx.createRadialGradient(x, y, 0, x, y, radius);
-      flash.addColorStop(0, `rgba(255, 240, 210, ${0.9 * (1 - t) ** 3})`);
-      flash.addColorStop(0.4, `rgba(255, 140, 50, ${0.45 * (1 - t) ** 2})`);
+      flash.addColorStop(0, `rgba(255, 240, 210, ${0.9 * explosion.glow * (1 - t) ** 3})`);
+      flash.addColorStop(0.4, `rgba(255, 140, 50, ${0.45 * explosion.glow * (1 - t) ** 2})`);
       flash.addColorStop(1, 'rgba(255, 80, 20, 0)');
       ctx.globalAlpha = 1;
       ctx.fillStyle = flash;

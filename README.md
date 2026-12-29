@@ -1,6 +1,6 @@
 # Asteroids-2026
 
-A multiplayer Asteroids game for the browser with a C# server. So far: up to 8 ships flying in one wrapping world. Ships that collide bounce off each other and lose health, more the harder they hit. Pick your color and one of three ships (the tougher it is, the bigger and slower) under "Your ship". Shots cost 10 health each. No rocks yet.
+A multiplayer Asteroids game for the browser with a C# server. So far: up to 8 ships flying in one wrapping world. Ships that collide bounce off each other and lose health, more the harder they hit. Pick your color and one of three ships (the tougher it is, the bigger and slower) under "Your ship". Shots cost 10 health each. Rocks arrive in waves and split into smaller ones when they break. No coins or power-ups yet.
 
 ## Play
 
@@ -22,7 +22,7 @@ The world has no edges: fly far enough in one direction and you come back to whe
 | `client/` | The browser part: drawing, keyboard, smoothing |
 | `testcases/` | Examples that the C# and TypeScript wrapping code must both pass |
 
-Speed, turning and drag are constants at the top of `server/Game/Ship.cs`. Bounce and crash damage are in `server/Game/Collisions.cs`.
+Speed, turning and drag are constants at the top of `server/Game/Ship.cs`. Rock sizes are in `server/Game/Rock.cs`, and bounce and crash damage in `server/Game/Collisions.cs`.
 
 The browser part needs [Node.js](https://nodejs.org) 22.18 or later, but only when you change it:
 

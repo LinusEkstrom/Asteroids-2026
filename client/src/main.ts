@@ -10,12 +10,16 @@ const health = document.querySelector<HTMLElement>('#health')!;
 const notice = document.querySelector<HTMLElement>('#notice')!;
 
 let socket: WebSocket | null = null;
+let wasPlaying = false;
 let input: Input = { left: false, right: false, thrust: false, brake: false, fire: false };
 let game: { id: number; buffer: StateBuffer; renderer: Renderer } | null = null;
 
 function connect(): void {
   const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
   socket = ws;
+
+  // The server was probably restarted, perhaps with new code, so fetch the page again.
+  ws.onopen = () => { if (wasPlaying) location.reload(); };
 
   ws.onmessage = (event) => {
     const message = JSON.parse(event.data) as Welcome | State;
@@ -25,10 +29,8 @@ function connect(): void {
       sendInput();
     } else {
       game?.buffer.add(message, performance.now());
-      const others = message.ships.length - 1;
-      status.textContent = others === 0
-        ? 'Only you are here. Open this page in another window to add a ship.'
-        : `${message.ships.length} players`;
+      const players = message.ships.length === 1 ? '1 player' : `${message.ships.length} players`;
+      status.textContent = message.wave === 0 ? `${players} · Rocks are coming` : `${players} · Wave ${message.wave}`;
       const own = message.ships.find((s) => s.id === game?.id);
       if (own) {
         showCondition(own);
@@ -38,6 +40,7 @@ function connect(): void {
   };
 
   ws.onclose = (event) => {
+    if (game) wasPlaying = true;
     game = null;
     notice.textContent = '';
     status.textContent = event.reason === 'full' ? 'The game is full. Trying again…' : 'Lost the server. Trying again…';

@@ -31,7 +31,7 @@ public static class Collisions
         var dx = WrapMath.Delta(a.X, b.X, worldWidth);
         var dy = WrapMath.Delta(a.Y, b.Y, worldHeight);
         var distance = Math.Sqrt(dx * dx + dy * dy);
-        var overlap = a.Class.Radius + b.Class.Radius - distance;
+        var overlap = a.Radius + b.Radius - distance;
         if (overlap <= 0) return;
 
         // The direction from a to b. Any direction will do if they are on exactly the same spot.
@@ -56,5 +56,37 @@ public static class Collisions
         if (impact < HarmlessSpeed) return;
         a.TakeDamage(impact * DamagePerSpeed);
         b.TakeDamage(impact * DamagePerSpeed);
+    }
+
+    /// <summary>Makes a ship bounce off a rock. The ship is hurt, and the rock takes one hit.</summary>
+    public static void Bounce(Ship ship, Rock rock, double worldWidth, double worldHeight)
+    {
+        if (!ship.Alive || !rock.Alive) return;
+
+        var dx = WrapMath.Delta(ship.X, rock.X, worldWidth);
+        var dy = WrapMath.Delta(ship.Y, rock.Y, worldHeight);
+        var distance = Math.Sqrt(dx * dx + dy * dy);
+        var overlap = ship.Radius + rock.Radius - distance;
+        if (overlap <= 0) return;
+
+        var (nx, ny) = distance > 0 ? (dx / distance, dy / distance) : (1.0, 0.0);
+        ship.X = WrapMath.Wrap(ship.X - nx * overlap, worldWidth);
+        ship.Y = WrapMath.Wrap(ship.Y - ny * overlap, worldHeight);
+
+        var impact = (ship.VelocityX - rock.VelocityX) * nx + (ship.VelocityY - rock.VelocityY) * ny;
+        if (impact <= 0) return;
+
+        // Weight follows area, so a huge rock hardly moves while a tiny one is knocked away.
+        var shipWeight = ship.Radius * ship.Radius;
+        var rockWeight = rock.Radius * rock.Radius;
+        var push = impact * (1 + Bounciness) / (shipWeight + rockWeight);
+        ship.VelocityX -= push * rockWeight * nx;
+        ship.VelocityY -= push * rockWeight * ny;
+        rock.VelocityX += push * shipWeight * nx;
+        rock.VelocityY += push * shipWeight * ny;
+
+        if (impact < HarmlessSpeed) return;
+        ship.TakeDamage(rock.Class.ShipDamage);
+        rock.TakeDamage(Shot.Damage);
     }
 }

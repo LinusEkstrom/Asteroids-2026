@@ -1,5 +1,7 @@
 import { drawShot, Explosions } from './effects.ts';
-import type { ShipState, ShotState } from './protocol.ts';
+import type { Scene } from './interpolation.ts';
+import type { ShipState } from './protocol.ts';
+import { drawRock, ROCK_RADIUS } from './rocks.ts';
 import { COLORS, drawShip } from './ships.ts';
 import { Space } from './space.ts';
 import { delta } from './wrap.ts';
@@ -13,8 +15,8 @@ export class Renderer {
   private readonly ctx: CanvasRenderingContext2D;
   private readonly space: Space;
   private readonly explosions = new Explosions();
-  /** When each ship last lost health or shield, and what it had left. */
-  private readonly hits = new Map<number, { left: number; at: number }>();
+  /** When each ship and rock last lost health or shield, and what it had left. */
+  private readonly hits = new Map<string, { left: number; at: number }>();
 
   constructor(canvas: HTMLCanvasElement, world: { width: number; height: number }) {
     this.canvas = canvas;
@@ -23,7 +25,7 @@ export class Renderer {
     this.space = new Space(world);
   }
 
-  draw({ ships, shots }: { ships: ShipState[]; shots: ShotState[] }, ownId: number, now: number): void {
+  draw({ ships, shots, rocks }: Scene, ownId: number, now: number): void {
     const own = ships.find((s) => s.id === ownId);
     if (!own) return;
     const { ctx, canvas, world } = this;
@@ -49,6 +51,17 @@ export class Renderer {
     // Everything is placed by its shortest distance from our own ship. That is the whole wrapping trick.
     const place = (x: number, y: number): [number, number] => [delta(own.x, x, world.width), delta(own.y, y, world.height)];
 
+    this.explosions.watchRocks(rocks, now);
+    for (const rock of rocks) {
+      const [x, y] = place(rock.x, rock.y);
+      const hit = this.wasJustHit(`rock ${rock.id}`, rock.health, now);
+      const reach = ROCK_RADIUS[rock.size]! * 1.3;
+      if (Math.abs(x) > VIEW.width / 2 + reach || Math.abs(y) > VIEW.height / 2 + reach) continue;
+      ctx.save();
+      ctx.translate(x, y);
+      drawRock(ctx, rock, now, hit);
+      ctx.restore();
+    }
     for (const shot of shots) {
       ctx.save();
       ctx.translate(...place(shot.x, shot.y));
@@ -66,20 +79,20 @@ export class Renderer {
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(ship.angle);
-      drawShip(ctx, { ...ship, hit: this.wasJustHit(ship, now), faded: ship.protected && now % 240 < 110 }, now);
+      // Compare shares of full health, because changing to another kind of ship changes the number too.
+      const hit = this.wasJustHit(`ship ${ship.id}`, ship.health / ship.maxHealth + ship.shield, now);
+      drawShip(ctx, { ...ship, hit, faded: ship.protected && now % 240 < 110 }, now);
       ctx.restore();
     }
     this.explosions.draw(ctx, now, place);
     ctx.restore();
   }
 
-  private wasJustHit(ship: ShipState, now: number): boolean {
-    // Compare shares of full health, because changing to another kind of ship changes the number too.
-    const left = ship.health / ship.maxHealth + ship.shield;
-    const before = this.hits.get(ship.id);
+  private wasJustHit(key: string, left: number, now: number): boolean {
+    const before = this.hits.get(key);
     const hit = before !== undefined && left < before.left - 0.005;
     const at = hit ? now : (before?.at ?? -Infinity);
-    this.hits.set(ship.id, { left, at });
+    this.hits.set(key, { left, at });
     return now - at < 180;
   }
 

@@ -21,7 +21,7 @@ public sealed class GameHost(ILogger<GameHost> logger) : BackgroundService
     private const int TicksPerState = 3; // 20 state messages per second
 
     private readonly Lock _lock = new();
-    private readonly World _world = new(3200, 1800);
+    private readonly World _world = new(3200, 1800, new Random());
     private readonly List<Player> _players = [];
 
     /// <summary>Adds a player, or returns null when the game is full.</summary>
@@ -87,12 +87,14 @@ public sealed class GameHost(ILogger<GameHost> logger) : BackgroundService
         _world.Step(1.0 / TickRate);
         if (_world.Tick % TicksPerState != 0 || _players.Count == 0) return;
 
-        var state = Json.Write(new StateMessage(_world.Tick, _world.Ships
+        var state = Json.Write(new StateMessage(_world.Tick, _world.Wave, _world.Ships
             .Select(s => new ShipState(s.Id, s.Color, s.Level, Math.Round(s.X, 2), Math.Round(s.Y, 2), Math.Round(s.Angle, 4), s.Input.Thrust,
                 s.Input.Brake && (s.VelocityX != 0 || s.VelocityY != 0),
                 Math.Round(s.Health, 1), s.MaxHealth, Math.Round(s.Shield, 1), Math.Round(s.RespawnIn, 1), s.ProtectedFor > 0))
             .ToList(), _world.Shots
             .Select(s => new ShotState(s.Color, Math.Round(s.X, 2), Math.Round(s.Y, 2), Math.Round(s.VelocityX, 1), Math.Round(s.VelocityY, 1), Math.Round(s.Age, 3)))
+            .ToList(), _world.Rocks
+            .Select(r => new RockState(r.Id, r.Size, Math.Round(r.X, 1), Math.Round(r.Y, 1), Math.Round(r.VelocityX, 1), Math.Round(r.VelocityY, 1), Math.Round(r.Age, 3), r.Health))
             .ToList()));
         foreach (var player in _players) player.Outbox.Writer.TryWrite(state);
     }

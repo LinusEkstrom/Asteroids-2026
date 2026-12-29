@@ -1,0 +1,63 @@
+namespace Asteroids.Server.Game;
+
+/// <param name="Hits">Ordinary shots needed to break it.</param>
+/// <param name="ShipDamage">Health a ship loses by crashing into it.</param>
+/// <param name="MinSpeed">Slowest drift, in units per second.</param>
+/// <param name="MaxSpeed">Fastest drift, in units per second.</param>
+public sealed record RockSize(double Radius, int Hits, double ShipDamage, double MinSpeed, double MaxSpeed)
+{
+    /// <summary>From huge to tiny. Each breaks into two of the next.</summary>
+    public static readonly RockSize[] All =
+    [
+        new(Radius: 60, Hits: 4, ShipDamage: 60, MinSpeed: 25, MaxSpeed: 60),
+        new(Radius: 35, Hits: 2, ShipDamage: 40, MinSpeed: 45, MaxSpeed: 100),
+        new(Radius: 18, Hits: 1, ShipDamage: 20, MinSpeed: 70, MaxSpeed: 140),
+        new(Radius: 9, Hits: 1, ShipDamage: 10, MinSpeed: 90, MaxSpeed: 180),
+    ];
+}
+
+/// <summary>A rock that drifts in a straight line until something breaks it.</summary>
+public sealed class Rock(int id, int size, double x, double y, double velocityX, double velocityY) : ITarget
+{
+    public int Id { get; } = id;
+    /// <summary>Position in RockSize.All: 0 is huge and 3 is tiny.</summary>
+    public int Size { get; } = size;
+    public RockSize Class => RockSize.All[Size];
+    public double X { get; set; } = x;
+    public double Y { get; set; } = y;
+    public double VelocityX { get; set; } = velocityX;
+    public double VelocityY { get; set; } = velocityY;
+    public double Age { get; private set; }
+    public double Health { get; private set; } = RockSize.All[size].Hits * Shot.Damage;
+    public double Radius => Class.Radius;
+    public bool Alive => Health > 0;
+
+    public void TakeDamage(double amount) => Health -= amount;
+
+    public void Step(double seconds, double worldWidth, double worldHeight)
+    {
+        X = WrapMath.Wrap(X + VelocityX * seconds, worldWidth);
+        Y = WrapMath.Wrap(Y + VelocityY * seconds, worldHeight);
+        Age += seconds;
+    }
+
+    /// <summary>The two smaller rocks that fly apart when this one breaks. A tiny rock leaves nothing.</summary>
+    public IEnumerable<Rock> Split(Func<int> nextId, Random random, double worldWidth, double worldHeight)
+    {
+        if (Size + 1 >= RockSize.All.Length) yield break;
+
+        var next = RockSize.All[Size + 1];
+        var direction = random.NextDouble() * 2 * Math.PI;
+        foreach (var side in new[] { 0, Math.PI })
+        {
+            var angle = direction + side + (random.NextDouble() - 0.5) * 0.8;
+            var speed = next.MinSpeed + random.NextDouble() * (next.MaxSpeed - next.MinSpeed);
+            yield return new Rock(nextId(), Size + 1,
+                WrapMath.Wrap(X + Math.Cos(angle) * next.Radius, worldWidth),
+                WrapMath.Wrap(Y + Math.Sin(angle) * next.Radius, worldHeight),
+                // Some of the old drift stays, so the pieces seem to come from the same rock.
+                VelocityX * 0.5 + Math.Cos(angle) * speed,
+                VelocityY * 0.5 + Math.Sin(angle) * speed);
+        }
+    }
+}
