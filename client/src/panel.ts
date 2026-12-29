@@ -1,6 +1,6 @@
 import { percent } from './base.ts';
 import type { BaseCondition, ShipState } from './protocol.ts';
-import { COLORS } from './ships.ts';
+import { COLORS, nameOf } from './ships.ts';
 import { markIcon, relationTo } from './marks.ts';
 import { GUNS } from './shop.ts';
 import { TEAMS } from './teams.ts';
@@ -108,7 +108,7 @@ export class Panel {
     if (text) this.say(text);
 
     const players = ships
-      .map((s) => ({ id: s.id, color: s.color, score: s.score, side: s.side, computer: s.computer }))
+      .map((s) => ({ id: s.id, name: s.name, color: s.color, score: s.score, side: s.side, computer: s.computer }))
       .sort((a, b) => b.score - a.score || a.id - b.id);
     const { score, coins, weapon, ammunition, maxHealth } = own;
     const [health, shield] = [Math.ceil(own.health), Math.ceil(own.shield)];
@@ -154,7 +154,9 @@ export class Panel {
       dot.style.background = color.value;
       points.textContent = String(player.score);
       row.classList.toggle('own', player.id === own.id);
-      row.append(dot, color.name + (player.id === own.id ? ' (you)' : player.computer ? ' (computer)' : ''), points);
+      const name = document.createElement('span');
+      name.textContent = nameOf(player, own.id);
+      row.append(dot, name, points);
       return row;
       })];
     }));

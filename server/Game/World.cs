@@ -22,6 +22,8 @@ public sealed class World(double width, double height, Random? random = null, Ma
     private int _nextRockId = 1;
     private int _nextPickupId = 1;
     private double _untilWave = WaveDelay;
+    /// <summary>Larger worlds have more rocks, but not as many more as there is more space.</summary>
+    private readonly double _rockScale = Math.Max(1, Math.Sqrt(width * height / (3200 * 1800)));
 
     public double Width { get; } = width;
     public double Height { get; } = height;
@@ -439,8 +441,8 @@ public sealed class World(double width, double height, Random? random = null, Ma
         _untilWave = WaveTime;
         Wave++;
         // Each size is worth half of the one before, because that is how rocks split.
-        var room = MaxRocks - _rocks.Sum(rock => Math.Pow(0.5, rock.Size));
-        var count = Math.Clamp((int)room, 1, Math.Min(3 + Wave, MaxRocksPerWave));
+        var room = MaxRocks * _rockScale - _rocks.Sum(rock => Math.Pow(0.5, rock.Size));
+        var count = Math.Clamp((int)room, 1, (int)(Math.Min(3 + Wave, MaxRocksPerWave) * _rockScale));
         for (var i = 0; i < count; i++) _rocks.Add(NewRock(random));
     }
 

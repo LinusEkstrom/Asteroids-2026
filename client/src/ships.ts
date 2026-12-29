@@ -194,3 +194,9 @@ function paintShip(design: Design, color: string): HTMLCanvasElement {
     ctx.stroke();
   });
 }
+
+/** What to call a player in lists: the nickname, or else the color of the ship. */
+export function nameOf(ship: { id: number; name: string; color: number; computer: boolean }, ownId: number): string {
+  const name = ship.name || COLORS[ship.color % COLORS.length]!.name;
+  return name + (ship.id === ownId ? ' (you)' : ship.computer ? ' (computer)' : '');
+}

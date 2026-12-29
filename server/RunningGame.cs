@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Threading.Channels;
 using Asteroids.Server.Game;
 
@@ -14,27 +13,59 @@ public sealed class Player(Ship ship)
         new BoundedChannelOptions(8) { FullMode = BoundedChannelFullMode.DropOldest });
 }
 
-/// <summary>Runs the game loop and is the only place that touches the world.</summary>
-public sealed class GameHost(ILogger<GameHost> logger, MatchRules rules) : BackgroundService
+/// <summary>What a player chooses for a new game. That player starts in the first team.</summary>
+public sealed record GameOptions(WorldSize Size, Difficulty Difficulty, int Teammates, int Opponents)
+{
+    /// <summary>Numbers come from the browser, so anything that doesn't exist becomes something that does.</summary>
+    public static GameOptions From(int? size, int? difficulty, int? teammates, int? opponents) => new(
+        (WorldSize)Math.Clamp(size ?? 0, 0, 2), (Difficulty)Math.Clamp(difficulty ?? 0, 0, 2),
+        Math.Clamp(teammates ?? 0, 0, World.MaxShips - 1), Math.Clamp(opponents ?? 0, 0, World.MaxShips - 1));
+}
+
+/// <summary>A game that people play right now. It is the only place that touches its world.</summary>
+public sealed class RunningGame
 {
     public const int TickRate = 60;
     private const int TicksPerState = 3; // 20 state messages per second
 
     private readonly Lock _lock = new();
-    private readonly World _world = new(3200, 1800, new Random(), rules);
+    private readonly World _world;
     private readonly List<Player> _players = [];
+    private readonly GameOptions _options;
+    private double _emptyFor;
+
+    /// <param name="code">Names the game in links.</param>
+    /// <param name="address">Where others on the network reach the server, or null when they can't.</param>
+    public RunningGame(string code, string host, GameOptions options, MatchRules rules, string? address)
+    {
+        (Code, Host, _options, _address) = (code, host, options, address);
+        var (width, height) = WorldSizes.Of(options.Size);
+        _world = new World(width, height, new Random(), rules);
+        _world.SetDifficulty(options.Difficulty);
+        _world.SetComputers(0, options.Teammates);
+        _world.SetComputers(1, options.Opponents);
+    }
+
+    private readonly string? _address;
+    public string Code { get; }
+    /// <summary>The nickname of whoever started it, which can be empty.</summary>
+    public string Host { get; }
+
+    /// <summary>Seconds since the last player left, or 0 while someone plays.</summary>
+    public double EmptyFor { get { lock (_lock) return _emptyFor; } }
 
     /// <summary>Adds a player, or returns null when the game is full.</summary>
-    public Player? Join(int? team)
+    public Player? Join(int? team, string name)
     {
         lock (_lock)
         {
             if (_world.AddShip(team) is not { } ship) return null;
+            ship.Name = name;
             var player = new Player(ship);
             player.Outbox.Writer.TryWrite(Json.Write(new WelcomeMessage(ship.Id, _world.Width, _world.Height, TickRate,
-                [.. _world.Bases.Select(b => new BaseState(b.Side, b.X, b.Y, b.Radius))], Shop.Prices)));
+                [.. _world.Bases.Select(b => new BaseState(b.Side, b.X, b.Y, b.Radius))], Shop.Prices, Code, _options.Size, _address)));
             _players.Add(player);
-            logger.LogInformation("Player {Id} joined, {Count} in the game", ship.Id, _players.Count);
+            _emptyFor = 0;
             return player;
         }
     }
@@ -45,8 +76,13 @@ public sealed class GameHost(ILogger<GameHost> logger, MatchRules rules) : Backg
         {
             _players.Remove(player);
             _world.RemoveShip(player.Ship);
-            logger.LogInformation("Player {Id} left, {Count} in the game", player.Ship.Id, _players.Count);
         }
+    }
+
+    public GameSummary Summarize()
+    {
+        lock (_lock)
+            return new(Code, Host, _options.Size, _world.Difficulty, _players.Count, _world.Ships.Count - _players.Count, World.MaxShips);
     }
 
     public void SetInput(Player player, ShipInput input)
@@ -62,6 +98,11 @@ public sealed class GameHost(ILogger<GameHost> logger, MatchRules rules) : Backg
     public void SetColor(Player player, int color)
     {
         lock (_lock) _world.TrySetColor(player.Ship, color);
+    }
+
+    public void SetName(Player player, string name)
+    {
+        lock (_lock) player.Ship.Name = name;
     }
 
     public void ChangeTeam(Player player, int team)
@@ -101,33 +142,22 @@ public sealed class GameHost(ILogger<GameHost> logger, MatchRules rules) : Backg
         lock (_lock) Shop.TrySwitch(player.Ship, level);
     }
 
-    protected override async Task ExecuteAsync(CancellationToken stopping)
+    /// <summary>Moves the game one tick on. Nothing happens while nobody plays.</summary>
+    public void Advance()
     {
-        // Timers are imprecise, especially on Windows, so the clock decides how many ticks are due.
-        using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(5));
-        var clock = Stopwatch.StartNew();
-        long done = 0;
-
-        while (await timer.WaitForNextTickAsync(stopping))
+        lock (_lock)
         {
-            var due = (long)(clock.Elapsed.TotalSeconds * TickRate);
-            // After a long pause, such as the laptop sleeping, carry on instead of catching up.
-            if (due - done > TickRate / 4) done = due - 1;
-
-            for (; done < due; done++)
+            if (_players.Count == 0)
             {
-                lock (_lock) Advance();
+                _emptyFor += 1.0 / TickRate;
+                return;
             }
+            _world.Step(1.0 / TickRate);
+            if (_world.Tick % TicksPerState != 0) return;
+
+            var state = Json.Write(Describe(_world));
+            foreach (var player in _players) player.Outbox.Writer.TryWrite(state);
         }
-    }
-
-    private void Advance()
-    {
-        _world.Step(1.0 / TickRate);
-        if (_world.Tick % TicksPerState != 0 || _players.Count == 0) return;
-
-        var state = Json.Write(Describe(_world));
-        foreach (var player in _players) player.Outbox.Writer.TryWrite(state);
     }
 
     private static StateMessage Describe(World world) => new(world.Tick, world.Wave, Math.Round(world.NextWaveIn, 1),
@@ -135,7 +165,7 @@ public sealed class GameHost(ILogger<GameHost> logger, MatchRules rules) : Backg
         [.. world.Bases.Select(b => new BaseCondition(Math.Round(b.Health, 1), HomeBase.MaxHealth, Math.Round(b.Shield, 1), HomeBase.FirstShield, HomeBase.MaxShield, Math.Round(b.Healing), Math.Round(b.ShieldComing),
             new GunState(b.Gun.Level, Math.Round(b.Gun.Angle, 3), b.Gun.Class.Range, b.Gun.NextPrice)))],
         world.WantedComputers, world.Difficulty,
-        [.. world.Ships.Select(s => new ShipState(s.Id, s.Color, s.Level, Math.Round(s.X, 2), Math.Round(s.Y, 2), Math.Round(s.Angle, 4),
+        [.. world.Ships.Select(s => new ShipState(s.Id, s.Name, s.Color, s.Level, Math.Round(s.X, 2), Math.Round(s.Y, 2), Math.Round(s.Angle, 4),
             s.Input.Thrust, s.Input.Brake && (s.VelocityX != 0 || s.VelocityY != 0),
             Math.Round(s.Health, 1), s.MaxHealth, Math.Round(s.Shield, 1), Math.Round(s.RespawnIn, 2), Math.Round(s.ProtectedFor, 2),
             s.Score, s.Coins, s.Weapon, s.Ammunition,

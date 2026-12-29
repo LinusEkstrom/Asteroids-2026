@@ -6,7 +6,8 @@ import { clock, Renderer } from './render.ts';
 import { Results } from './results.ts';
 import { Shop } from './shop.ts';
 import { Sound } from './sound.ts';
-import { savedSettings, savedTeam, SettingsPanel } from './settings.ts';
+import { forgetTeam, savedName, savedSettings, savedTeam, SettingsPanel } from './settings.ts';
+import { type NewGame, StartScreen } from './start.ts';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
 const status = document.querySelector<HTMLElement>('#status')!;
@@ -17,9 +18,20 @@ let wasPlaying = false;
 let input: Input = { left: false, right: false, thrust: false, brake: false, fire: false };
 let game: { id: number; world: Welcome; buffer: StateBuffer; renderer: Renderer; state: State | null } | null = null;
 
-function connect(): void {
-  const team = savedTeam();
-  const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws${team === null ? '' : `?team=${team}`}`);
+/** The game in the address of the page, or null for the start screen. */
+const codeInAddress = () => new URLSearchParams(location.search).get('game');
+
+/** Joins the game in the address, or starts a new one. */
+function connect(newGame: NewGame | null = null): void {
+  const wanted = new URLSearchParams({ name: savedName() });
+  if (newGame) for (const [key, value] of Object.entries(newGame)) wanted.set(key, String(value));
+  else {
+    wanted.set('game', codeInAddress()!);
+    const team = savedTeam();
+    if (team !== null) wanted.set('team', team);
+  }
+  status.textContent = 'Connecting…';
+  const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?${wanted}`);
   socket = ws;
 
   // The server was probably restarted, perhaps with new code, so fetch the page again.
@@ -29,6 +41,10 @@ function connect(): void {
     const message = JSON.parse(event.data) as Welcome | State;
     if (message.type === 'welcome') {
       game = { id: message.id, world: message, buffer: new StateBuffer(message), renderer: new Renderer(canvas, message), state: null };
+      // From now on the address is the link to this game, so reloading the page comes back to it.
+      if (codeInAddress() !== message.code) history.pushState(null, '', `?game=${message.code}`);
+      document.body.classList.add('playing');
+      settingsPanel.showGame(message);
       shop.setPrices(message.prices);
       sendSettings(savedSettings());
       sendInput();
@@ -59,15 +75,33 @@ function connect(): void {
 
   ws.onclose = (event) => {
     if (game) wasPlaying = true;
+    document.body.classList.remove('playing');
     game = null;
     panel.hide();
     shop.close();
     results.hide();
     sound.stop();
     notice.textContent = '';
-    status.textContent = event.reason === 'full' ? 'The game is full. Trying again…' : 'Lost the server. Trying again…';
-    setTimeout(connect, 1500);
+    const refusal = REFUSALS[event.reason];
+    if (refusal || newGame && !wasPlaying) {
+      history.replaceState(null, '', location.pathname);
+      showStart(refusal ?? "Can't reach the server. Is it running?");
+      return;
+    }
+    status.textContent = 'Lost the server. Trying again…';
+    setTimeout(() => connect(), 1500);
   };
+}
+
+const REFUSALS: Record<string, string> = {
+  gone: 'That game is over. Start a new one, or join another.',
+  full: 'That game is full. Join another, or start a new one.',
+  busy: 'There are too many games already. Join one of them instead.',
+};
+
+function showStart(message = ''): void {
+  status.textContent = '';
+  start.show(message);
 }
 
 function statusFor({ match, wave, nextWaveIn }: State): string {
@@ -122,8 +156,15 @@ function sendSettings(settings: Settings): void {
 }
 
 const sound = new Sound();
+const start = new StartScreen((choice) => {
+  forgetTeam();
+  if (typeof choice !== 'string') return connect(choice);
+  history.pushState(null, '', `?game=${choice}`);
+  connect();
+});
 const settingsPanel = new SettingsPanel({
   change: sendSettings,
+  name: (name) => send({ type: 'name', name }),
   team: (team) => send({ type: 'team', team }),
   computers: (wanted) => send({ type: 'computers', ...wanted }),
 }, sound);
@@ -139,10 +180,12 @@ listenToKeyboard((changed) => {
   input = changed;
   sendInput();
 }, (number) => {
+  if (!game) return;
   // In the shop the number keys buy, and outside it they choose a weapon.
   if (shop.isOpen) shop.press(number);
   else if (number <= 5) selectWeapon(number - 1);
 }, (letter) => {
+  if (!game && letter !== 'M') return;
   if (letter === 'P') panel.toggle();
   else if (letter === 'Q') useSaved('health');
   else if (letter === 'E') useSaved('shield');
@@ -170,9 +213,14 @@ canvas.onclick = (e) => { if (game?.renderer.isHome(e.clientX, e.clientY)) openS
 canvas.onmousemove = (e) => { canvas.style.cursor = game?.renderer.isHome(e.clientX, e.clientY) ? 'pointer' : ''; };
 
 function frame(now: number): void {
+  if (start.isOpen) start.draw(canvas, now);
   if (game?.state) game.renderer.draw(game.buffer.at(now), game.id, now, game.state);
   requestAnimationFrame(frame);
 }
 
-connect();
+// The back button leaves the game, and forward returns to it.
+addEventListener('popstate', () => location.reload());
+
+if (codeInAddress()) connect();
+else showStart();
 requestAnimationFrame(frame);

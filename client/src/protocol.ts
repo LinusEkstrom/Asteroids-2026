@@ -1,6 +1,12 @@
 // The JSON messages. server/Messages.cs describes the same ones.
 
-export interface Welcome { type: 'welcome'; id: number; width: number; height: number; tickRate: number; bases: BaseState[]; /** In coins, in the order of ITEMS in shop.ts. */ prices: number[] }
+export interface Welcome { type: 'welcome'; id: number; width: number; height: number; tickRate: number; bases: BaseState[]; /** In coins, in the order of ITEMS in shop.ts. */ prices: number[];
+  /** Names the game in links. size goes from 0, small, to 2, large. */
+  code: string; size: number;
+  /** Where others on the same network reach the server, or null when only this computer can. */
+  address: string | null }
+/** A line in the list of games, from /games. host is the nickname of whoever started it, and can be empty. */
+export interface GameSummary { code: string; host: string; size: number; difficulty: number; players: number; computers: number; maxPlayers: number }
 /** The home base of one side. */
 export interface BaseState { side: number; x: number; y: number; radius: number }
 /** computers is how many computer ships each team should have, and difficulty goes from 0, easy, to 2, hard. */
@@ -30,7 +36,10 @@ export interface PickupState { id: number; kind: number; value: number; x: numbe
 /** size goes from 0, huge, to 3, tiny. */
 export interface RockState { id: number; size: number; x: number; y: number; vx: number; vy: number; age: number; health: number }
 export interface ShipState {
-  id: number; color: number; level: number; x: number; y: number; angle: number; thrust: boolean; brake: boolean;
+  id: number;
+  /** The nickname, which can be empty. */
+  name: string;
+  color: number; level: number; x: number; y: number; angle: number; thrust: boolean; brake: boolean;
   /** From 0 to maxHealth. A ship with no health left is destroyed until respawnIn, in seconds, has passed. */
   health: number; maxHealth: number; shield: number; respawnIn: number;
   /** Seconds left in which nothing can hit a ship that just came back. */

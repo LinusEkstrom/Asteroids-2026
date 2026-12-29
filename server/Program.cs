@@ -12,8 +12,9 @@ var builder = WebApplication.CreateBuilder(new WebApplicationOptions
 });
 // Numbers under "Match" in appsettings.json change the rules.
 builder.Services.AddSingleton(builder.Configuration.GetSection("Match").Get<MatchRules>() ?? new MatchRules());
-builder.Services.AddSingleton<GameHost>();
-builder.Services.AddHostedService(services => services.GetRequiredService<GameHost>());
+builder.Services.AddSingleton(new ServerAddress(wifi && LocalNetwork.Addresses() is [var first, ..] ? $"http://{first}:3000" : null));
+builder.Services.AddSingleton<Lobby>();
+builder.Services.AddHostedService<GameLoop>();
 
 if (wifi) builder.WebHost.UseUrls("http://*:3000");
 
@@ -22,7 +23,14 @@ app.UseWebSockets();
 app.UseDefaultFiles();
 app.UseStaticFiles();
 
-app.Map("/ws", async (HttpContext context, GameHost game, IHostApplicationLifetime lifetime) =>
+app.MapGet("/games", (HttpContext context, Lobby lobby) =>
+{
+    context.Response.Headers.CacheControl = "no-store";
+    return Results.Json(lobby.List(), Json.Options);
+});
+
+// "?game=" joins a game, and without it a new one starts.
+app.Map("/ws", async (HttpContext context, Lobby lobby, IHostApplicationLifetime lifetime) =>
 {
     // Browsers let any website open a WebSocket to this computer, so only accept our own page.
     var sameSite = Uri.TryCreate(context.Request.Headers.Origin, UriKind.Absolute, out var origin)
@@ -34,7 +42,20 @@ app.Map("/ws", async (HttpContext context, GameHost game, IHostApplicationLifeti
     }
 
     using var socket = await context.WebSockets.AcceptWebSocketAsync();
-    await PlayerConnection.RunAsync(socket, game, int.TryParse(context.Request.Query["team"], out var team) ? team : null, lifetime.ApplicationStopping);
+    int? Number(string key) => int.TryParse(context.Request.Query[key], out var number) ? number : null;
+    var name = Lobby.CleanName(context.Request.Query["name"]);
+    string? refusal = null;
+    (RunningGame Game, Player Player)? place = null;
+    if (context.Request.Query["game"].ToString() is { Length: > 0 } code)
+    {
+        if (lobby.Find(code) is not { } game) refusal = "gone";
+        else if (game.Join(Number("team"), name) is not { } player) refusal = "full";
+        else place = (game, player);
+    }
+    else if ((place = lobby.Create(GameOptions.From(Number("size"), Number("difficulty"), Number("teammates"), Number("opponents")), name)) is null) refusal = "busy";
+
+    if (place is var (joined, me)) await PlayerConnection.RunAsync(socket, joined, me, lifetime.ApplicationStopping);
+    else await socket.CloseAsync(System.Net.WebSockets.WebSocketCloseStatus.PolicyViolation, refusal, lifetime.ApplicationStopping);
 });
 
 app.Lifetime.ApplicationStarted.Register(() =>

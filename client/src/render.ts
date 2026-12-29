@@ -150,7 +150,7 @@ export class Renderer {
       if (ship.id === ownId) continue;
       ctx.save();
       ctx.translate(x, y);
-      drawMark(ctx, relationTo(ship.side, own.side), ship.side, MARK_REACH[ship.level] ?? MARK_REACH[0]!);
+      drawMark(ctx, relationTo(ship.side, own.side), ship.side, MARK_REACH[ship.level] ?? MARK_REACH[0]!, ship.name);
       ctx.restore();
     }
     this.explosions.draw(ctx, now, place);

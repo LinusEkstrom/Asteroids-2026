@@ -5,7 +5,8 @@ namespace Asteroids.Server;
 
 // Everything sent over the WebSocket is JSON, with enums as numbers. client/src/protocol.ts describes the same messages.
 
-public sealed record WelcomeMessage(int Id, double Width, double Height, int TickRate, IReadOnlyList<BaseState> Bases, IReadOnlyList<int> Prices)
+public sealed record WelcomeMessage(int Id, double Width, double Height, int TickRate, IReadOnlyList<BaseState> Bases, IReadOnlyList<int> Prices,
+    string Code, WorldSize Size, string? Address)
 {
     public string Type => "welcome";
 }
@@ -27,7 +28,7 @@ public sealed record StateMessage(long Tick, int Wave, double NextWaveIn, MatchS
     public string Type => "state";
 }
 
-public sealed record ShipState(int Id, int Color, int Level, double X, double Y, double Angle, bool Thrust, bool Brake,
+public sealed record ShipState(int Id, string Name, int Color, int Level, double X, double Y, double Angle, bool Thrust, bool Brake,
     double Health, double MaxHealth, double Shield, double RespawnIn, double ProtectedFor,
     int Score, int Coins, Weapon Weapon, IReadOnlyList<int> Ammunition,
     int Side, bool InBase, bool CanShop, IEnumerable<int> Owned, bool Computer,
@@ -45,10 +46,10 @@ public sealed record PickupState(int Id, PickupKind Kind, int Value, double X, d
 public sealed record RockState(int Id, int Size, double X, double Y, double Vx, double Vy, double Age, double Health);
 
 /// <summary>From the browser. Type "input" holds the pressed controls, "settings" the wanted color,
-/// "weapon" the wanted weapon, "team" the team to change to, "buy" something to buy in the base, "ship" the level of an owned ship to change to,
+/// "name" the wanted nickname, "weapon" the wanted weapon, "team" the team to change to, "buy" something to buy in the base, "ship" the level of an owned ship to change to,
 /// "use" a saved pickup, with its kind as the item, "ready" skips the rest of the results,
 /// and "computers" how many computer ships a team should have, how good they are, or both.</summary>
-public sealed record ClientMessage(string? Type, bool Left, bool Right, bool Thrust, bool Brake, bool Fire, int? Color, int? Level, int? Weapon, int? Item, int? Team, int? Count, int? Difficulty);
+public sealed record ClientMessage(string? Type, bool Left, bool Right, bool Thrust, bool Brake, bool Fire, int? Color, int? Level, int? Weapon, int? Item, int? Team, int? Count, int? Difficulty, string? Name);
 
 public static class Json
 {

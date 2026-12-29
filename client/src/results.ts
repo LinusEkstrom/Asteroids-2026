@@ -1,5 +1,5 @@
 import type { MatchState, ShipState } from './protocol.ts';
-import { COLORS } from './ships.ts';
+import { COLORS, nameOf } from './ships.ts';
 import { TEAMS } from './teams.ts';
 
 const WAIT_MS = 1800;
@@ -34,7 +34,7 @@ export class Results {
     this.root.hidden = match.phase !== 2 || performance.now() - this.endedAt < WAIT_MS;
     if (this.root.hidden) return;
 
-    const content = JSON.stringify([match.number, Math.ceil(match.left), own.side, ships.map((s) => [s.id, s.color, s.side, s.ready])]);
+    const content = JSON.stringify([match.number, Math.ceil(match.left), own.side, ships.map((s) => [s.id, s.name, s.color, s.side, s.ready])]);
     if (content === this.shown) return;
     this.shown = content;
 
@@ -58,7 +58,7 @@ export class Results {
       const name = document.createElement('th');
       const dot = document.createElement('i');
       dot.style.background = color.value;
-      name.append(dot, color.name + (ship.id === own.id ? ' (you)' : ship.computer ? ' (computer)' : ''));
+      name.append(dot, nameOf(ship, own.id));
       const team = document.createElement('td');
       team.textContent = TEAMS[ship.side]!.name;
       team.style.color = TEAMS[ship.side]!.color;

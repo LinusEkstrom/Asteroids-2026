@@ -9,14 +9,8 @@ public static class PlayerConnection
 {
     private const int MaxMessageBytes = 1024;
 
-    public static async Task RunAsync(WebSocket socket, GameHost game, int? team, CancellationToken stopping)
+    public static async Task RunAsync(WebSocket socket, RunningGame game, Player player, CancellationToken stopping)
     {
-        if (game.Join(team) is not { } player)
-        {
-            await socket.CloseAsync(WebSocketCloseStatus.PolicyViolation, "full", stopping);
-            return;
-        }
-
         using var ended = CancellationTokenSource.CreateLinkedTokenSource(stopping);
         var sending = SendAsync(socket, player, ended.Token);
         var receiving = ReceiveAsync(socket, player, game, ended.Token);
@@ -38,7 +32,7 @@ public static class PlayerConnection
             await socket.SendAsync(message, WebSocketMessageType.Text, endOfMessage: true, token);
     }
 
-    private static async Task ReceiveAsync(WebSocket socket, Player player, GameHost game, CancellationToken token)
+    private static async Task ReceiveAsync(WebSocket socket, Player player, RunningGame game, CancellationToken token)
     {
         var buffer = new byte[MaxMessageBytes];
         while (true)
@@ -58,6 +52,8 @@ public static class PlayerConnection
                 game.SetInput(player, new ShipInput(message.Left, message.Right, message.Thrust, message.Brake, message.Fire));
             else if (message is { Type: "settings", Color: { } color })
                 game.SetColor(player, color);
+            else if (message is { Type: "name", Name: { } name })
+                game.SetName(player, Lobby.CleanName(name));
             else if (message is { Type: "team", Team: { } team })
                 game.ChangeTeam(player, team);
             else if (message?.Type == "computers")

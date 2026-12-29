@@ -38,6 +38,8 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
     /// <summary>Its team: 0 has its base in the left half of the world, and 1 in the right half.</summary>
     public int Side { get; set; } = side;
     public int Color { get; set; } = color;
+    /// <summary>The player's nickname, or empty.</summary>
+    public string Name { get; set; } = "";
     public int Level { get; private set; }
     public ShipClass Class => ShipClass.Levels[Level];
     public double MaxHealth => Class.Health;

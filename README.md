@@ -1,6 +1,6 @@
 # Asteroids-2026
 
-A multiplayer Asteroids game for the browser with a C# server. So far: up to 8 ships flying in one wrapping world. Ships that collide bounce off each other and lose health, more the harder they hit. Pick your color under "Game" in the top right corner. There are three ships, and the tougher they are, the bigger and slower. Shots cost 10 health each. Rocks arrive in waves and split into smaller ones when they break. Breaking rocks and destroying ships gives points, and rocks can leave coins and power-ups: fly over them to take them. A destroyed ship loses half its coins and its extra weapons.
+A multiplayer Asteroids game for the browser with a C# server. The start screen lists the games that people play now, and starts new ones in a small, medium or large world. Each game has up to 8 ships in a wrapping world. Ships that collide bounce off each other and lose health, more the harder they hit. Pick your color under "Game" in the top right corner. There are three ships, and the tougher they are, the bigger and slower. Shots cost 10 health each. Rocks arrive in waves and split into smaller ones when they break. Breaking rocks and destroying ships gives points, and rocks can leave coins and power-ups: fly over them to take them. A destroyed ship loses half its coins and its extra weapons.
 
 | Key | Weapon | One power-up holds |
 | --- | --- | --- |
@@ -14,7 +14,7 @@ Other power-ups give you 25, 50 or 100 shield or health, up to your ship's maxim
 
 There are two teams, the Comets and the Meteors. New players join the smaller one, and "Game" in the top right corner changes it. Opponents have a small diamond over them and teammates a small triangle, both in the color of their team. Teammates can't hurt each other, so put everyone in one team to play together against the rocks.
 
-Playing alone? Add computer ships to either team under "Game", and choose easy, moderate or hard. They make room when more players join.
+Playing alone? Choose computer ships when you start a game, or change them later under "Game", and pick easy, moderate or hard. They make room when more players join.
 
 Each team has a home base in its half of the world. The house at the edge of your screen points to yours. You start there, and come back there when you are destroyed. Nothing can hurt you inside it, but you can't fire from there. Slow down and press B, or click the base, to buy weapons, a shield, repairs or a bigger ship. Bought ships are kept when you are destroyed.
 
@@ -23,8 +23,8 @@ Each team has a home base in its half of the world. The house at the edge of you
 You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). `dotnet --list-sdks` shows what you have.
 
 1. Double-click `start.cmd`, or run `dotnet run --project server`.
-2. Open http://localhost:3000 in two browser windows side by side.
-3. Click a window and fly: turn with ← → or A D, thrust with ↑ or W, brake with ↓ or S, fire with space, and choose a weapon with 1 to 5.
+2. Open http://localhost:3000 and start a game. To try two players, join it from a second browser window.
+3. Fly: turn with ← → or A D, thrust with ↑ or W, brake with ↓ or S, fire with space, and choose a weapon with 1 to 5.
 
 The world has no edges: fly far enough in one direction and you come back to where you started. With `start.cmd`, only your own computer can reach the game.
 
@@ -32,7 +32,7 @@ The world has no edges: fly far enough in one direction and you come back to whe
 
 1. Double-click `start-wifi.cmd` instead, or run `dotnet run --project server -- --wifi`.
 2. If Windows Firewall asks, allow private networks only.
-3. The window shows an address such as `http://192.168.1.20:3000`. Others on the same Wi-Fi open it in their browser.
+3. The window shows an address such as `http://192.168.1.20:3000`. Others on the same Wi-Fi open it in their browser and pick your game. "Game" in the top right corner also has a link straight into the game that you are in.
 
 Anyone on that network can join, so only use it on a network you trust. If the other computer can't connect, check that both are on the same Wi-Fi (not a guest network), that Windows has your Wi-Fi set to Private network, and that Asteroids.Server is allowed for private networks in Windows Firewall.
 
@@ -41,12 +41,12 @@ Anyone on that network can join, so only use it on a network you trust. If the o
 | Folder | What is in it |
 | --- | --- |
 | `server/Game/` | The rules: movement, wrapping, ships. No networking |
-| `server/` | Game loop, connections, and serving the page |
+| `server/` | The list of games, the game loop, connections, and serving the page |
 | `server.tests/` | Tests for the rules |
 | `client/` | The browser part: drawing, keyboard, smoothing |
 | `testcases/` | Examples that the C# and TypeScript wrapping code must both pass |
 
-Speed, turning and drag are constants at the top of `server/Game/Ship.cs`. What makes which sound is in `client/src/sound.ts`, how computer ships fly and how good they are is in `server/Game/ComputerPilot.cs`, prices are in `server/Game/Shop.cs`, weapons in `server/Game/Weapon.cs`, rock sizes, points and how often they leave something in `server/Game/Rock.cs`, and bounce and crash damage in `server/Game/Collisions.cs`.
+World sizes are in `server/Game/WorldSize.cs`. Speed, turning and drag are constants at the top of `server/Game/Ship.cs`. What makes which sound is in `client/src/sound.ts`, how computer ships fly and how good they are is in `server/Game/ComputerPilot.cs`, prices are in `server/Game/Shop.cs`, weapons in `server/Game/Weapon.cs`, rock sizes, points and how often they leave something in `server/Game/Rock.cs`, and bounce and crash damage in `server/Game/Collisions.cs`.
 
 The browser part needs [Node.js](https://nodejs.org) 22.18 or later, but only when you change it:
 

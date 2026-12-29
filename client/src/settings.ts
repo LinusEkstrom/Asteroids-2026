@@ -22,14 +22,41 @@ export function savedSettings(): Settings {
   }
 }
 
-const DIFFICULTIES = ['Easy', 'Moderate', 'Hard'];
+const NAME_KEY = 'asteroids.name';
+
+/** The nickname from this tab, or else the last one in this browser, so that two windows can have different names. */
+export function savedName(): string {
+  return sessionStorage.getItem(NAME_KEY) ?? localStorage.getItem(NAME_KEY) ?? '';
+}
+
+export function saveName(name: string): void {
+  sessionStorage.setItem(NAME_KEY, name);
+  localStorage.setItem(NAME_KEY, name);
+}
+
+/** Lets the server choose the team again, for another game. */
+export function forgetTeam(): void {
+  sessionStorage.removeItem(TEAM_KEY);
+}
+
+export const DIFFICULTIES = ['Easy', 'Moderate', 'Hard'];
 /** Ships in the whole game, as in server/Game/World.cs. */
 const MAX_SHIPS = 8;
 
 export interface SettingsActions {
+  name: (name: string) => void;
   change: (settings: Settings) => void;
   team: (team: number) => void;
   computers: (wanted: { team: number; count: number } | { difficulty: number }) => void;
+}
+
+/** "localhost" means something else on every computer, so others need the network address. */
+export function linkTo(code: string, address: string | null): string {
+  return `${isLocal(location.href) && address ? address : location.origin}/?game=${code}`;
+}
+
+function isLocal(url: string): boolean {
+  return ['localhost', '127.0.0.1', '[::1]'].includes(new URL(url).hostname);
 }
 
 /** The panel for choosing a color, a team and computer ships. */
@@ -40,6 +67,8 @@ export class SettingsPanel {
   private readonly teams: HTMLButtonElement[];
   private readonly computers: { fewer: HTMLButtonElement; count: HTMLElement; more: HTMLButtonElement }[];
   private readonly difficulties: HTMLButtonElement[];
+  private readonly name = document.querySelector<HTMLInputElement>('#name')!;
+  private readonly link = document.querySelector<HTMLInputElement>('#link')!;
   private wanted: number[] = [0, 0];
   private shown = '';
 
@@ -95,6 +124,23 @@ export class SettingsPanel {
       document.querySelector('#computers')!.append(count);
       return { fewer, count, more: add(1, 'One computer ship more') };
     });
+    this.name.value = savedName();
+    this.name.onchange = () => {
+      saveName(this.name.value.trim());
+      actions.name(this.name.value.trim());
+    };
+    this.name.onkeydown = (e) => { if (e.key === 'Enter') this.name.blur(); };
+    const copy = document.querySelector<HTMLButtonElement>('#copy')!;
+    copy.onclick = async () => {
+      // Pages from another computer aren't allowed to use the clipboard directly, but copying a selection works.
+      this.link.select();
+      const copied = await navigator.clipboard?.writeText(this.link.value).then(() => true, () => false) || document.execCommand('copy');
+      copy.textContent = copied ? 'Copied' : 'Press Ctrl+C';
+      setTimeout(() => { copy.textContent = 'Copy'; }, 2000);
+      if (copied) copy.focus();
+      copy.blur();
+    };
+    document.querySelector<HTMLButtonElement>('#leave')!.onclick = () => { location.href = location.pathname; };
     this.addSound(sound);
     this.difficulties = DIFFICULTIES.map((name, i) => {
       const element = button('#difficulty', () => actions.computers({ difficulty: i }));
@@ -147,6 +193,13 @@ export class SettingsPanel {
   show(visible: boolean): void {
     this.panel.hidden = !visible;
     this.toggle.setAttribute('aria-expanded', String(visible));
+  }
+
+  /** Shows the link to this game. */
+  showGame({ code, address }: { code: string; address: string | null }): void {
+    this.name.value = savedName();
+    this.link.value = linkTo(code, address);
+    document.querySelector<HTMLElement>('#link-note')!.hidden = !isLocal(this.link.value);
   }
 
   /** Shows which color and team are yours, and what other players have. */

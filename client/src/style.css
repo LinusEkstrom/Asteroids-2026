@@ -100,3 +100,41 @@ button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 #panel-base u { height: 8px; }
 #panel-players svg { width: 12px; height: 12px; flex: none; }
 #panel-players small { font-size: 12px; font-weight: 400; margin-left: -3px; }
+body:not(.playing) :is(#settings-button, #settings, #help) { display: none; }
+#settings { width: 280px; box-sizing: content-box; }
+#settings label { font: inherit; }
+input[type='text'] { box-sizing: border-box; width: 100%; padding: 8px 10px; font: inherit; color: #fff; background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(140, 165, 215, 0.35); border-radius: 8px; }
+input[type='text']:focus { outline: 2px solid #6ff0c0; outline-offset: 0; }
+#invite { display: flex; gap: 8px; }
+#invite button, #leave { padding: 8px 12px; background: rgba(255, 255, 255, 0.08); border: 0; border-radius: 8px; }
+#link-note { display: block; margin-top: 6px; font-size: 12px; line-height: 1.4; color: #9fb0cc; }
+#link-note[hidden] { display: none; }
+#leave { width: 100%; margin-top: 14px; }
+#panel-players span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#panel-players i { flex: none; }
+#start { position: fixed; inset: 0; overflow-y: auto; padding: 5vh 16px; color: #d7e0ee; font: 15px system-ui, sans-serif; }
+#start[hidden] { display: none; }
+#start h1 { margin: 0; text-align: center; font-size: 52px; font-weight: 800; letter-spacing: 1px; color: #fff; text-shadow: 0 0 28px rgba(88, 200, 255, 0.75); }
+#start p { position: static; min-height: 22px; margin: 6px 0 14px; color: #ffe38a; }
+#start-form { width: 440px; max-width: 100%; margin: 0 auto; padding: 20px 24px 24px; box-sizing: border-box; background: rgba(12, 18, 34, 0.86); border: 1px solid rgba(140, 165, 215, 0.35); border-radius: 14px; }
+#start label { display: block; margin-bottom: 6px; font-weight: 600; }
+#start h2 { margin: 24px 0 10px; font-size: 17px; }
+#start small { font-size: 13px; line-height: 1.45; color: #9fb0cc; }
+#games { max-height: 230px; overflow-y: auto; }
+#games button { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; width: 100%; padding: 10px 14px; text-align: left; background: rgba(255, 255, 255, 0.06); border: 1px solid transparent; border-radius: 8px; }
+#games button + button { margin-top: 6px; }
+#games button:hover:enabled { border-color: #6ff0c0; }
+#games button:disabled { opacity: 0.5; cursor: default; }
+#games b { overflow: hidden; text-overflow: ellipsis; }
+#games span { grid-area: 1 / 2 / 3; align-self: center; font-weight: 600; color: #6ff0c0; }
+.choice { display: grid; grid-template-columns: 120px 1fr; align-items: center; margin-top: 8px; }
+.choice > span { color: #b8c4d6; }
+.choice > div { display: flex; gap: 8px; }
+.choice button { flex: 1; padding: 8px 0; font-weight: 600; background: rgba(255, 255, 255, 0.06); border: 1px solid transparent; border-radius: 8px; }
+.choice button[aria-pressed='true'] { color: #6ff0c0; border-color: #6ff0c0; }
+.choice .stepper button { flex: 0 0 40px; }
+.choice .stepper button:disabled { opacity: 0.35; cursor: default; }
+.stepper { align-items: center; }
+.stepper b { width: 24px; text-align: center; }
+#start-button { width: 100%; margin-top: 20px; padding: 13px 0; font-size: 17px; font-weight: 700; color: #06231a; background: #6ff0c0; border: 0; border-radius: 10px; }
+#start-button:hover { background: #8ff7d2; }

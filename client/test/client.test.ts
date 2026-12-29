@@ -7,6 +7,8 @@ import { relationTo } from '../src/marks.ts';
 import { whyNot } from '../src/panel.ts';
 import { priceOf, refusal } from '../src/shop.ts';
 import { news } from '../src/panel.ts';
+import { describeGame, readChoice } from '../src/start.ts';
+import { nameOf } from '../src/ships.ts';
 import { clock, noteFor } from '../src/render.ts';
 import { outcome } from '../src/results.ts';
 import { listen } from '../src/sound.ts';
@@ -26,7 +28,7 @@ test('delta matches the shared examples', () => {
 
 test('a ship crossing an edge moves the short way between two states', () => {
   const buffer = new StateBuffer({ width: 3200, height: 1800, tickRate: 60 });
-  const ship = { id: 1, color: 0, level: 0, maxHealth: 100, y: 900, angle: 0, thrust: false, brake: false, health: 100, shield: 0, respawnIn: 0, protectedFor: 0, score: 0, coins: 0, weapon: 0, ammunition: [0, 0, 0, 0, 0], side: 0, inBase: false, canShop: false, owned: [0], computer: false };
+  const ship = { id: 1, name: '', color: 0, level: 0, maxHealth: 100, y: 900, angle: 0, thrust: false, brake: false, health: 100, shield: 0, respawnIn: 0, protectedFor: 0, score: 0, coins: 0, weapon: 0, ammunition: [0, 0, 0, 0, 0], side: 0, inBase: false, canShop: false, owned: [0], computer: false };
   buffer.add({ type: 'state', computers: [0, 0], difficulty: 0, tick: 60, ships: [{ ...ship, x: 3190 }], shots: [], beams: [], pickups: [], rocks: [], wave: 0 }, 1000);
   buffer.add({ type: 'state', computers: [0, 0], difficulty: 0, tick: 63, ships: [{ ...ship, x: 20 }], shots: [], beams: [], pickups: [], rocks: [], wave: 0 }, 1050);
   // Drawn 75 ms late: at 1100 ms we are halfway between the two.
@@ -45,7 +47,7 @@ test('a shot is drawn along its path, and not before it was fired', () => {
 });
 
 test('collecting something is announced, but losing it is not', () => {
-  const ship = { id: 1, color: 0, level: 0, x: 0, y: 0, maxHealth: 100, angle: 0, thrust: false, brake: false, health: 100, shield: 0, respawnIn: 0, protectedFor: 0, score: 0, coins: 3, weapon: 0, ammunition: [0, 0, 0, 0, 0], savedHealth: [], savedShield: [], side: 0, inBase: false, canShop: false, owned: [0], computer: false };
+  const ship = { id: 1, name: '', color: 0, level: 0, x: 0, y: 0, maxHealth: 100, angle: 0, thrust: false, brake: false, health: 100, shield: 0, respawnIn: 0, protectedFor: 0, score: 0, coins: 3, weapon: 0, ammunition: [0, 0, 0, 0, 0], savedHealth: [], savedShield: [], side: 0, inBase: false, canShop: false, owned: [0], computer: false };
   assert.equal(news(ship, ship), null);
   assert.equal(news(ship, { ...ship, coins: 28 }), '+25 coins');
   assert.equal(news(ship, { ...ship, coins: 4 }), '+1 coin');
@@ -55,7 +57,7 @@ test('collecting something is announced, but losing it is not', () => {
 });
 
 test('the shop says why something cannot be bought', () => {
-  const ship = { id: 1, color: 0, level: 0, x: 0, y: 0, maxHealth: 100, angle: 0, thrust: false, brake: false, health: 100, shield: 0, respawnIn: 0, protectedFor: 0, score: 0, coins: 60, weapon: 0, ammunition: [0, 0, 0, 0, 0], side: 0, inBase: true, canShop: true, owned: [0], computer: false };
+  const ship = { id: 1, name: '', color: 0, level: 0, x: 0, y: 0, maxHealth: 100, angle: 0, thrust: false, brake: false, health: 100, shield: 0, respawnIn: 0, protectedFor: 0, score: 0, coins: 60, weapon: 0, ammunition: [0, 0, 0, 0, 0], side: 0, inBase: true, canShop: true, owned: [0], computer: false };
   assert.equal(refusal(0, ship, 30), null);
   assert.equal(refusal(0, ship, 61), 'Too few coins');
   assert.equal(refusal(5, ship, 25), 'Not damaged');
@@ -153,4 +155,25 @@ test('every other ship is marked as a teammate or an opponent, whichever team we
   assert.equal(relationTo(1, 0), 'opponent');
   assert.equal(relationTo(1, 1), 'teammate');
   assert.equal(relationTo(0, 1), 'opponent');
+});
+
+test('the last choices for a new game come back, but never nonsense', () => {
+  const usual = { size: 0, difficulty: 0, opponents: 1, teammates: 1 };
+  assert.deepEqual(readChoice(null), usual);
+  assert.deepEqual(readChoice('oops'), usual);
+  assert.deepEqual(readChoice('{"size":2,"difficulty":7,"opponents":3,"teammates":0}'), { size: 2, difficulty: 0, opponents: 3, teammates: 0 });
+  assert.deepEqual(readChoice('{"opponents":5,"teammates":5}'), { ...usual, opponents: 5, teammates: 2 });
+});
+
+test('a game in the list says who started it and what it is like', () => {
+  const game = { code: 'BCDF', host: 'Ann', size: 1, difficulty: 2, players: 1, computers: 2, maxPlayers: 8 };
+  assert.deepEqual(describeGame(game), { title: "Ann's game", details: 'Medium world · Hard · 1 player · 2 computer ships' });
+  assert.deepEqual(describeGame({ ...game, host: '', computers: 0 }), { title: 'Game BCDF', details: 'Medium world · Hard · 1 player' });
+});
+
+test('players are called by their nickname, or else by their color', () => {
+  const ship = { id: 1, name: '', color: 0, computer: false };
+  assert.equal(nameOf(ship, 1), 'Blue (you)');
+  assert.equal(nameOf({ ...ship, name: 'Ann' }, 2), 'Ann');
+  assert.equal(nameOf({ ...ship, computer: true }, 2), 'Blue (computer)');
 });

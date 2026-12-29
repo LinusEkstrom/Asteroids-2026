@@ -23,6 +23,7 @@ export function listenToKeyboard(onChange: (input: Input) => void, onNumber: (nu
   };
 
   addEventListener('keydown', (e) => {
+    if (e.target instanceof HTMLInputElement && e.target.type === 'text') return; // Typing a name.
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const number = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);
     if (number && !e.repeat) onNumber(Number(number[1]));

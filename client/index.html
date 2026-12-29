@@ -33,6 +33,11 @@
     <p id="notice" role="status"></p>
     <button id="settings-button" type="button" aria-expanded="false" aria-controls="settings">Game</button>
     <section id="settings" aria-label="Game" hidden>
+      <h2>Link to this game</h2>
+      <div id="invite"><input id="link" type="text" readonly aria-label="Link to this game" /><button id="copy" type="button">Copy</button></div>
+      <small id="link-note" hidden>Works on this computer. To play with others at home, start the game with start-wifi.cmd.</small>
+      <h2><label for="name">Your name</label></h2>
+      <input id="name" type="text" maxlength="16" autocomplete="off" spellcheck="false" placeholder="The color of your ship" />
       <h2>Team</h2>
       <div id="teams"></div>
       <h2>Color</h2>
@@ -47,6 +52,7 @@
       </div>
       <div id="tracks" role="group" aria-label="Music"></div>
       <button id="mute" type="button"></button>
+      <button id="leave" type="button">Leave this game</button>
     </section>
     <section id="shop" aria-label="Shop" hidden>
       <button id="shop-close" type="button" title="Close (B)" aria-label="Close (B)">×</button>
@@ -64,6 +70,22 @@
       <button id="results-ready" type="button"></button>
       <div id="results-next"></div>
     </section>
+    <main id="start" hidden>
+      <h1>Asteroids</h1>
+      <p id="start-message" role="status"></p>
+      <form id="start-form">
+        <label for="start-name">Your name</label>
+        <input id="start-name" type="text" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Optional" />
+        <h2>Join a game</h2>
+        <div id="games"></div>
+        <h2>Start a new game</h2>
+        <div class="choice"><span>World</span><div id="start-size" role="group" aria-label="World size"></div></div>
+        <div class="choice"><span>Computer ships</span><div id="start-difficulty" role="group" aria-label="How good computer ships are"></div></div>
+        <div class="choice"><span>Against you</span><div id="start-opponents" class="stepper"></div></div>
+        <div class="choice"><span>On your team</span><div id="start-teammates" class="stepper"></div></div>
+        <button id="start-button" type="submit">Start the game</button>
+      </form>
+    </main>
     <p id="help">Turn with ← → or A D. Thrust with ↑ or W. Brake with ↓ or S. Fire with space. Weapons 1 to 5. Use saved health Q, shield E. Panel P. Sound M. Shop: stop in your base and press B.</p>
     <script type="module" src="/src/main.ts"></script>
   </body>
