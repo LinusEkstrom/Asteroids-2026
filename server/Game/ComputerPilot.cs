@@ -163,8 +163,10 @@ public sealed class ComputerPilot(Ship ship, Random random)
         if (Dodge(world, target) is { } dodge) return dodge;
         if (!Ship.InBase && DodgeStrike(world, skill) is { } aside) return aside;
 
-        var pickup = world.Pickups.Where(p => p.Age < Pickup.Lifetime - 3 && p.IsUsefulTo(Ship)).MinBy(p => Distance(world, p.X, p.Y));
-        if (pickup is not null && Distance(world, pickup.X, pickup.Y) < (threatened ? 150 : 420))
+        // The better it is, the longer the way that is worth it.
+        double Sight(Pickup p) => threatened ? 150 : 420 + 200 * (int)p.Level;
+        var pickup = world.Pickups.Where(p => p.Age < Pickup.Lifetime - 3 && p.IsUsefulTo(Ship) && Distance(world, p.X, p.Y) < Sight(p)).MinBy(p => Distance(world, p.X, p.Y) / Sight(p));
+        if (pickup is not null)
             return FlyTowards(world, pickup.X, pickup.Y, Math.Min(skill.Speed, 60 + Distance(world, pickup.X, pickup.Y)));
 
         // Two ships that end up side by side would only turn around each other, so fly off a bit and come back shooting.

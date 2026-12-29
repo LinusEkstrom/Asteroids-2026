@@ -3,7 +3,7 @@ namespace Asteroids.Server.Game;
 public enum MonsterKind { Worm, Moth, Ray, Kraken }
 
 /// <summary>What everyone can earn by destroying a monster.</summary>
-public sealed record MonsterReward(int Experience, int Score, int Coins, bool PowerUp);
+public sealed record MonsterReward(int Experience, int Score, int Coins, params IReadOnlyList<DropLevel> Loot);
 
 /// <summary>How dangerous monsters are for each difficulty.</summary>
 /// <param name="Damage">Compared to hard.</param>
@@ -213,7 +213,7 @@ public sealed class Worm : Monster
     }
 
     public override MonsterKind Kind => MonsterKind.Worm;
-    public override MonsterReward Reward => new(Experience: 100, Score: 200, Coins: 50, PowerUp: true);
+    public override MonsterReward Reward => new(Experience: 100, Score: 200, Coins: 50, DropLevel.Good);
     public override IReadOnlyList<MonsterPart> Parts => _parts;
 
     protected override void Move(World world, MonsterSkill skill, double seconds, Random random)

@@ -19,7 +19,37 @@ export function drawPickup(ctx: CanvasRenderingContext2D, pickup: PickupState, n
   const left = LIFETIME - pickup.age;
   ctx.globalAlpha = left < 4 && Math.sin(now / 70) < 0 ? 0.25 : 1;
   if (pickup.kind === 0) drawCoin(ctx, pickup, now);
-  else drawPowerUp(ctx, PICKUPS[pickup.kind] ?? PICKUPS[0]!, pickup.value, now + pickup.id * 300);
+  else drawLevel(ctx, pickup.level, now + pickup.id * 300);
+  if (pickup.kind !== 0) drawPowerUp(ctx, PICKUPS[pickup.kind] ?? PICKUPS[0]!, pickup.value, now + pickup.id * 300);
+}
+
+/** What lies behind a power-up: nothing for a common one, a blue ring for a good one, and turning golden rays for a rare one. */
+function drawLevel(ctx: CanvasRenderingContext2D, level: number, now: number): void {
+  if (level === 0) return;
+  ctx.save();
+  if (level === 2) {
+    glow(ctx, '#ffd65c', 86 + 8 * Math.sin(now / 300));
+    ctx.rotate(now / 1600);
+    for (let i = 0; i < 10; i++) {
+      const long = i % 2 === 0 ? 66 : 48;
+      const ray = ctx.createLinearGradient(18, 0, long, 0);
+      ray.addColorStop(0, 'rgba(255, 226, 130, 0.75)');
+      ray.addColorStop(1, 'rgba(255, 200, 60, 0)');
+      ctx.fillStyle = ray;
+      ctx.beginPath();
+      ctx.moveTo(16, -5);
+      ctx.lineTo(long, 0);
+      ctx.lineTo(16, 5);
+      ctx.fill();
+      ctx.rotate(Math.PI / 5);
+    }
+  } else glow(ctx, '#9fd4ff', 58 + 5 * Math.sin(now / 300));
+  ctx.strokeStyle = level === 2 ? '#ffe49a' : '#b9e0ff';
+  ctx.lineWidth = level === 2 ? 2.5 : 2;
+  ctx.beginPath();
+  ctx.arc(0, 0, 32 + 1.5 * Math.sin(now / 200), 0, 2 * Math.PI);
+  ctx.stroke();
+  ctx.restore();
 }
 
 function glow(ctx: CanvasRenderingContext2D, color: string, radius: number): void {
@@ -50,8 +80,7 @@ function drawCoin(ctx: CanvasRenderingContext2D, { id, value }: PickupState, now
 }
 
 function drawPowerUp(ctx: CanvasRenderingContext2D, { color, sign }: { color: string; sign: string }, value: number, now: number): void {
-  // Shields and repairs come in three sizes, so that you can see from afar which ones are worth a detour.
-  const size = value >= 100 ? 1.5 : value >= 50 ? 1.2 : value > 0 ? 0.95 : 1;
+  const size = value >= 100 ? 1.3 : value >= 50 ? 1.15 : value > 0 ? 0.95 : 1;
   ctx.scale(size, size);
   glow(ctx, color, (value >= 100 ? 46 : 38) + 5 * Math.sin(now / 250));
   ctx.fillStyle = '#111830e6';

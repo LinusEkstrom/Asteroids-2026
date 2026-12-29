@@ -12,7 +12,7 @@ export const ITEMS: { name: string; what: string; level?: number; part?: 'base' 
   { name: 'Fighter', what: '150 health', level: 1 },
   { name: 'Cruiser', what: '200 health', level: 2 },
   { name: 'Base shield', what: '+50% in 30 s', part: 'base', key: 'Q' },
-  { name: 'Heal base', what: '+20% in 30 s', part: 'base', key: 'W' },
+  { name: 'Repair base', what: '+20% in 30 s', part: 'base', key: 'W' },
   { name: 'Heavy shots', what: '10 shots', part: 'starters' },
   { name: 'Short laser', what: '3 beams', part: 'starters' },
   { name: 'Small shield', what: '+20 shield', part: 'starters' },
@@ -47,8 +47,8 @@ export function refusal(item: number, own: ShipState, price: number, home: BaseC
     if (!home) return 'Too late';
     if (name === 'Base shield' && home.shield + home.shieldComing >= home.maxShield) return 'Full';
     if (name === 'Better gun' && home.gun.nextPrice === null) return 'Best gun';
-    if (name === 'Heal base' && home.healing > 0) return 'Healing';
-    if (name === 'Heal base' && home.health >= home.maxHealth) return 'Not damaged';
+    if (name === 'Repair base' && home.healing > 0) return 'Repairing';
+    if (name === 'Repair base' && home.health >= home.maxHealth) return 'Not damaged';
   }
   if (level !== undefined && own.owned.includes(level)) return own.level === level ? 'Flying it' : null;
   if ((name === 'Shield' || name === 'Small shield') && own.shield >= MAX_SHIELD) return 'Full';

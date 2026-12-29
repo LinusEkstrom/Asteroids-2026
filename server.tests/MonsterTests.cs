@@ -211,6 +211,9 @@ public class MonsterTests
         kraken.TakeDamage(5000, null); // A base gun finishes it.
         _world.Step(Tick);
         Assert.Equal((before.Item1 + 50, before.Item2 + 50, before.Item3), (_ship.Coins, friend.Coins, opponent.Coins));
+        Assert.Equal(100, _world.Pickups.Where(p => p.Kind == PickupKind.Coin).Sum(p => p.Value));
+        var powerUps = _world.Pickups.Where(p => p.Kind != PickupKind.Coin).ToList();
+        Assert.Equal((2, 3), (powerUps.Count(p => p.Level == DropLevel.Rare), powerUps.Count(p => p.Level == DropLevel.Good)));
         var home = _world.Bases[1];
         home.Vulnerable = true;
         var shield = home.Shield;

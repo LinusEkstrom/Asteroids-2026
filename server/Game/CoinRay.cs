@@ -38,7 +38,7 @@ public sealed class CoinRay : Monster
     }
 
     public override MonsterKind Kind => MonsterKind.Ray;
-    public override MonsterReward Reward => new(Experience: 80, Score: 150, Coins: 25 + _eaten, PowerUp: false);
+    public override MonsterReward Reward => new(Experience: 80, Score: 150, Coins: 25 + _eaten, DropLevel.Good);
     public override IReadOnlyList<MonsterPart> Parts => _parts;
     public override IReadOnlyList<Ember> Trail => _trail;
 

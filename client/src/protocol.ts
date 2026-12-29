@@ -43,7 +43,7 @@ export interface ShotState { kind: number; color: number; x: number; y: number; 
 /** A laser beam. x and y are where it starts. */
 export interface BeamState { color: number; x: number; y: number; angle: number; length: number; age: number }
 /** kind counts as PICKUPS in pickups.ts does, and value is what a coin is worth. */
-export interface PickupState { id: number; kind: number; value: number; x: number; y: number; vx: number; vy: number; age: number }
+export interface PickupState { id: number; kind: number; value: number; x: number; y: number; vx: number; vy: number; age: number; /** 0 is common, 1 good and 2 rare. */ level: number }
 /** size goes from 0, huge, to 3, tiny. */
 export interface RockState { id: number; size: number; x: number; y: number; vx: number; vy: number; age: number; health: number; /** By Flint, and dangerous to his opponents. */ thrown: boolean; /** How much light shines out of it, from 0 to 1. There is a monster inside then. */ glow: number; /** The kind of that monster. */ inside: number }
 export interface ShipState {

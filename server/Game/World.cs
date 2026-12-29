@@ -859,6 +859,11 @@ public sealed class World(double width, double height, Random? random = null, Ma
                 Teach(killer, reward.Experience);
                 if (monster is StarKraken) RewardTeam(killer.Side);
             }
+            if (monster is StarKraken)
+            {
+                Burst(monster, reward);
+                continue;
+            }
             // The coins lie along its body.
             for (var (left, i) = (reward.Coins, 0); left > 0; i++)
             {
@@ -867,11 +872,22 @@ public sealed class World(double width, double height, Random? random = null, Ma
                 var part = monster.Parts[i * 2 % monster.Parts.Count];
                 Drop(PickupKind.Coin, value, part.X, part.Y);
             }
-            if (!reward.PowerUp) continue;
-            var (kind, amount) = Pickup.PowerUp(random, Wave);
-            Drop(kind, amount, monster.X, monster.Y);
+            foreach (var (kind, amount) in Pickup.Loot(reward.Loot, random)) Drop(kind, amount, monster.X, monster.Y);
         }
         _monsters.RemoveAll(m => !m.Alive);
+
+        // Two rings that spread out: power-ups inside, and coins around them.
+        void Burst(Monster from, MonsterReward reward)
+        {
+            var loot = Pickup.Loot(reward.Loot, random).ToList();
+            for (var i = 0; i < loot.Count; i++) Fling(loot[i].Kind, loot[i].Value, from, 2 * Math.PI * i / loot.Count, 60);
+            var coins = reward.Coins / 10;
+            for (var i = 0; i < coins; i++) Fling(PickupKind.Coin, 10, from, 2 * Math.PI * (i + 0.5) / coins, 130);
+        }
+
+        void Fling(PickupKind kind, int value, Monster from, double angle, double away) =>
+            _pickups.Add(new Pickup(_nextPickupId++, kind, value, WrapMath.Wrap(from.X + Math.Cos(angle) * away, Width), WrapMath.Wrap(from.Y + Math.Sin(angle) * away, Height),
+                Math.Cos(angle) * 14, Math.Sin(angle) * 14));
 
         void Drop(PickupKind kind, int value, double x, double y)
         {

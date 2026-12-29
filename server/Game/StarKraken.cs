@@ -46,7 +46,7 @@ public sealed class StarKraken : Monster
     }
 
     public override MonsterKind Kind => MonsterKind.Kraken;
-    public override MonsterReward Reward => new(Experience: 300, Score: 500, Coins: 0, PowerUp: true);
+    public override MonsterReward Reward => new(Experience: 300, Score: 500, Coins: 100, DropLevel.Rare, DropLevel.Rare, DropLevel.Good, DropLevel.Good, DropLevel.Good);
     public override IReadOnlyList<MonsterPart> Parts => _parts;
     public override IReadOnlyList<Strike> Strikes => _strikes;
     public override double WakesIn => Math.Max(0, Sleeps - Age);

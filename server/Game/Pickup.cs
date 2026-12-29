@@ -2,6 +2,9 @@ namespace Asteroids.Server.Game;
 
 public enum PickupKind { Coin, Heavy, ShortLaser, LongLaser, ClusterBomb, Shield, Repair }
 
+/// <summary>How good a power-up is.</summary>
+public enum DropLevel { Common, Good, Rare }
+
 /// <summary>A coin or power-up drifting in space, for the first ship that flies over it.</summary>
 /// <param name="value">What a coin is worth, or how much shield or health it gives.</param>
 public sealed class Pickup(int id, PickupKind kind, int value, double x, double y, double velocityX, double velocityY)
@@ -12,6 +15,13 @@ public sealed class Pickup(int id, PickupKind kind, int value, double x, double 
     public int Id { get; } = id;
     public PickupKind Kind { get; } = kind;
     public int Value { get; } = value;
+    public DropLevel Level { get; } = kind switch
+    {
+        PickupKind.LongLaser => DropLevel.Good,
+        PickupKind.ClusterBomb => DropLevel.Rare,
+        PickupKind.Shield or PickupKind.Repair => value >= 100 ? DropLevel.Rare : value >= 50 ? DropLevel.Good : DropLevel.Common,
+        _ => DropLevel.Common,
+    };
     public double X { get; private set; } = x;
     public double Y { get; private set; } = y;
     public double VelocityX { get; private set; } = velocityX;
@@ -81,24 +91,38 @@ public sealed class Pickup(int id, PickupKind kind, int value, double x, double 
     }
 
     /// <summary>A power-up that suits the wave.</summary>
-    public static (PickupKind Kind, int Value) PowerUp(Random random, int wave)
+    private static (PickupKind Kind, int Value) PowerUp(Random random, int wave) => PowerUp(random, Pick(Levels, random, wave));
+
+    /// <summary>Any power-up of a level.</summary>
+    public static (PickupKind Kind, int Value) PowerUp(Random random, DropLevel level) => Pick(PowerUps[(int)level], random, 1);
+
+    /// <summary>What a monster leaves, one for each level. No two are the same as long as there are others of that level.</summary>
+    public static IEnumerable<(PickupKind Kind, int Value)> Loot(IEnumerable<DropLevel> levels, Random random)
     {
-        var kind = Pick(PowerUps, random, wave);
-        return (kind, kind is PickupKind.Shield or PickupKind.Repair ? Pick(Amounts, random, wave) : 0);
+        var left = PowerUps.Select(all => all.ToList()).ToArray();
+        foreach (var level in levels)
+        {
+            var choices = left[(int)level];
+            if (choices.Count == 0) choices.AddRange(PowerUps[(int)level]);
+            var chosen = Pick([.. choices], random, 1);
+            choices.RemoveAll(c => c.Thing == chosen);
+            yield return chosen;
+        }
     }
 
     /// <summary>The wave from which drops don't get any better.</summary>
     private const int BestWave = 9;
 
-    // How likely each is, compared to the others, in the first wave and from BestWave on. It changes evenly in between.
-    private static readonly (PickupKind Kind, double First, double Best)[] PowerUps =
-    [
-        (PickupKind.Heavy, 4, 1), (PickupKind.ShortLaser, 2, 2), (PickupKind.LongLaser, 0, 3), (PickupKind.ClusterBomb, 0, 2),
-        (PickupKind.Shield, 2, 3), (PickupKind.Repair, 2, 3),
-    ];
+    // How likely each level is, compared to the others, in the first wave and from BestWave on. It changes evenly in between.
+    private static readonly (DropLevel Thing, double First, double Best)[] Levels = [(DropLevel.Common, 1, 0.3), (DropLevel.Good, 0, 0.4), (DropLevel.Rare, 0, 0.3)];
 
-    /// <summary>How much shield or health a pickup gives.</summary>
-    private static readonly (int Amount, double First, double Best)[] Amounts = [(25, 10, 2), (50, 0, 4), (100, 0, 4)];
+    // What each level has, and how likely it is.
+    private static readonly ((PickupKind Kind, int Value) Thing, double First, double Best)[][] PowerUps =
+    [
+        [((PickupKind.Heavy, 0), 3, 3), ((PickupKind.ShortLaser, 0), 2, 2), ((PickupKind.Shield, 25), 2, 2), ((PickupKind.Repair, 25), 2, 2)],
+        [((PickupKind.LongLaser, 0), 2, 2), ((PickupKind.Shield, 50), 1, 1), ((PickupKind.Repair, 50), 1, 1)],
+        [((PickupKind.ClusterBomb, 0), 2, 2), ((PickupKind.Shield, 100), 1, 1), ((PickupKind.Repair, 100), 1, 1)],
+    ];
 
     private static T Pick<T>((T Thing, double First, double Best)[] choices, Random random, int wave)
     {

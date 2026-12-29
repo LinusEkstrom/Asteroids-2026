@@ -145,7 +145,7 @@ test('things for the base are refused when they are no use or not for sale', () 
   assert.equal(refusal(8, own, 60, { ...home, shield: 1400, shieldComing: 500 }), null);
   assert.equal(refusal(8, own, 60, { ...home, shield: 1500, shieldComing: 500 }), 'Full');
   assert.equal(refusal(9, own, 75, home), null);
-  assert.equal(refusal(9, own, 75, { ...home, healing: 200 }), 'Healing');
+  assert.equal(refusal(9, own, 75, { ...home, healing: 200 }), 'Repairing');
   assert.equal(refusal(9, own, 75, null), 'Too late');
   assert.equal(refusal(10, own, 10, home), 'Too late');
   assert.equal(priceOf(13, own, [], { ...home, gun: { ...home.gun, level: 2, nextPrice: 200 } }), 200);
@@ -247,7 +247,7 @@ test('a ship smokes when it is damaged and burns when little health is left', ()
 });
 
 test('Q, W and E buy for the base', () => {
-  assert.deepEqual(['Q', 'W', 'E'].map((key) => ITEMS.find((item) => item.key === key)?.name), ['Base shield', 'Heal base', 'Better gun']);
+  assert.deepEqual(['Q', 'W', 'E'].map((key) => ITEMS.find((item) => item.key === key)?.name), ['Base shield', 'Repair base', 'Better gun']);
 });
 
 test('every part of a worm crosses an edge the short way, and new parts just appear', () => {

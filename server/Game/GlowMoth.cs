@@ -26,7 +26,7 @@ public sealed class GlowMoth : Monster
     }
 
     public override MonsterKind Kind => MonsterKind.Moth;
-    public override MonsterReward Reward => new(Experience: 10, Score: 20, Coins: 5, PowerUp: false);
+    public override MonsterReward Reward => new(Experience: 10, Score: 20, Coins: 5);
     public override IReadOnlyList<MonsterPart> Parts => _parts;
 
     protected override void Move(World world, MonsterSkill skill, double seconds, Random random)

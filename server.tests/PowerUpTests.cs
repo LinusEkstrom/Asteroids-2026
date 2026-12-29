@@ -224,6 +224,18 @@ public class PowerUpTests
     }
 
     [Fact]
+    public void Loot_has_the_wanted_levels_and_varies()
+    {
+        for (var seed = 0; seed < 50; seed++)
+        {
+            DropLevel[] levels = [DropLevel.Rare, DropLevel.Rare, DropLevel.Good, DropLevel.Good, DropLevel.Good];
+            var loot = Pickup.Loot(levels, new Random(seed)).ToList();
+            Assert.Equal(levels, loot.Select(l => new Pickup(1, l.Kind, l.Value, 0, 0, 0, 0).Level));
+            Assert.Equal(5, loot.Distinct().Count());
+        }
+    }
+
+    [Fact]
     public void Health_and_shield_that_do_not_fit_are_saved_for_later()
     {
         Assert.True(Make(PickupKind.Repair, 50).GiveTo(_shooter)); // Not damaged.
