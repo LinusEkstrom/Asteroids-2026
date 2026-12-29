@@ -84,6 +84,13 @@ public sealed class GameHost(ILogger<GameHost> logger, MatchRules rules) : Backg
         lock (_lock) _world.Buy(player.Ship, item);
     }
 
+    /// <summary>Uses a saved shield or health pickup.</summary>
+    public void UseSaved(Player player, PickupKind kind)
+    {
+        lock (_lock)
+            if (_world.Phase != MatchPhase.Results) player.Ship.UseSaved(kind);
+    }
+
     public void SetReady(Player player)
     {
         lock (_lock) player.Ship.Ready = true;
@@ -132,7 +139,7 @@ public sealed class GameHost(ILogger<GameHost> logger, MatchRules rules) : Backg
             Math.Round(s.Health, 1), s.MaxHealth, Math.Round(s.Shield, 1), Math.Round(s.RespawnIn, 2), Math.Round(s.ProtectedFor, 2),
             s.Score, s.Coins, s.Weapon, s.Ammunition,
             s.Side, s.InBase, s.CanShop, s.Owned, world.IsComputer(s),
-            Math.Round(s.DamageDone), s.Kills, s.CanBuyStarters, s.Ready))],
+            Math.Round(s.DamageDone), s.Kills, s.CanBuyStarters, s.Ready, s.SavedHealth, s.SavedShield))],
         [.. world.Shots.Select(s => new ShotState(s.Kind, s.Color, Math.Round(s.X, 2), Math.Round(s.Y, 2),
             Math.Round(s.VelocityX, 1), Math.Round(s.VelocityY, 1), Math.Round(s.Age, 3)))],
         [.. world.Beams.Select(b => new BeamState(b.Color, Math.Round(b.X, 2), Math.Round(b.Y, 2), Math.Round(b.Angle, 4), b.Length, Math.Round(b.Age, 3)))],

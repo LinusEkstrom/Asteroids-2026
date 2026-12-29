@@ -48,6 +48,8 @@ export interface ShipState {
   canBuyStarters: boolean;
   /** Wants to skip the rest of the results. */
   ready: boolean;
+  /** Pickups kept for later, by how much they give, from small to large. */
+  savedHealth: number[]; savedShield: number[];
 }
 export interface Input { left: boolean; right: boolean; thrust: boolean; brake: boolean; fire: boolean }
 /** Sent as { type: 'settings' }. null leaves the choice to the server, which also refuses a color that is taken. */

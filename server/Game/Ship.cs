@@ -88,6 +88,7 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
     public void Reset(int coins)
     {
         Array.Clear(_ammunition);
+        LoseSaved();
         _owned.Clear();
         _owned.Add(0);
         SetLevel(0);
@@ -113,6 +114,60 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
     public void AddShield(double amount) => Shield = Math.Min(MaxShield, Shield + amount);
     public void Heal(double amount) => Health = Math.Min(MaxHealth, Health + amount);
     public void Repair() => Health = MaxHealth;
+
+    public const int MaxSaved = 3; // of each kind
+
+    /// <summary>Health and shield pickups kept for later, from small to large.</summary>
+    public IReadOnlyList<int> SavedHealth => _savedHealth;
+    public IReadOnlyList<int> SavedShield => _savedShield;
+    private readonly List<int> _savedHealth = [];
+    private readonly List<int> _savedShield = [];
+
+    private double MissingHealth => MaxHealth - Health;
+    private double MissingShield => MaxShield - Shield;
+
+    /// <summary>
+    /// Uses a health or shield pickup at once if all of it fits, and otherwise saves it.
+    /// With no room left to save it, it is used for whatever it gives. Returns false when it gives nothing.
+    /// </summary>
+    public bool TakeOrSave(PickupKind kind, int amount)
+    {
+        var (missing, saved) = kind == PickupKind.Shield ? (MissingShield, _savedShield) : (MissingHealth, _savedHealth);
+        if (amount > missing && saved.Count < MaxSaved)
+        {
+            saved.Add(amount);
+            saved.Sort();
+            return true;
+        }
+        if (missing <= 0) return false;
+        Give(kind, amount);
+        return true;
+    }
+
+    /// <summary>Uses the largest saved one that fits, or else the smallest, so that as little as possible is wasted.</summary>
+    public bool UseSaved(PickupKind kind)
+    {
+        if (kind is not (PickupKind.Shield or PickupKind.Repair) || !Alive) return false;
+        var (missing, saved) = kind == PickupKind.Shield ? (MissingShield, _savedShield) : (MissingHealth, _savedHealth);
+        if (saved.Count == 0 || missing <= 0) return false;
+        var index = Math.Max(0, saved.FindLastIndex(amount => amount <= missing));
+        var chosen = saved[index];
+        saved.RemoveAt(index);
+        Give(kind, chosen);
+        return true;
+    }
+
+    private void Give(PickupKind kind, int amount)
+    {
+        if (kind == PickupKind.Shield) AddShield(amount);
+        else Heal(amount);
+    }
+
+    private void LoseSaved()
+    {
+        _savedHealth.Clear();
+        _savedShield.Clear();
+    }
 
     public bool Alive => Health > 0;
 
@@ -150,8 +205,9 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
         Shield = 0;
         VelocityX = VelocityY = 0;
         JustDestroyed = true;
-        // The extra weapons are lost with the ship.
+        // The extra weapons and what was saved are lost with the ship.
         Array.Clear(_ammunition);
+        LoseSaved();
         Weapon = Weapon.Basic;
         if (by is null || by == this) return;
         by.Score += Points;

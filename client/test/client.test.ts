@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { StateBuffer } from '../src/interpolation.ts';
+import { whyNot } from '../src/panel.ts';
 import { priceOf, refusal } from '../src/shop.ts';
 import { news } from '../src/panel.ts';
 import { clock, noteFor } from '../src/render.ts';
@@ -43,7 +44,7 @@ test('a shot is drawn along its path, and not before it was fired', () => {
 });
 
 test('collecting something is announced, but losing it is not', () => {
-  const ship = { id: 1, color: 0, level: 0, x: 0, y: 0, maxHealth: 100, angle: 0, thrust: false, brake: false, health: 100, shield: 0, respawnIn: 0, protectedFor: 0, score: 0, coins: 3, weapon: 0, ammunition: [0, 0, 0, 0, 0], side: 0, inBase: false, canShop: false, owned: [0], computer: false };
+  const ship = { id: 1, color: 0, level: 0, x: 0, y: 0, maxHealth: 100, angle: 0, thrust: false, brake: false, health: 100, shield: 0, respawnIn: 0, protectedFor: 0, score: 0, coins: 3, weapon: 0, ammunition: [0, 0, 0, 0, 0], savedHealth: [], savedShield: [], side: 0, inBase: false, canShop: false, owned: [0], computer: false };
   assert.equal(news(ship, ship), null);
   assert.equal(news(ship, { ...ship, coins: 28 }), '+25 coins');
   assert.equal(news(ship, { ...ship, coins: 4 }), '+1 coin');
@@ -82,7 +83,7 @@ test('every window shape is filled and shows equally much of the world', () => {
 
 test('sounds follow from what changed between two states', () => {
   const world = { width: 3200, height: 1800, tickRate: 60 };
-  const own = { id: 1, color: 0, level: 0, x: 100, y: 0, maxHealth: 100, angle: 0, thrust: false, brake: false, health: 100, shield: 0, respawnIn: 0, protectedFor: 0, score: 0, coins: 60, weapon: 0, ammunition: [0, 0, 0, 0, 0], side: 0, inBase: false, canShop: false, owned: [0], computer: false, damage: 0, kills: 0, canBuyStarters: false, ready: false };
+  const own = { id: 1, color: 0, level: 0, x: 100, y: 0, maxHealth: 100, angle: 0, thrust: false, brake: false, health: 100, shield: 0, respawnIn: 0, protectedFor: 0, score: 0, coins: 60, weapon: 0, ammunition: [0, 0, 0, 0, 0], side: 0, inBase: false, canShop: false, owned: [0], computer: false, damage: 0, kills: 0, canBuyStarters: false, ready: false, savedHealth: [], savedShield: [] };
   const base = { health: 3000, maxHealth: 3000, shield: 1000, startShield: 1000, maxShield: 2000, healing: 0 };
   const match = { number: 1, phase: 1, left: 100, baseSafeFor: 0, baseSales: true, winner: null, onlySide: null };
   const state = { type: 'state' as const, tick: 60, wave: 1, nextWaveIn: 60, match, bases: [base, base], computers: [0, 0], difficulty: 0, ships: [own], shots: [], beams: [], rocks: [], pickups: [] };
@@ -100,6 +101,7 @@ test('sounds follow from what changed between two states', () => {
   assert.equal(names({ ships: [{ ...own, shield: 10 }] }, { ships: [{ ...own, health: 90 }] }), 'shieldDown,hit');
   assert.equal(names({}, { ships: [{ ...own, health: 0 }] }), 'shipExplode');
   assert.equal(names({ ships: [{ ...own, health: 0 }] }, { ships: [{ ...own, inBase: true }] }), '');
+  assert.equal(names({}, { ships: [{ ...own, savedHealth: [50] }] }), 'powerUp');
   assert.equal(names({}, { bases: [{ ...base, shield: 990 }, base] }), 'baseHit');
   assert.equal(names({}, { bases: [base, { ...base, shield: 990 }] }), '');
   assert.equal(names({}, { bases: [base, { ...base, health: 0 }], match: { ...match, phase: 2, winner: 0 } }), 'baseExplode,matchWon');
@@ -130,4 +132,13 @@ test('things for the base are refused when they are no use or not for sale', () 
   assert.equal(refusal(9, own, 75, null), 'Too late');
   assert.equal(refusal(10, own, 10, home), 'Too late');
   assert.equal(refusal(10, { ...own, canBuyStarters: true }, 10, home), null);
+});
+
+test('saved pickups say what to press, and why they cannot be used', () => {
+  const own = { health: 100, maxHealth: 100, shield: 0, coins: 0, ammunition: [0, 0, 0, 0, 0], savedHealth: [25], savedShield: [] } as unknown as Parameters<typeof whyNot>[1];
+  assert.equal(news(own, { ...own, savedHealth: [25, 50] }), 'Saved 50 health. Press Q to use it');
+  assert.equal(news(own, { ...own, savedShield: [100] }), 'Saved 100 shield. Press E to use it');
+  assert.equal(whyNot('health', own), 'Your health is already full');
+  assert.equal(whyNot('health', { ...own, health: 90 }), null);
+  assert.equal(whyNot('shield', own), 'You have no shield saved');
 });

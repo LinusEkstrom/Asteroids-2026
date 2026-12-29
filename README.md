@@ -10,7 +10,7 @@ A multiplayer Asteroids game for the browser with a C# server. So far: up to 8 s
 | 4 | Long laser, reaches further and hurts more | 10 beams |
 | 5 | Cluster bomb, bursts into 12 fragments | 3 bombs |
 
-Other power-ups give you 25, 50 or 100 shield or health, up to your ship's maximum. The first waves only drop small ones and simple weapons, and later waves drop better ones. P or a click makes the stats panel smaller. 
+Other power-ups give you 25, 50 or 100 shield or health, up to your ship's maximum. If it doesn't all fit, it is saved, up to three of each. Q uses saved health and E saved shield, and they are lost with the ship. The first waves only drop small ones and simple weapons, and later waves drop better ones. P or a click makes the stats panel smaller. 
 
 There are two teams, the Comets and the Meteors. New players join the smaller one, and "Game" in the top right corner changes it. Teammates can't hurt each other, so put everyone in one team to play together against the rocks.
 

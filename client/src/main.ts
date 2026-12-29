@@ -1,6 +1,6 @@
 import { StateBuffer } from './interpolation.ts';
 import { listenToKeyboard } from './keyboard.ts';
-import { Panel } from './panel.ts';
+import { Panel, SAVED_KINDS, type SavedKind, whyNot } from './panel.ts';
 import type { Input, MatchState, Settings, ShipState, State, Welcome } from './protocol.ts';
 import { clock, Renderer } from './render.ts';
 import { Results } from './results.ts';
@@ -106,6 +106,17 @@ function selectWeapon(weapon: number): void {
   send({ type: 'weapon', weapon });
 }
 
+/** Uses a saved pickup, or says why not. */
+function useSaved(kind: SavedKind): void {
+  const own = game?.state?.ships.find((s) => s.id === game?.id);
+  if (!own) return;
+  const no = whyNot(kind, own);
+  if (no) {
+    panel.say(no);
+    sound.play('refused');
+  } else send({ type: 'use', item: SAVED_KINDS[kind].item });
+}
+
 function sendSettings(settings: Settings): void {
   send({ type: 'settings', ...settings });
 }
@@ -116,7 +127,7 @@ const settingsPanel = new SettingsPanel({
   team: (team) => send({ type: 'team', team }),
   computers: (wanted) => send({ type: 'computers', ...wanted }),
 }, sound);
-const panel = new Panel(selectWeapon);
+const panel = new Panel(selectWeapon, useSaved);
 const results = new Results(() => send({ type: 'ready' }));
 const shop = new Shop({
   buy: (item) => send({ type: 'buy', item }),
@@ -133,6 +144,8 @@ listenToKeyboard((changed) => {
   else if (number <= 5) selectWeapon(number - 1);
 }, (letter) => {
   if (letter === 'P') panel.toggle();
+  else if (letter === 'Q') useSaved('health');
+  else if (letter === 'E') useSaved('shield');
   else if (letter === 'M') {
     sound.change({ muted: !sound.settings.muted });
     settingsPanel.showSound();

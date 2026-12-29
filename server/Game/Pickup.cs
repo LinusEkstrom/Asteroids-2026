@@ -25,7 +25,8 @@ public sealed class Pickup(int id, PickupKind kind, int value, double x, double 
         Age += seconds;
     }
 
-    public void GiveTo(Ship ship)
+    /// <summary>Returns false when the ship has no use for it and no room to save it. Then it stays for someone else.</summary>
+    public bool GiveTo(Ship ship)
     {
         switch (Kind)
         {
@@ -34,10 +35,18 @@ public sealed class Pickup(int id, PickupKind kind, int value, double x, double 
             case PickupKind.ShortLaser: ship.AddAmmunition(Weapon.ShortLaser); break;
             case PickupKind.LongLaser: ship.AddAmmunition(Weapon.LongLaser); break;
             case PickupKind.ClusterBomb: ship.AddAmmunition(Weapon.ClusterBomb); break;
-            case PickupKind.Shield: ship.AddShield(Value); break;
-            case PickupKind.Repair: ship.Heal(Value); break;
+            default: return ship.TakeOrSave(Kind, Value);
         }
+        return true;
     }
+
+    /// <summary>Whether GiveTo would do anything.</summary>
+    public bool IsUsefulTo(Ship ship) => Kind switch
+    {
+        PickupKind.Shield => ship.Shield < Ship.MaxShield || ship.SavedShield.Count < Ship.MaxSaved,
+        PickupKind.Repair => ship.Health < ship.MaxHealth || ship.SavedHealth.Count < Ship.MaxSaved,
+        _ => true,
+    };
 
     /// <summary>Decides what a broken rock leaves behind. The later the wave, the better the power-ups.</summary>
     public static IEnumerable<(PickupKind Kind, int Value)> Drops(RockSize size, Random random, int wave = 1)

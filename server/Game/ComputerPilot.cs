@@ -63,6 +63,7 @@ public sealed class ComputerPilot(Ship ship, Random random)
             _untilDecision = skill.Reaction * (0.7 + random.NextDouble() * 0.6);
             _aimError = (random.NextDouble() * 2 - 1) * skill.AimError;
             _mayFire = random.NextDouble() < skill.Trigger;
+            UseSaved();
         }
         if (_untilNewTarget <= 0)
         {
@@ -75,6 +76,14 @@ public sealed class ComputerPilot(Ship ship, Random random)
             _raids = random.NextDouble() < skill.Raids;
         }
         Ship.Input = Decide(world, skill);
+    }
+
+    /// <summary>Uses what it has saved as soon as nothing is wasted, or when it is in danger.</summary>
+    private void UseSaved()
+    {
+        var hurt = Ship.MaxHealth - Ship.Health;
+        if (Ship.SavedHealth.Count > 0 && (hurt >= Ship.SavedHealth[0] || Ship.Health < Ship.MaxHealth * 0.4)) Ship.UseSaved(PickupKind.Repair);
+        if (Ship.SavedShield.Count > 0 && Game.Ship.MaxShield - Ship.Shield >= Ship.SavedShield[0]) Ship.UseSaved(PickupKind.Shield);
     }
 
     private ShipInput Decide(World world, PilotSkill skill)
@@ -97,7 +106,7 @@ public sealed class ComputerPilot(Ship ship, Random random)
 
         if (Dodge(world, target) is { } dodge) return dodge;
 
-        var pickup = world.Pickups.Where(p => p.Age < Pickup.Lifetime - 3).MinBy(p => Distance(world, p.X, p.Y));
+        var pickup = world.Pickups.Where(p => p.Age < Pickup.Lifetime - 3 && p.IsUsefulTo(Ship)).MinBy(p => Distance(world, p.X, p.Y));
         if (pickup is not null && Distance(world, pickup.X, pickup.Y) < (threatened ? 150 : 420))
             return FlyTowards(world, pickup.X, pickup.Y, Math.Min(skill.Speed, 60 + Distance(world, pickup.X, pickup.Y)));
 

@@ -5,6 +5,24 @@ import { TEAMS } from './teams.ts';
 
 /** On the keys 1 to 5, as in server/Game/Weapon.cs. */
 const WEAPONS = ['Basic gun', 'Heavy shots', 'Short laser', 'Long laser', 'Cluster bomb'];
+/** Pickups that can be kept for later. item is their place in PickupKind in server/Game/Pickup.cs. */
+export const SAVED_KINDS = {
+  health: { name: 'Health', key: 'Q', item: 6 },
+  shield: { name: 'Shield', key: 'E', item: 5 },
+} as const;
+export type SavedKind = keyof typeof SAVED_KINDS;
+const KINDS = ['health', 'shield'] as const;
+const MAX_SHIELD = 100;
+
+const savedOf = (kind: SavedKind, ship: ShipState) => (kind === 'health' ? ship.savedHealth : ship.savedShield);
+
+/** Why a saved pickup can't be used now, or null when it can. */
+export function whyNot(kind: SavedKind, own: ShipState): string | null {
+  if (savedOf(kind, own).length === 0) return `You have no ${kind} saved`;
+  const full = kind === 'health' ? own.health >= own.maxHealth : own.shield >= MAX_SHIELD;
+  return full ? `Your ${kind} is already full` : null;
+}
+
 const SAVED = 'asteroids.panel';
 const NEWS_MS = 2500;
 
@@ -13,6 +31,12 @@ export function news(before: ShipState, now: ShipState): string | null {
   if (before.health <= 0 || now.health <= 0) return null;
   const weapon = now.ammunition.findIndex((left, i) => left > before.ammunition[i]!);
   if (weapon > 0) return `${WEAPONS[weapon]}. Press ${weapon + 1} to use it`;
+  for (const kind of KINDS) {
+    const [had, has] = [savedOf(kind, before), savedOf(kind, now)];
+    if (has.length <= had.length) continue;
+    const amount = has.reduce((sum, n) => sum + n, 0) - had.reduce((sum, n) => sum + n, 0);
+    return `Saved ${amount} ${kind}. Press ${SAVED_KINDS[kind].key} to use it`;
+  }
   if (now.shield > before.shield) return `+${Math.round(now.shield - before.shield)} shield`;
   const coins = now.coins - before.coins;
   if (coins > 0) return coins === 1 ? '+1 coin' : `+${coins} coins`;
@@ -26,11 +50,22 @@ export class Panel {
   private readonly button = document.querySelector<HTMLButtonElement>('#panel-toggle')!;
   private readonly newsLine = document.querySelector<HTMLElement>('#news')!;
   private readonly weapons: { button: HTMLButtonElement; left: HTMLElement }[];
+  private readonly saved: Record<SavedKind, { button: HTMLButtonElement; list: HTMLElement }>;
   private before: ShipState | null = null;
   private newsTimer = 0;
   private shown = '';
 
-  constructor(selectWeapon: (weapon: number) => void) {
+  constructor(selectWeapon: (weapon: number) => void, useSaved: (kind: SavedKind) => void) {
+    const savedButton = (kind: SavedKind) => {
+      const button = document.createElement('button');
+      const list = document.createElement('b');
+      button.type = 'button';
+      button.append(`${SAVED_KINDS[kind].key}  Saved ${kind}`, list);
+      button.onclick = () => { button.blur(); useSaved(kind); };
+      document.querySelector('#panel-saved')!.append(button);
+      return { button, list };
+    };
+    this.saved = { health: savedButton('health'), shield: savedButton('shield') };
     this.weapons = WEAPONS.map((name, i) => {
       const button = document.createElement('button');
       const left = document.createElement('b');
@@ -76,13 +111,19 @@ export class Panel {
     const { score, coins, weapon, ammunition, maxHealth } = own;
     const [health, shield] = [Math.ceil(own.health), Math.ceil(own.shield)];
     // States arrive 20 times a second, but the page only needs to change when a number does.
-    const content = JSON.stringify([players, score, coins, weapon, ammunition, maxHealth, health, shield, wave, Math.ceil(home.shield), Math.ceil(home.health), home.healing > 0]);
+    const content = JSON.stringify([players, score, coins, weapon, ammunition, maxHealth, health, shield, wave, Math.ceil(home.shield), Math.ceil(home.health), home.healing > 0, own.savedHealth, own.savedShield]);
     if (content === this.shown && !this.root.hidden) return;
     this.shown = content;
     this.root.hidden = false;
 
     fill('#panel-main', [['Health', `${health} / ${maxHealth}`], ['Shield', shield], ['Coins', coins]]);
     document.querySelector('#panel-main dd')!.classList.toggle('low', health <= maxHealth * 0.3);
+    for (const kind of KINDS) {
+      const { button, list } = this.saved[kind];
+      const amounts = savedOf(kind, own);
+      button.disabled = amounts.length === 0;
+      list.textContent = amounts.length === 0 ? '0' : amounts.join(' · ');
+    }
     showBar('#base-shield', home.shield, home.startShield, '');
     showBar('#base-health', home.health, home.maxHealth, home.healing > 0 ? ' +' : '');
     fill('#panel-game', [['Score', score], ['Wave', wave], ['Players', ships.length]]);

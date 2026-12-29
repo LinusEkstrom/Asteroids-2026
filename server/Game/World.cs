@@ -347,10 +347,7 @@ public sealed class World(double width, double height, Random? random = null, Ma
         _pickups.RemoveAll(pickup =>
         {
             if (pickup.Age >= Pickup.Lifetime) return true;
-            var finder = _ships.FirstOrDefault(s => s.Alive && Room(s, pickup.X, pickup.Y) < Pickup.Radius);
-            if (finder is null) return false;
-            pickup.GiveTo(finder);
-            return true;
+            return _ships.Any(s => s.Alive && Room(s, pickup.X, pickup.Y) < Pickup.Radius && pickup.GiveTo(s));
         });
     }
 

@@ -100,16 +100,6 @@ public class PowerUpTests
     }
 
     [Fact]
-    public void Shield_and_repair_work_and_shields_do_not_grow_without_limit()
-    {
-        _shooter.TakeDamage(40);
-        Make(PickupKind.Repair, 100).GiveTo(_shooter);
-        Assert.Equal(100, _shooter.Health);
-        for (var i = 0; i < 5; i++) Make(PickupKind.Shield, 50).GiveTo(_shooter);
-        Assert.Equal(Ship.MaxShield, _shooter.Shield);
-    }
-
-    [Fact]
     public void Destroying_a_ship_gives_points_and_scatters_half_its_coins_for_anyone_to_take()
     {
         (_target.X, _target.Y) = (1000, 700);
@@ -179,13 +169,15 @@ public class PowerUpTests
         Assert.Equal(45, _shooter.Health);
         Make(PickupKind.Repair, 50).GiveTo(_shooter);
         Assert.Equal(95, _shooter.Health);
-        Make(PickupKind.Repair, 100).GiveTo(_shooter);
+        Make(PickupKind.Repair, 100).GiveTo(_shooter); // Saved, and used by hand.
+        Assert.True(_shooter.UseSaved(PickupKind.Repair));
         Assert.Equal(100, _shooter.Health);
 
         Make(PickupKind.Shield, 25).GiveTo(_shooter);
         Make(PickupKind.Shield, 50).GiveTo(_shooter);
         Assert.Equal(75, _shooter.Shield);
         Make(PickupKind.Shield, 100).GiveTo(_shooter);
+        Assert.True(_shooter.UseSaved(PickupKind.Shield));
         Assert.Equal(100, _shooter.Shield);
     }
 
@@ -208,5 +200,57 @@ public class PowerUpTests
         Assert.InRange(strong[3], 0.3, 0.45);
         Assert.Equal(Share(9, d => d.Value == 100), Share(50, d => d.Value == 100), 0.04);
         Assert.Equal([25, 50, 100], In(9).Where(d => d.Value > 0).Select(d => d.Value).Distinct().Order());
+    }
+
+    [Fact]
+    public void Health_and_shield_that_do_not_fit_are_saved_for_later()
+    {
+        Assert.True(Make(PickupKind.Repair, 50).GiveTo(_shooter)); // Not damaged.
+        _shooter.TakeDamage(30);
+        Make(PickupKind.Repair, 25).GiveTo(_shooter); // All of it fits.
+        Assert.Equal(95, _shooter.Health);
+        Make(PickupKind.Repair, 25).GiveTo(_shooter);
+        Assert.Equal([25, 50], _shooter.SavedHealth);
+        Assert.Equal(95, _shooter.Health);
+
+        _shooter.TakeDamage(35); // 40 missing: 25 fits, and 50 would waste some.
+        Assert.True(_shooter.UseSaved(PickupKind.Repair));
+        Assert.Equal(85, _shooter.Health);
+        Assert.True(_shooter.UseSaved(PickupKind.Repair));
+        Assert.Equal(100, _shooter.Health);
+        Assert.False(_shooter.UseSaved(PickupKind.Repair)); // Nothing left.
+        Assert.False(_shooter.UseSaved(PickupKind.Heavy));
+    }
+
+    [Fact]
+    public void Only_three_are_saved_the_rest_stays_in_space_and_all_are_lost_with_the_ship()
+    {
+        Make(PickupKind.Shield, 100).GiveTo(_shooter);
+        for (var i = 0; i < 3; i++) Assert.True(Make(PickupKind.Shield, 50).GiveTo(_shooter));
+        Assert.False(_shooter.UseSaved(PickupKind.Shield)); // Already full, so nothing is wasted.
+        var fourth = Make(PickupKind.Shield, 50);
+        Assert.False(fourth.IsUsefulTo(_shooter) || fourth.GiveTo(_shooter));
+        Assert.Equal(3, _shooter.SavedShield.Count);
+
+        _shooter.TakeDamage(10);
+        Assert.True(fourth.GiveTo(_shooter)); // Better than nothing.
+        Assert.Equal((100, 3), (_shooter.Shield, _shooter.SavedShield.Count));
+
+        _shooter.TakeDamage(1000);
+        Assert.Empty(_shooter.SavedShield);
+    }
+
+    [Fact]
+    public void Computers_use_what_they_have_saved()
+    {
+        var world = new World(3200, 1800);
+        world.SetComputers(1, 1);
+        world.AddShip(0);
+        var computer = world.Ships.First(world.IsComputer);
+        Make(PickupKind.Repair, 50).GiveTo(computer);
+        computer.TakeDamage(60);
+        for (var i = 0; i < 120; i++) world.Step(Tick);
+        Assert.Equal(90, computer.Health);
+        Assert.Empty(computer.SavedHealth);
     }
 }

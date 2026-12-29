@@ -64,6 +64,8 @@ public static class PlayerConnection
                 game.SetComputers(message.Team, message.Count, message.Difficulty);
             else if (message is { Type: "buy", Item: { } item })
                 game.Buy(player, (ShopItem)item);
+            else if (message is { Type: "use", Item: { } kind })
+                game.UseSaved(player, (PickupKind)kind);
             else if (message?.Type == "ready")
                 game.SetReady(player);
             else if (message is { Type: "ship", Level: { } level })

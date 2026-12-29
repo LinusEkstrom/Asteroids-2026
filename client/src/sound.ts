@@ -92,7 +92,8 @@ function listenToOwn(before: ShipState, own: ShipState): Heard[] {
   else if (own.shield < before.shield) heard.push({ name: own.shield === 0 ? 'shieldDown' : 'shieldHit' });
   // Changing to another ship changes the health too, and that isn't damage.
   if (own.level === before.level && own.health < before.health) heard.push({ name: 'hit' });
-  const found = own.ammunition.some((left, i) => left > before.ammunition[i]!) || (own.level === before.level && own.health > before.health);
+  const saved = (ship: ShipState) => ship.savedHealth.length + ship.savedShield.length;
+  const found = saved(own) > saved(before) || own.ammunition.some((left, i) => left > before.ammunition[i]!) || (own.level === before.level && own.health > before.health);
   if (found && coins >= 0) heard.push({ name: 'powerUp' });
   if (own.inBase && !before.inBase) heard.push({ name: 'enterBase' });
   return heard;

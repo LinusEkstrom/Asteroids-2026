@@ -29,10 +29,10 @@ button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 #panel dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
 #panel dd.low { color: #ff7f7f; }
 #panel h2 { margin: 12px 0 5px; font-size: 12px; font-weight: 600; color: #9fb0cc; }
-#panel-weapons button { display: flex; gap: 8px; width: 100%; padding: 3px 6px; text-align: left; background: none; border: 1px solid transparent; border-radius: 6px; }
+#panel-weapons button, #panel-saved button { display: flex; gap: 8px; width: 100%; padding: 3px 6px; text-align: left; background: none; border: 1px solid transparent; border-radius: 6px; }
 #panel-weapons button[aria-pressed='true'] { border-color: #ffe38a; }
-#panel-weapons button:disabled { opacity: 0.4; cursor: default; }
-#panel-weapons b { margin-left: auto; font-variant-numeric: tabular-nums; }
+#panel-weapons button:disabled, #panel-saved button:disabled { opacity: 0.4; cursor: default; }
+#panel-weapons b, #panel-saved b { margin-left: auto; font-variant-numeric: tabular-nums; }
 #panel-players { margin: 0; padding: 0; list-style: none; }
 #panel-players li { display: flex; align-items: center; gap: 8px; padding: 2px 0; }
 #panel-players li.own { font-weight: 600; }
@@ -91,3 +91,5 @@ button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 #results-ready { margin: 16px 0 8px; padding: 10px 22px; font-weight: 600; background: rgba(111, 240, 192, 0.14); border: 1px solid #6ff0c0; border-radius: 8px; }
 #results-ready:disabled { opacity: 0.6; cursor: default; }
 #results-next { color: #9fb0cc; }
+#panel-saved { margin: 7px -6px 0; }
+#panel-saved button:hover:enabled { border-color: #ffe38a; }
