@@ -5,7 +5,7 @@ import { delta } from './wrap.ts';
 const FILES = {
   shoot: ['laserRetro_000', 0.35], strongShot: ['laser4', 0.5], laser: ['laserLarge_000', 0.55], clusterBomb: ['lowFrequency_explosion_000', 0.9],
   hit: ['impactMetal_003', 0.8], shieldHit: ['forceField_000', 0.7], shieldDown: ['phaserDown1', 0.8], shieldUp: ['phaserUp3', 0.7],
-  rockBreak: ['explosionCrunch_000', 0.6], shipExplode: ['explosionCrunch_003', 1], coin: ['jingles_NES09', 0.55], powerUp: ['powerUp3', 0.6],
+  rockBreak: ['explosionCrunch_000', 0.6], shipExplode: ['explosionCrunch_003', 1], coin: ['coin', 0.4], powerUp: ['powerUp3', 0.6],
   buy: ['handleCoins', 1], refused: ['error_006', 0.6], enterBase: ['doorOpen_000', 1], click: ['click_001', 0.5],
   wave: ['jingles_NES12', 0.6], computerJoins: ['zapTwoTone', 0.35], engine: ['spaceEngineSmall_000', 0.3],
 } as const;
@@ -65,7 +65,7 @@ function listenToOwn(before: ShipState, own: ShipState): Heard[] {
   const heard: Heard[] = [];
   const coins = own.coins - before.coins;
   if (coins < 0) heard.push({ name: 'buy' });
-  if (coins > 0) heard.push({ name: 'coin', rate: coins >= 25 ? 1.26 : coins >= 10 ? 1 : 0.84 });
+  if (coins > 0) heard.push({ name: 'coin', rate: coins >= 25 ? 1.26 : coins >= 10 ? 1.12 : 1 });
   if (own.shield > before.shield) heard.push({ name: 'shieldUp' });
   else if (own.shield < before.shield) heard.push({ name: own.shield === 0 ? 'shieldDown' : 'shieldHit' });
   // Changing to another ship changes the health too, and that isn't damage.
