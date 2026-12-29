@@ -1,4 +1,4 @@
-import type { Settings, ShipState } from './protocol.ts';
+import type { Settings, ShipState, State } from './protocol.ts';
 import { COLORS } from './ships.ts';
 import { TEAMS } from './teams.ts';
 
@@ -21,15 +21,28 @@ export function savedSettings(): Settings {
   }
 }
 
-/** The panel for choosing a color and a team. */
+const DIFFICULTIES = ['Easy', 'Moderate', 'Hard'];
+/** Ships in the whole game, as in server/Game/World.cs. */
+const MAX_SHIPS = 8;
+
+export interface SettingsActions {
+  change: (settings: Settings) => void;
+  team: (team: number) => void;
+  computers: (wanted: { team: number; count: number } | { difficulty: number }) => void;
+}
+
+/** The panel for choosing a color, a team and computer ships. */
 export class SettingsPanel {
   private readonly toggle = document.querySelector<HTMLButtonElement>('#settings-button')!;
   private readonly panel = document.querySelector<HTMLElement>('#settings')!;
   private readonly colors: HTMLButtonElement[];
   private readonly teams: HTMLButtonElement[];
+  private readonly computers: { fewer: HTMLButtonElement; count: HTMLElement; more: HTMLButtonElement }[];
+  private readonly difficulties: HTMLButtonElement[];
+  private wanted: number[] = [0, 0];
   private shown = '';
 
-  constructor(onChange: (settings: Settings) => void, onTeam: (team: number) => void) {
+  constructor(actions: SettingsActions) {
     const { toggle } = this;
 
     const button = (parent: string, action: () => void) => {
@@ -45,7 +58,7 @@ export class SettingsPanel {
     const pick = (change: Partial<Settings>) => {
       const settings = { ...savedSettings(), ...change };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
-      onChange(settings);
+      actions.change(settings);
     };
 
     toggle.onclick = () => {
@@ -60,9 +73,30 @@ export class SettingsPanel {
     this.teams = TEAMS.map((team, i) => {
       const element = button('#teams', () => {
         sessionStorage.setItem(TEAM_KEY, String(i));
-        onTeam(i);
+        actions.team(i);
       });
       element.style.color = team.color;
+      return element;
+    });
+    this.computers = TEAMS.map((team, i) => {
+      const name = document.createElement('span');
+      const count = document.createElement('b');
+      name.textContent = team.name;
+      name.style.color = team.color;
+      document.querySelector('#computers')!.append(name);
+      const add = (step: number, label: string) => {
+        const element = button('#computers', () => actions.computers({ team: i, count: this.wanted[i]! + step }));
+        element.textContent = step > 0 ? '+' : '−';
+        element.setAttribute('aria-label', `${label} in the ${team.name}`);
+        return element;
+      };
+      const fewer = add(-1, 'One computer ship fewer');
+      document.querySelector('#computers')!.append(count);
+      return { fewer, count, more: add(1, 'One computer ship more') };
+    });
+    this.difficulties = DIFFICULTIES.map((name, i) => {
+      const element = button('#difficulty', () => actions.computers({ difficulty: i }));
+      element.textContent = name;
       return element;
     });
   }
@@ -73,13 +107,13 @@ export class SettingsPanel {
   }
 
   /** Shows which color and team are yours, and what other players have. */
-  update(ships: ShipState[], own: ShipState): void {
-    const state = JSON.stringify([own.color, own.side, ships.map((s) => [s.color, s.side])]);
+  update({ ships, computers, difficulty }: State, own: ShipState): void {
+    const state = JSON.stringify([own.color, own.side, ships.map((s) => [s.color, s.side, s.computer]), computers, difficulty]);
     if (state === this.shown) return;
     this.shown = state;
 
     this.colors.forEach((button, i) => {
-      const taken = i !== own.color && ships.some((s) => s.color === i);
+      const taken = i !== own.color && ships.some((s) => s.color === i && !s.computer);
       const label = taken ? `${COLORS[i]!.name}, taken by another player` : COLORS[i]!.name;
       button.disabled = taken;
       button.title = label;
@@ -91,5 +125,14 @@ export class SettingsPanel {
       button.textContent = `${TEAMS[i]!.name} (${count})`;
       button.setAttribute('aria-pressed', String(i === own.side));
     });
+    this.wanted = computers;
+    const players = ships.filter((s) => !s.computer).length;
+    const full = players + computers[0]! + computers[1]! >= MAX_SHIPS;
+    this.computers.forEach(({ fewer, count, more }, i) => {
+      count.textContent = String(computers[i]);
+      fewer.disabled = computers[i] === 0;
+      more.disabled = full;
+    });
+    this.difficulties.forEach((button, i) => button.setAttribute('aria-pressed', String(i === difficulty)));
   }
 }

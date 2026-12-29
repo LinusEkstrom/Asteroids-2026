@@ -70,7 +70,7 @@ export class Panel {
     if (text) this.say(text);
 
     const players = ships
-      .map((s) => ({ id: s.id, color: s.color, score: s.score, side: s.side }))
+      .map((s) => ({ id: s.id, color: s.color, score: s.score, side: s.side, computer: s.computer }))
       .sort((a, b) => b.score - a.score || a.id - b.id);
     const { score, coins, weapon, ammunition, maxHealth } = own;
     const [health, shield] = [Math.ceil(own.health), Math.ceil(own.shield)];
@@ -105,7 +105,7 @@ export class Panel {
       dot.style.background = color.value;
       points.textContent = String(player.score);
       row.classList.toggle('own', player.id === own.id);
-      row.append(dot, player.id === own.id ? `${color.name} (you)` : color.name, points);
+      row.append(dot, color.name + (player.id === own.id ? ' (you)' : player.computer ? ' (computer)' : ''), points);
       return row;
       })];
     }));

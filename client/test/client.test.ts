@@ -21,9 +21,9 @@ test('delta matches the shared examples', () => {
 
 test('a ship crossing an edge moves the short way between two states', () => {
   const buffer = new StateBuffer({ width: 3200, height: 1800, tickRate: 60 });
-  const ship = { id: 1, color: 0, level: 0, maxHealth: 100, y: 900, angle: 0, thrust: false, brake: false, health: 100, shield: 0, respawnIn: 0, ghost: false, protectedFor: 0, score: 0, coins: 0, weapon: 0, ammunition: [0, 0, 0, 0, 0], side: 0, inBase: false, canShop: false, owned: [0] };
-  buffer.add({ type: 'state', tick: 60, ships: [{ ...ship, x: 3190 }], shots: [], beams: [], pickups: [], rocks: [], wave: 0 }, 1000);
-  buffer.add({ type: 'state', tick: 63, ships: [{ ...ship, x: 20 }], shots: [], beams: [], pickups: [], rocks: [], wave: 0 }, 1050);
+  const ship = { id: 1, color: 0, level: 0, maxHealth: 100, y: 900, angle: 0, thrust: false, brake: false, health: 100, shield: 0, respawnIn: 0, ghost: false, protectedFor: 0, score: 0, coins: 0, weapon: 0, ammunition: [0, 0, 0, 0, 0], side: 0, inBase: false, canShop: false, owned: [0], computer: false };
+  buffer.add({ type: 'state', computers: [0, 0], difficulty: 0, tick: 60, ships: [{ ...ship, x: 3190 }], shots: [], beams: [], pickups: [], rocks: [], wave: 0 }, 1000);
+  buffer.add({ type: 'state', computers: [0, 0], difficulty: 0, tick: 63, ships: [{ ...ship, x: 20 }], shots: [], beams: [], pickups: [], rocks: [], wave: 0 }, 1050);
   // Drawn 75 ms late: at 1100 ms we are halfway between the two.
   close(buffer.at(1100).ships[0]!.x, 5);
 });
@@ -31,8 +31,8 @@ test('a ship crossing an edge moves the short way between two states', () => {
 test('a shot is drawn along its path, and not before it was fired', () => {
   const buffer = new StateBuffer({ width: 3200, height: 1800, tickRate: 60 });
   const shot = { kind: 0, color: 0, y: 900, vx: 1000, vy: 0 };
-  buffer.add({ type: 'state', tick: 60, ships: [], shots: [], beams: [], pickups: [], rocks: [], wave: 0 }, 1000);
-  buffer.add({ type: 'state', tick: 63, ships: [], shots: [{ ...shot, x: 10, age: 0.04 }, { ...shot, x: 500, age: 0.01 }], beams: [], pickups: [], rocks: [], wave: 0 }, 1050);
+  buffer.add({ type: 'state', computers: [0, 0], difficulty: 0, tick: 60, ships: [], shots: [], beams: [], pickups: [], rocks: [], wave: 0 }, 1000);
+  buffer.add({ type: 'state', computers: [0, 0], difficulty: 0, tick: 63, ships: [], shots: [{ ...shot, x: 10, age: 0.04 }, { ...shot, x: 500, age: 0.01 }], beams: [], pickups: [], rocks: [], wave: 0 }, 1050);
   // Halfway between the states is 25 ms before the second one. Only the first shot existed then.
   const { shots } = buffer.at(1100);
   assert.equal(shots.length, 1);
@@ -40,7 +40,7 @@ test('a shot is drawn along its path, and not before it was fired', () => {
 });
 
 test('collecting something is announced, but losing it is not', () => {
-  const ship = { id: 1, color: 0, level: 0, x: 0, y: 0, maxHealth: 100, angle: 0, thrust: false, brake: false, health: 100, shield: 0, respawnIn: 0, ghost: false, protectedFor: 0, score: 0, coins: 3, weapon: 0, ammunition: [0, 0, 0, 0, 0], side: 0, inBase: false, canShop: false, owned: [0] };
+  const ship = { id: 1, color: 0, level: 0, x: 0, y: 0, maxHealth: 100, angle: 0, thrust: false, brake: false, health: 100, shield: 0, respawnIn: 0, ghost: false, protectedFor: 0, score: 0, coins: 3, weapon: 0, ammunition: [0, 0, 0, 0, 0], side: 0, inBase: false, canShop: false, owned: [0], computer: false };
   assert.equal(news(ship, ship), null);
   assert.equal(news(ship, { ...ship, coins: 28 }), '+25 coins');
   assert.equal(news(ship, { ...ship, coins: 4 }), '+1 coin');
@@ -50,7 +50,7 @@ test('collecting something is announced, but losing it is not', () => {
 });
 
 test('the shop says why something cannot be bought', () => {
-  const ship = { id: 1, color: 0, level: 0, x: 0, y: 0, maxHealth: 100, angle: 0, thrust: false, brake: false, health: 100, shield: 0, respawnIn: 0, ghost: false, protectedFor: 0, score: 0, coins: 60, weapon: 0, ammunition: [0, 0, 0, 0, 0], side: 0, inBase: true, canShop: true, owned: [0] };
+  const ship = { id: 1, color: 0, level: 0, x: 0, y: 0, maxHealth: 100, angle: 0, thrust: false, brake: false, health: 100, shield: 0, respawnIn: 0, ghost: false, protectedFor: 0, score: 0, coins: 60, weapon: 0, ammunition: [0, 0, 0, 0, 0], side: 0, inBase: true, canShop: true, owned: [0], computer: false };
   assert.equal(refusal(0, ship, 30), null);
   assert.equal(refusal(0, ship, 61), 'Too few coins');
   assert.equal(refusal(5, ship, 25), 'Not damaged');

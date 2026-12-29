@@ -143,7 +143,7 @@ public class PowerUpTests
             var coins = drops.Where(d => d.Kind == PickupKind.Coin).ToList();
             Assert.Equal(size.CoinChance, coins.Count / 20000.0, 0.02);
             Assert.Equal(size.PowerUpChance, (drops.Count - coins.Count) / 20000.0, 0.01);
-            Assert.All(coins, c => Assert.Contains(c.Value, new[] { 1, 5, 25 }));
+            Assert.All(coins, c => Assert.Contains(c.Value, new[] { 5, 10, 25 }));
         }
     }
 
@@ -181,5 +181,15 @@ public class PowerUpTests
             Assert.Equal(4, world.Ships.Count(s => s.Side == 0));
             Assert.NotEqual(world.Ships[0].Side, world.Ships[1].Side);
         }
+    }
+
+    [Fact]
+    public void One_huge_rock_and_all_its_pieces_pay_for_a_repair()
+    {
+        double[] pieces = [1, 2, 4, 8];
+        var coins = RockSize.All.Select((size, i) => pieces[i] * size.CoinChance *
+            (25 * size.Coin25Chance + 10 * size.Coin10Chance + 5 * (1 - size.Coin25Chance - size.Coin10Chance))).Sum();
+        Assert.InRange(coins, 40, 55);
+        Assert.True(coins > Shop.Prices[(int)ShopItem.Repair]);
     }
 }

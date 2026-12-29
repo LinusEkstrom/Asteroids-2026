@@ -12,7 +12,7 @@ public sealed record WelcomeMessage(int Id, double Width, double Height, int Tic
 
 public sealed record BaseState(int Side, double X, double Y, double Radius);
 
-public sealed record StateMessage(long Tick, int Wave, IReadOnlyList<ShipState> Ships,
+public sealed record StateMessage(long Tick, int Wave, IReadOnlyList<int> Computers, Difficulty Difficulty, IReadOnlyList<ShipState> Ships,
     IReadOnlyList<ShotState> Shots, IReadOnlyList<BeamState> Beams, IReadOnlyList<RockState> Rocks, IReadOnlyList<PickupState> Pickups)
 {
     public string Type => "state";
@@ -21,7 +21,7 @@ public sealed record StateMessage(long Tick, int Wave, IReadOnlyList<ShipState> 
 public sealed record ShipState(int Id, int Color, int Level, double X, double Y, double Angle, bool Thrust, bool Brake,
     double Health, double MaxHealth, double Shield, double RespawnIn, bool Ghost, double ProtectedFor,
     int Score, int Coins, Weapon Weapon, IReadOnlyList<int> Ammunition,
-    int Side, bool InBase, bool CanShop, IEnumerable<int> Owned);
+    int Side, bool InBase, bool CanShop, IEnumerable<int> Owned, bool Computer);
 
 /// <summary>Vx and Vy are units per second, and Age is in seconds.</summary>
 public sealed record ShotState(ShotKind Kind, int Color, double X, double Y, double Vx, double Vy, double Age);
@@ -35,8 +35,9 @@ public sealed record PickupState(int Id, PickupKind Kind, int Value, double X, d
 public sealed record RockState(int Id, int Size, double X, double Y, double Vx, double Vy, double Age, double Health);
 
 /// <summary>From the browser. Type "input" holds the pressed controls, "settings" the wanted color,
-/// "weapon" the wanted weapon, "team" the team to change to, "buy" something to buy in the base, and "ship" the level of an owned ship to change to.</summary>
-public sealed record ClientMessage(string? Type, bool Left, bool Right, bool Thrust, bool Brake, bool Fire, int? Color, int? Level, int? Weapon, int? Item, int? Team);
+/// "weapon" the wanted weapon, "team" the team to change to, "buy" something to buy in the base, "ship" the level of an owned ship to change to,
+/// and "computers" how many computer ships a team should have, how good they are, or both.</summary>
+public sealed record ClientMessage(string? Type, bool Left, bool Right, bool Thrust, bool Brake, bool Fire, int? Color, int? Level, int? Weapon, int? Item, int? Team, int? Count, int? Difficulty);
 
 public static class Json
 {

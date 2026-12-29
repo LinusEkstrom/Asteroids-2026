@@ -3,7 +3,8 @@
 export interface Welcome { type: 'welcome'; id: number; width: number; height: number; tickRate: number; bases: BaseState[]; /** In coins, in the order of ITEMS in shop.ts. */ prices: number[] }
 /** The home base of one side. */
 export interface BaseState { side: number; x: number; y: number; radius: number }
-export interface State { type: 'state'; tick: number; wave: number; ships: ShipState[]; shots: ShotState[]; beams: BeamState[]; rocks: RockState[]; pickups: PickupState[] }
+/** computers is how many computer ships each team should have, and difficulty goes from 0, easy, to 2, hard. */
+export interface State { type: 'state'; tick: number; wave: number; computers: number[]; difficulty: number; ships: ShipState[]; shots: ShotState[]; beams: BeamState[]; rocks: RockState[]; pickups: PickupState[] }
 /** vx and vy are units per second, and age is in seconds. */
 export interface ShotState { kind: number; color: number; x: number; y: number; vx: number; vy: number; age: number }
 /** A laser beam. x and y are where it starts. */
@@ -28,6 +29,7 @@ export interface ShipState {
   inBase: boolean; canShop: boolean;
   /** Levels of the ships it can change to in the base. */
   owned: number[];
+  computer: boolean;
 }
 export interface Input { left: boolean; right: boolean; thrust: boolean; brake: boolean; fire: boolean }
 /** Sent as { type: 'settings' }. null leaves the choice to the server, which also refuses a color that is taken. */

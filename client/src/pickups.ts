@@ -2,7 +2,6 @@ import type { PickupState } from './protocol.ts';
 
 /** Seconds until a pickup disappears, as in server/Game/Pickup.cs. */
 const LIFETIME = 20;
-const COINS: Record<number, string> = { 1: '#d99a5b', 5: '#dfe7f2', 25: '#ffd23d' };
 
 /** In the order of PickupKind in server/Game/Pickup.cs. The first one, a coin, is drawn differently. */
 const PICKUPS = [
@@ -32,8 +31,8 @@ function glow(ctx: CanvasRenderingContext2D, color: string, radius: number): voi
 }
 
 function drawCoin(ctx: CanvasRenderingContext2D, { id, value }: PickupState, now: number): void {
-  const color = COINS[value] ?? COINS[25]!;
-  const radius = value >= 25 ? 13 : value >= 5 ? 11 : 9;
+  const color = value >= 25 ? '#ffd23d' : value >= 10 ? '#dfe7f2' : '#d99a5b';
+  const radius = value >= 25 ? 13 : value >= 10 ? 11 : 9;
   glow(ctx, color, radius * 2.2);
   // Squeezed sideways, it looks as if it turns.
   ctx.scale(0.25 + 0.75 * Math.abs(Math.cos(now / 450 + id)), 1);

@@ -1,0 +1,217 @@
+namespace Asteroids.Server.Game;
+
+public enum Difficulty { Easy, Moderate, Hard }
+
+/// <summary>What sets the difficulties apart. The ships themselves are the same as everyone else's.</summary>
+/// <param name="Reaction">Seconds between decisions.</param>
+/// <param name="AimError">How far off it may aim, in radians.</param>
+/// <param name="Trigger">How often it fires when it could, from 0 to 1.</param>
+/// <param name="Aggression">How often it goes for a ship rather than a rock when both are near.</param>
+/// <param name="Sight">How far away it notices opponents.</param>
+/// <param name="Speed">How fast it likes to fly.</param>
+/// <param name="Weapons">Whether it uses more than the basic gun, and buys more than repairs.</param>
+public sealed record PilotSkill(double Reaction, double AimError, double Trigger, double Aggression, double Sight, double Speed, bool Weapons)
+{
+    private static readonly PilotSkill[] All =
+    [
+        new(Reaction: 0.5, AimError: 0.22, Trigger: 0.35, Aggression: 0.35, Sight: 600, Speed: 170, Weapons: false),
+        new(Reaction: 0.25, AimError: 0.1, Trigger: 0.6, Aggression: 0.65, Sight: 800, Speed: 240, Weapons: true),
+        new(Reaction: 0.1, AimError: 0.03, Trigger: 1.0, Aggression: 0.9, Sight: 1200, Speed: 320, Weapons: true),
+    ];
+
+    public static PilotSkill Of(Difficulty difficulty) => All[(int)difficulty];
+}
+
+/// <summary>Flies a ship with the same controls as a player. It knows nothing that a player couldn't see.</summary>
+public sealed class ComputerPilot(Ship ship, Random random)
+{
+    private const double KeepDistance = 260;
+    private const double DodgeAhead = 0.9;       // seconds
+    private const double ShoppingPause = 20;     // seconds
+
+    public Ship Ship { get; } = ship;
+
+    private double _untilDecision;
+    private double _untilNewTarget;
+    private double _untilShopping;
+    private double _aimError;
+    private bool _mayFire;
+    private bool _wantsShip;
+
+    public void Steer(World world, double seconds)
+    {
+        _untilDecision -= seconds;
+        _untilNewTarget -= seconds;
+        _untilShopping -= seconds;
+        if (!Ship.Alive)
+        {
+            Ship.Input = default;
+            return;
+        }
+
+        var skill = PilotSkill.Of(world.Difficulty);
+        if (_untilDecision <= 0)
+        {
+            _untilDecision = skill.Reaction * (0.7 + random.NextDouble() * 0.6);
+            _aimError = (random.NextDouble() * 2 - 1) * skill.AimError;
+            _mayFire = random.NextDouble() < skill.Trigger;
+        }
+        if (_untilNewTarget <= 0)
+        {
+            _untilNewTarget = 3;
+            _wantsShip = random.NextDouble() < skill.Aggression;
+        }
+        Ship.Input = Decide(world, skill);
+    }
+
+    private ShipInput Decide(World world, PilotSkill skill)
+    {
+        if (WantsToShop(skill))
+        {
+            if (Ship.CanShop) GoShopping(skill);
+            else if (Dodge(world, null) is { } dodgeOnTheWay && !Ship.InBase) return dodgeOnTheWay;
+            else return FlyHome(world, skill);
+        }
+
+        var opponent = world.Ships.Where(s => s.Side != Ship.Side && s.Alive && !s.InBase).MinBy(s => Distance(world, s.X, s.Y));
+        var rock = world.Rocks.Where(r => r.Alive).MinBy(r => Distance(world, r.X, r.Y));
+        var near = opponent is not null && Distance(world, opponent.X, opponent.Y) < skill.Sight;
+        ITarget? target = near && _wantsShip || rock is null ? opponent : rock;
+
+        if (Dodge(world, target) is { } dodge) return dodge;
+
+        var pickup = world.Pickups.Where(p => p.Age < Pickup.Lifetime - 3).MinBy(p => Distance(world, p.X, p.Y));
+        if (pickup is not null && Distance(world, pickup.X, pickup.Y) < 420)
+            return FlyTowards(world, pickup.X, pickup.Y, Math.Min(skill.Speed, 60 + Distance(world, pickup.X, pickup.Y)));
+
+        return target is null ? new ShipInput(false, false, false, Brake: true) : Attack(world, skill, target);
+    }
+
+    private ShipInput Attack(World world, PilotSkill skill, ITarget target)
+    {
+        var (dx, dy) = Towards(world, target.X, target.Y);
+        var distance = Math.Sqrt(dx * dx + dy * dy);
+        ChooseWeapon(skill, distance);
+
+        // Aim where the target will be. Shots keep the speed of the ship that fires them, so only the difference counts.
+        var weapon = WeaponClass.Of(Ship.Weapon);
+        var flight = weapon.Shot is { } shot ? distance / ShotClass.Of(shot).Speed : 0;
+        var (velocityX, velocityY) = target switch
+        {
+            Ship s => (s.VelocityX, s.VelocityY),
+            Rock r => (r.VelocityX, r.VelocityY),
+            _ => (0.0, 0.0),
+        };
+        var relativeX = velocityX - Ship.VelocityX;
+        var relativeY = velocityY - Ship.VelocityY;
+        var off = TurnTo(Math.Atan2(dy + relativeY * flight, dx + relativeX * flight) + _aimError);
+
+        var reach = weapon.Shot is null ? weapon.BeamLength : 620;
+        var closing = distance > 0 ? -(relativeX * dx + relativeY * dy) / distance : 0;
+        var close = distance < KeepDistance + target.Radius;
+        return new ShipInput(off < -0.04, off > 0.04,
+            Thrust: Math.Abs(off) < 0.4 && (Ship.InBase || !close && closing < skill.Speed),
+            Brake: !Ship.InBase && close && closing > 20,
+            Fire: _mayFire && target.Solid && distance < reach && Math.Abs(off) < 0.12 + target.Radius / Math.Max(distance, 1));
+    }
+
+    private void ChooseWeapon(PilotSkill skill, double distance)
+    {
+        if (!skill.Weapons) return;
+        bool Has(Weapon weapon) => Ship.Ammunition[(int)weapon] > 0;
+        Ship.SelectWeapon(
+            Has(Weapon.ShortLaser) && distance < 280 ? Weapon.ShortLaser
+            : Has(Weapon.LongLaser) && distance < 650 ? Weapon.LongLaser
+            : Has(Weapon.ClusterBomb) && distance is > 250 and < 420 ? Weapon.ClusterBomb
+            : Has(Weapon.Heavy) ? Weapon.Heavy : Weapon.Basic);
+    }
+
+    /// <summary>Steers sideways when something is about to hit the ship, or returns null when the way is clear.</summary>
+    private ShipInput? Dodge(World world, ITarget? target)
+    {
+        var soonest = DodgeAhead;
+        (double X, double Y)? away = null;
+        void Check(double x, double y, double velocityX, double velocityY, double radius)
+        {
+            var (dx, dy) = Towards(world, x, y);
+            var (vx, vy) = (velocityX - Ship.VelocityX, velocityY - Ship.VelocityY);
+            var speed = vx * vx + vy * vy;
+            if (speed < 400) return;
+            var when = -(dx * vx + dy * vy) / speed;
+            if (when <= 0 || when >= soonest) return;
+            var (missX, missY) = (dx + vx * when, dy + vy * when);
+            var miss = Math.Sqrt(missX * missX + missY * missY);
+            if (miss > radius + Ship.Radius + 14) return;
+            soonest = when;
+            // Away from where it will pass, or sideways if it would hit in the middle.
+            away = miss > 1 ? (-missX, -missY) : (-vy, vx);
+        }
+
+        foreach (var rock in world.Rocks)
+        {
+            // There is time to shoot a rock that is the target, unless it is really close.
+            if (rock == target && Distance(world, rock.X, rock.Y) > rock.Radius + 140) continue;
+            Check(rock.X, rock.Y, rock.VelocityX, rock.VelocityY, rock.Radius);
+        }
+        foreach (var other in world.Ships)
+            if (other != Ship && other.Solid) Check(other.X, other.Y, other.VelocityX, other.VelocityY, other.Radius);
+        foreach (var home in world.Bases)
+            if (home.Side != Ship.Side) Check(home.X, home.Y, 0, 0, home.Radius);
+
+        if (away is not { } direction) return null;
+        var off = TurnTo(Math.Atan2(direction.Y, direction.X));
+        // Thrust when it helps, and otherwise brake while turning.
+        return new ShipInput(off < -0.04, off > 0.04, Thrust: Math.Abs(off) < 1.0, Brake: Math.Abs(off) >= 1.0);
+    }
+
+    /// <summary>Flies to a place at the wanted speed, correcting for the speed that it already has.</summary>
+    private ShipInput FlyTowards(World world, double x, double y, double speed)
+    {
+        var (dx, dy) = Towards(world, x, y);
+        var distance = Math.Max(1, Math.Sqrt(dx * dx + dy * dy));
+        var (needX, needY) = (dx / distance * speed - Ship.VelocityX, dy / distance * speed - Ship.VelocityY);
+        var need = Math.Sqrt(needX * needX + needY * needY);
+        if (need < 25) return default;
+        var off = TurnTo(Math.Atan2(needY, needX));
+        var tooFast = Ship.VelocityX * dx + Ship.VelocityY * dy > distance * (speed + 40);
+        return new ShipInput(off < -0.04, off > 0.04, Thrust: Math.Abs(off) < 0.35, Brake: tooFast);
+    }
+
+    private ShipInput FlyHome(World world, PilotSkill skill)
+    {
+        if (Ship.InBase) return new ShipInput(false, false, false, Brake: true);
+        var home = world.Bases.First(b => b.Side == Ship.Side);
+        return FlyTowards(world, home.X, home.Y, Math.Min(skill.Speed, 80 + Distance(world, home.X, home.Y) / 2));
+    }
+
+    private bool WantsToShop(PilotSkill skill)
+    {
+        if (_untilShopping > 0) return false;
+        return Ship.Health < Ship.MaxHealth * 0.4 && Ship.Coins >= Shop.Prices[(int)ShopItem.Repair]
+            || skill.Weapons && Ship.Coins >= 150;
+    }
+
+    private void GoShopping(PilotSkill skill)
+    {
+        _untilShopping = ShoppingPause;
+        Shop.TryBuy(Ship, ShopItem.Repair);
+        if (!skill.Weapons) return;
+        foreach (var item in new[] { ShopItem.Cruiser, ShopItem.Fighter, ShopItem.Shield, ShopItem.Heavy, ShopItem.ShortLaser })
+        {
+            // A Cruiser is better than a Fighter, so don't go back.
+            if (item == ShopItem.Fighter && Ship.Level > 0) continue;
+            Shop.TryBuy(Ship, item);
+        }
+    }
+
+    private double TurnTo(double angle) => WrapMath.Delta(Ship.Angle, angle, 2 * Math.PI);
+
+    private (double X, double Y) Towards(World world, double x, double y) =>
+        (WrapMath.Delta(Ship.X, x, world.Width), WrapMath.Delta(Ship.Y, y, world.Height));
+
+    private double Distance(World world, double x, double y)
+    {
+        var (dx, dy) = Towards(world, x, y);
+        return Math.Sqrt(dx * dx + dy * dy);
+    }
+}

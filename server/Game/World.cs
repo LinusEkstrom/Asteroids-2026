@@ -34,32 +34,109 @@ public sealed class World(double width, double height, Random? random = null)
     /// <summary>One in the middle of each half.</summary>
     public IReadOnlyList<HomeBase> Bases { get; } = [new(0, width / 4, height / 2), new(1, width * 3 / 4, height / 2)];
 
-    /// <summary>Adds a ship to the wanted team, or else to the one with the fewest ships, or returns null when the game is full.</summary>
+    /// <summary>
+    /// Adds a player to the wanted team, or else to the one with the fewest ships.
+    /// A computer ship makes room when the game is full. Returns null when there is none.
+    /// </summary>
     public Ship? AddShip(int? wantedSide = null)
     {
-        if (_ships.Count >= MaxShips) return null;
+        if (_ships.Count >= MaxShips && !RemoveComputer(_pilots.Count(p => p.Ship.Side == 0) > _pilots.Count(p => p.Ship.Side == 1) ? 0 : 1))
+            return null;
 
-        var color = Enumerable.Range(0, MaxShips).First(c => _ships.All(s => s.Color != c));
         var side = wantedSide is 0 or 1 ? wantedSide.Value : _ships.Count(s => s.Side == 0) <= _ships.Count(s => s.Side == 1) ? 0 : 1;
+        var ship = NewShip(side);
+        FillWithComputers();
+        return ship;
+    }
+
+    private Ship NewShip(int side)
+    {
+        var color = Enumerable.Range(0, MaxShips).First(c => _ships.All(s => s.Color != c));
         var ship = new Ship(_nextId++, color, side);
         (ship.X, ship.Y) = StartingPlace(ship);
         _ships.Add(ship);
         return ship;
     }
 
-    /// <summary>Gives a ship another color, unless that color doesn't exist or another ship has it.</summary>
+    /// <summary>Gives a ship another color, unless that color doesn't exist or another player has it.</summary>
     public bool TrySetColor(Ship ship, int color)
     {
-        if (color is < 0 or >= MaxShips || _ships.Any(s => s != ship && s.Color == color)) return false;
+        if (color is < 0 or >= MaxShips) return false;
+        if (_ships.Find(s => s != ship && s.Color == color) is { } other)
+        {
+            // Computers don't mind, so they swap.
+            if (!IsComputer(other)) return false;
+            other.Color = ship.Color;
+        }
         ship.Color = color;
         return true;
     }
 
-    public void RemoveShip(Ship ship) => _ships.Remove(ship);
+    public void RemoveShip(Ship ship)
+    {
+        _ships.Remove(ship);
+        if (Players > 0)
+        {
+            FillWithComputers();
+            return;
+        }
+        // Computers don't play on their own. They come back with the next player.
+        foreach (var pilot in _pilots) _ships.Remove(pilot.Ship);
+        _pilots.Clear();
+    }
+
+    private readonly List<ComputerPilot> _pilots = [];
+    private readonly int[] _wantedComputers = [0, 0];
+
+    public Difficulty Difficulty { get; private set; } = Difficulty.Easy;
+
+    /// <summary>How many computer ships each team should have. There can be fewer while players need the places.</summary>
+    public IReadOnlyList<int> WantedComputers => _wantedComputers;
+
+    public bool IsComputer(Ship ship) => _pilots.Exists(p => p.Ship == ship);
+    private int Players => _ships.Count - _pilots.Count;
+
+    public void SetDifficulty(Difficulty difficulty)
+    {
+        if (Enum.IsDefined(difficulty)) Difficulty = difficulty;
+    }
+
+    public void SetComputers(int side, int count)
+    {
+        if (side is not (0 or 1)) return;
+        _wantedComputers[side] = Math.Clamp(count, 0, Math.Max(0, MaxShips - Players - _wantedComputers[1 - side]));
+        while (_pilots.Count(p => p.Ship.Side == side) > _wantedComputers[side]) RemoveComputer(side);
+        FillWithComputers();
+    }
+
+    private void FillWithComputers()
+    {
+        if (Players == 0) return;
+        // Take turns, so that both teams get some when there isn't room for all.
+        for (var added = true; added;)
+        {
+            added = false;
+            for (var side = 0; side < 2; side++)
+            {
+                if (_ships.Count >= MaxShips || _pilots.Count(p => p.Ship.Side == side) >= _wantedComputers[side]) continue;
+                _pilots.Add(new ComputerPilot(NewShip(side), random ?? new Random(_nextId)));
+                added = true;
+            }
+        }
+    }
+
+    private bool RemoveComputer(int side)
+    {
+        if (_pilots.FindLast(p => p.Ship.Side == side) is not { } pilot) return false;
+        _pilots.Remove(pilot);
+        _ships.Remove(pilot.Ship);
+        return true;
+    }
 
     public void Step(double seconds)
     {
         Tick++;
+        foreach (var pilot in _pilots) pilot.Steer(this, seconds);
         foreach (var ship in _ships)
         {
             if (ship.Alive)
@@ -164,7 +241,7 @@ public sealed class World(double width, double height, Random? random = null)
         ship.Coins -= left;
         for (var piece = 0; left > 0; piece++)
         {
-            var value = piece == maxPieces - 1 ? left : left >= 25 ? 25 : left >= 5 ? 5 : 1;
+            var value = piece == maxPieces - 1 ? left : left >= 25 ? 25 : left >= 10 ? 10 : Math.Min(left, 5);
             left -= value;
             var angle = piece * 2 * Math.PI / maxPieces;
             _pickups.Add(new Pickup(_nextPickupId++, PickupKind.Coin, value, ship.X, ship.Y, Math.Cos(angle) * 40, Math.Sin(angle) * 40));
@@ -173,7 +250,7 @@ public sealed class World(double width, double height, Random? random = null)
 
     private void UpdateRocks(Random random, double seconds)
     {
-        if (_ships.Count == 0)
+        if (Players == 0)
         {
             // Nobody is playing, so the next player starts from the beginning.
             _rocks.Clear();

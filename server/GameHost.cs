@@ -69,6 +69,16 @@ public sealed class GameHost(ILogger<GameHost> logger) : BackgroundService
         lock (_lock) player.Ship.ChangeSide(team);
     }
 
+    /// <summary>Everyone shares the game, so any player can change this.</summary>
+    public void SetComputers(int? team, int? count, int? difficulty)
+    {
+        lock (_lock)
+        {
+            if (difficulty is { } wanted) _world.SetDifficulty((Difficulty)wanted);
+            if (team is { } side && count is { } number) _world.SetComputers(side, number);
+        }
+    }
+
     public void Buy(Player player, ShopItem item)
     {
         lock (_lock) Shop.TryBuy(player.Ship, item);
@@ -108,12 +118,12 @@ public sealed class GameHost(ILogger<GameHost> logger) : BackgroundService
         foreach (var player in _players) player.Outbox.Writer.TryWrite(state);
     }
 
-    private static StateMessage Describe(World world) => new(world.Tick, world.Wave,
+    private static StateMessage Describe(World world) => new(world.Tick, world.Wave, world.WantedComputers, world.Difficulty,
         [.. world.Ships.Select(s => new ShipState(s.Id, s.Color, s.Level, Math.Round(s.X, 2), Math.Round(s.Y, 2), Math.Round(s.Angle, 4),
             s.Input.Thrust, s.Input.Brake && (s.VelocityX != 0 || s.VelocityY != 0),
             Math.Round(s.Health, 1), s.MaxHealth, Math.Round(s.Shield, 1), Math.Round(s.RespawnIn, 2), s.Ghost, Math.Round(s.ProtectedFor, 2),
             s.Score, s.Coins, s.Weapon, s.Ammunition,
-            s.Side, s.InBase, s.CanShop, s.Owned))],
+            s.Side, s.InBase, s.CanShop, s.Owned, world.IsComputer(s)))],
         [.. world.Shots.Select(s => new ShotState(s.Kind, s.Color, Math.Round(s.X, 2), Math.Round(s.Y, 2),
             Math.Round(s.VelocityX, 1), Math.Round(s.VelocityY, 1), Math.Round(s.Age, 3)))],
         [.. world.Beams.Select(b => new BeamState(b.Color, Math.Round(b.X, 2), Math.Round(b.Y, 2), Math.Round(b.Angle, 4), b.Length, Math.Round(b.Age, 3)))],

@@ -45,7 +45,7 @@ public sealed class Pickup(int id, PickupKind kind, int value, double x, double 
         if (random.NextDouble() < size.CoinChance)
         {
             var luck = random.NextDouble();
-            yield return (PickupKind.Coin, luck < size.Coin25Chance ? 25 : luck < size.Coin25Chance + size.Coin5Chance ? 5 : 1);
+            yield return (PickupKind.Coin, luck < size.Coin25Chance ? 25 : luck < size.Coin25Chance + size.Coin10Chance ? 10 : 5);
         }
         if (random.NextDouble() < size.PowerUpChance)
             yield return (PowerUps[random.Next(PowerUps.Length)], 0);

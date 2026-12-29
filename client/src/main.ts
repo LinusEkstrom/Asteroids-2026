@@ -37,7 +37,7 @@ function connect(): void {
       if (own) {
         showNotice(own);
         panel.update(message.ships, own, message.wave);
-        settingsPanel.update(message.ships, own);
+        settingsPanel.update(message, own);
         shop.update(own);
       }
     }
@@ -79,7 +79,11 @@ function sendSettings(settings: Settings): void {
   send({ type: 'settings', ...settings });
 }
 
-const settingsPanel = new SettingsPanel(sendSettings, (team) => send({ type: 'team', team }));
+const settingsPanel = new SettingsPanel({
+  change: sendSettings,
+  team: (team) => send({ type: 'team', team }),
+  computers: (wanted) => send({ type: 'computers', ...wanted }),
+});
 const panel = new Panel(selectWeapon);
 const shop = new Shop({
   buy: (item) => send({ type: 'buy', item }),

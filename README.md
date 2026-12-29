@@ -1,6 +1,6 @@
 # Asteroids-2026
 
-A multiplayer Asteroids game for the browser with a C# server. So far: up to 8 ships flying in one wrapping world. Ships that collide bounce off each other and lose health, more the harder they hit. Pick your color in the top right corner. There are three ships, and the tougher they are, the bigger and slower. Shots cost 10 health each. Rocks arrive in waves and split into smaller ones when they break. Breaking rocks and destroying ships gives points, and rocks can leave coins and power-ups: fly over them to take them. A destroyed ship loses half its coins and its extra weapons.
+A multiplayer Asteroids game for the browser with a C# server. So far: up to 8 ships flying in one wrapping world. Ships that collide bounce off each other and lose health, more the harder they hit. Pick your color under "Game" in the top right corner. There are three ships, and the tougher they are, the bigger and slower. Shots cost 10 health each. Rocks arrive in waves and split into smaller ones when they break. Breaking rocks and destroying ships gives points, and rocks can leave coins and power-ups: fly over them to take them. A destroyed ship loses half its coins and its extra weapons.
 
 | Key | Weapon | One power-up holds |
 | --- | --- | --- |
@@ -12,7 +12,9 @@ A multiplayer Asteroids game for the browser with a C# server. So far: up to 8 s
 
 Other power-ups give you a shield or repair your ship. P or a click makes the stats panel smaller. 
 
-There are two teams, the Comets and the Meteors. New players join the smaller one, and "Team and color" in the top right corner changes it. Teammates can't hurt each other, so put everyone in one team to play together against the rocks.
+There are two teams, the Comets and the Meteors. New players join the smaller one, and "Game" in the top right corner changes it. Teammates can't hurt each other, so put everyone in one team to play together against the rocks.
+
+Playing alone? Add computer ships to either team under "Game", and choose easy, moderate or hard. They make room when more players join.
 
 Each team has a home base in its half of the world. The house at the edge of your screen points to yours. Nothing can hurt you inside it, but you can't fire from there. Slow down and press B, or click the base, to buy weapons, a shield, repairs or a bigger ship. Bought ships are kept when you are destroyed.
 
@@ -44,7 +46,7 @@ Anyone on that network can join, so only use it on a network you trust. If the o
 | `client/` | The browser part: drawing, keyboard, smoothing |
 | `testcases/` | Examples that the C# and TypeScript wrapping code must both pass |
 
-Speed, turning and drag are constants at the top of `server/Game/Ship.cs`. Prices are in `server/Game/Shop.cs`, weapons in `server/Game/Weapon.cs`, rock sizes, points and how often they leave something in `server/Game/Rock.cs`, and bounce and crash damage in `server/Game/Collisions.cs`.
+Speed, turning and drag are constants at the top of `server/Game/Ship.cs`. How computer ships fly and how good they are is in `server/Game/ComputerPilot.cs`, prices are in `server/Game/Shop.cs`, weapons in `server/Game/Weapon.cs`, rock sizes, points and how often they leave something in `server/Game/Rock.cs`, and bounce and crash damage in `server/Game/Collisions.cs`.
 
 The browser part needs [Node.js](https://nodejs.org) 22.18 or later, but only when you change it:
 
