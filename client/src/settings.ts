@@ -23,13 +23,14 @@ export function savedSettings(): Settings {
 
 /** The panel for choosing a color and a team. */
 export class SettingsPanel {
+  private readonly toggle = document.querySelector<HTMLButtonElement>('#settings-button')!;
+  private readonly panel = document.querySelector<HTMLElement>('#settings')!;
   private readonly colors: HTMLButtonElement[];
   private readonly teams: HTMLButtonElement[];
   private shown = '';
 
   constructor(onChange: (settings: Settings) => void, onTeam: (team: number) => void) {
-    const toggle = document.querySelector<HTMLButtonElement>('#settings-button')!;
-    const panel = document.querySelector<HTMLElement>('#settings')!;
+    const { toggle } = this;
 
     const button = (parent: string, action: () => void) => {
       const element = document.createElement('button');
@@ -48,8 +49,7 @@ export class SettingsPanel {
     };
 
     toggle.onclick = () => {
-      panel.hidden = !panel.hidden;
-      toggle.setAttribute('aria-expanded', String(!panel.hidden));
+      this.show(this.panel.hidden !== false);
       toggle.blur();
     };
     this.colors = COLORS.map((color, i) => {
@@ -65,6 +65,11 @@ export class SettingsPanel {
       element.style.color = team.color;
       return element;
     });
+  }
+
+  show(visible: boolean): void {
+    this.panel.hidden = !visible;
+    this.toggle.setAttribute('aria-expanded', String(visible));
   }
 
   /** Shows which color and team are yours, and what other players have. */

@@ -100,6 +100,8 @@ listenToKeyboard((changed) => {
 
 function openShop(): void {
   if (!shop.toggle()) panel.say('Fly to your base and stop inside it to shop');
+  // They share a corner of the screen.
+  if (shop.isOpen) settingsPanel.show(false);
 }
 
 canvas.onclick = (e) => { if (game?.renderer.isHome(e.clientX, e.clientY)) openShop(); };
