@@ -112,4 +112,34 @@ public class CollisionTests
     {
         for (var i = 0; i < Math.Round(seconds / Tick); i++) _world.Step(Tick);
     }
+
+    [Fact]
+    public void A_crash_is_noticed_once_and_is_stronger_when_it_is_harder()
+    {
+        Meet(1000, 1030, 0, -100);
+        _world.Step(Tick);
+        var soft = Assert.Single(_world.Crashes);
+        Assert.Equal([_a.Id, _b.Id], soft.Ships);
+        Assert.InRange(soft.X, 1000, 1030);
+
+        // Pushed together again at once, as when they rub against each other.
+        Meet(1000, 1030, 0, -100);
+        _world.Step(Tick);
+        Assert.Single(_world.Crashes);
+
+        Run(1);
+        Assert.Empty(_world.Crashes);
+        Meet(1000, 1030, 200, -200);
+        _a.InBase = false; // It drifted in.
+        _world.Step(Tick);
+        Assert.True(Assert.Single(_world.Crashes).Strength > soft.Strength);
+    }
+
+    [Fact]
+    public void Hitting_the_other_base_is_a_crash_too()
+    {
+        Meet(2400 - HomeBase.Size - 20, 100, 300, 0);
+        _world.Step(Tick);
+        Assert.Contains(_world.Crashes, c => c.Ships.SequenceEqual([_a.Id]));
+    }
 }

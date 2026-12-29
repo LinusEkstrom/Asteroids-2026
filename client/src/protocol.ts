@@ -15,7 +15,9 @@ export interface BaseState { side: number; x: number; y: number; radius: number 
 /** startsIn is how many seconds the waiting room is still open, or null when the game has started, and host the ship of the player who can start it.
  * computers goes from 0, easy, to 2, hard, or is null when free places stay empty. */
 export interface RoomState { startsIn: number | null; host: number; teamSize: number; computers: number | null }
-export interface State { type: 'state'; tick: number; wave: number; /** In seconds. */ nextWaveIn: number; match: MatchState; /** In the order of teams. */ bases: BaseCondition[]; room: RoomState; ships: ShipState[]; shots: ShotState[]; beams: BeamState[]; rocks: RockState[]; pickups: PickupState[] }
+export interface State { type: 'state'; tick: number; wave: number; /** In seconds. */ nextWaveIn: number; match: MatchState; /** In the order of teams. */ bases: BaseCondition[]; room: RoomState; ships: ShipState[]; shots: ShotState[]; beams: BeamState[]; rocks: RockState[]; pickups: PickupState[]; /** The last ones, each for a moment. */ crashes: CrashState[] }
+/** Two things that ran into each other. strength goes from 0 to 1, and ships are the ids of those in it. */
+export interface CrashState { id: number; x: number; y: number; strength: number; ships: number[] }
 export interface MatchState {
   /** Goes up by one with every match. */
   number: number;
@@ -29,7 +31,7 @@ export interface MatchState {
   onlySide: number | null;
 }
 /** startShield is what a base starts with, and healing and shieldComing are paid for but still to come. */
-export interface BaseCondition { health: number; maxHealth: number; shield: number; startShield: number; maxShield: number; healing: number; shieldComing: number; /** Whether shots have just hit it, and not only rocks. */ underAttack: boolean; gun: GunState }
+export interface BaseCondition { health: number; maxHealth: number; shield: number; startShield: number; maxShield: number; healing: number; shieldComing: number; /** Whether shots have just hit it, and not only rocks. */ underAttack: boolean; /** Healing and new shield wait while it is attacked. */ workPaused: boolean; gun: GunState }
 /** level goes from 1, range is from the middle of the base, and nextPrice is null for the best gun. */
 export interface GunState { level: number; angle: number; range: number; nextPrice: number | null }
 /** vx and vy are units per second, and age is in seconds. */

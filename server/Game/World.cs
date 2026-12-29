@@ -236,6 +236,7 @@ public sealed class World(double width, double height, Random? random = null, Ma
     private void HitWithThrown(Rock rock, Ship thrower)
     {
         if (!rock.Alive || _ships.Find(s => s.Side != thrower.Side && s.Solid && Room(s, rock.X, rock.Y) < rock.Radius) is not { } hit) return;
+        Crashed(hit, rock, HeroClass.ThrowSpeed);
         hit.TakeDamage(HeroClass.ThrowDamage, thrower);
         rock.TakeDamage(double.MaxValue, thrower);
     }
@@ -330,9 +331,39 @@ public sealed class World(double width, double height, Random? random = null, Ma
         return true;
     }
 
+    private readonly List<Crash> _crashes = [];
+    private readonly Dictionary<(object, object), double> _touching = [];
+    private int _nextCrashId = 1;
+    public IReadOnlyList<Crash> Crashes => _crashes;
+
+    /// <summary>Remembers a crash, unless it was gentle or the same two have just crashed.</summary>
+    /// <param name="speed">How fast they met.</param>
+    private void Crashed(ITarget a, ITarget b, double speed)
+    {
+        if (speed < Crash.LeastSpeed) return;
+        var again = _touching.ContainsKey((a, b));
+        _touching[(a, b)] = Crash.Pause;
+        if (again) return;
+        // Where they touch.
+        var (dx, dy) = (WrapMath.Delta(a.X, b.X, Width), WrapMath.Delta(a.Y, b.Y, Height));
+        var along = a.Radius / Math.Max(1, Math.Sqrt(dx * dx + dy * dy));
+        var weight = a is Rock rock ? rock.Radius / 45 : b is Rock other ? other.Radius / 45 : 1;
+        _crashes.Add(new Crash(_nextCrashId++, WrapMath.Wrap(a.X + dx * along, Width), WrapMath.Wrap(a.Y + dy * along, Height),
+            Math.Clamp(speed / 400 * Math.Clamp(weight, 0.4, 1.6), 0.12, 1), [.. new[] { a, b }.OfType<Ship>().Select(s => s.Id)]));
+    }
+
+    private void ForgetCrashes(double seconds)
+    {
+        foreach (var crash in _crashes) crash.Age += seconds;
+        _crashes.RemoveAll(crash => crash.Age > Crash.Lifetime);
+        foreach (var pair in _touching.Keys.ToList())
+            if ((_touching[pair] -= seconds) <= 0) _touching.Remove(pair);
+    }
+
     public void Step(double seconds)
     {
         Tick++;
+        ForgetCrashes(seconds);
         if (rules is not null && Players > 0) StepMatch(rules, seconds);
         if (Phase == MatchPhase.Results)
         {
@@ -350,7 +381,7 @@ public sealed class World(double width, double height, Random? random = null, Ma
                 ship.Step(seconds, Width, Height);
                 foreach (var home in Bases)
                 {
-                    home.KeepOut(ship, Width, Height);
+                    Crashed(home, ship, home.KeepOut(ship, Width, Height));
                     if (Phase == MatchPhase.Opening) home.KeepIn(ship, Width, Height);
                 }
                 ship.InBase = Bases.Any(home => home.Shelters(ship, Width, Height));
@@ -367,14 +398,16 @@ public sealed class World(double width, double height, Random? random = null, Ma
 
         for (var i = 0; i < _ships.Count; i++)
         for (var j = i + 1; j < _ships.Count; j++)
-            Collisions.Bounce(_ships[i], _ships[j], Width, Height);
+            Crashed(_ships[i], _ships[j], Collisions.Bounce(_ships[i], _ships[j], Width, Height));
 
         foreach (var rock in _rocks)
         {
             rock.Step(seconds, Width, Height);
             foreach (var home in Bases)
             {
-                if (!home.KeepOut(rock, Width, Height) || rules is null) continue;
+                var speed = home.KeepOut(rock, Width, Height);
+                Crashed(home, rock, speed);
+                if (speed <= 0 || rules is null) continue;
                 if (rock.ThrownBy is not { } by) home.TakeRock(rock.Class.ShipDamage * (OnlySide is null ? rules.RockDamage : rules.RockDamageAlone));
                 else if (by.Side != home.Side)
                 {
@@ -383,7 +416,7 @@ public sealed class World(double width, double height, Random? random = null, Ma
                 }
             }
             if (rock.ThrownBy is { } thrower) HitWithThrown(rock, thrower);
-            else foreach (var ship in _ships) Collisions.Bounce(ship, rock, Width, Height);
+            else foreach (var ship in _ships) Crashed(ship, rock, Collisions.Bounce(ship, rock, Width, Height));
         }
 
         MoveShots(seconds);

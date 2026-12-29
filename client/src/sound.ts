@@ -4,7 +4,7 @@ import { delta } from './wrap.ts';
 /** One file for each thing that is heard, with a gain that evens out how loud they are. CREDITS.md says where they come from. */
 const FILES = {
   shoot: ['laserRetro_000', 0.35], strongShot: ['laser4', 0.6], laser: ['laserLarge_000', 0.55], clusterBomb: ['lowFrequency_explosion_000', 0.9],
-  hit: ['impactMetal_003', 0.8], shieldHit: ['forceField_000', 0.7], shieldDown: ['phaserDown1', 0.8], shieldUp: ['phaserUp3', 0.7],
+  hit: ['impactMetal_003', 0.8], crash: ['impactMetal_000', 1], shieldHit: ['forceField_000', 0.7], shieldDown: ['phaserDown1', 0.8], shieldUp: ['phaserUp3', 0.7],
   rockBreak: ['explosionCrunch_000', 0.6], shipExplode: ['explosionCrunch_003', 1], coin: ['coin', 0.4], powerUp: ['powerUp3', 0.6],
   buy: ['handleCoins', 1], refused: ['error_006', 0.6], enterBase: ['doorOpen_000', 1], click: ['click_001', 0.5],
   wave: ['jingles_NES12', 0.6], baseHit: ['zapThreeToneDown', 0.6], baseExplode: ['explosionCrunch_004', 1],
@@ -26,7 +26,7 @@ const HEARING = 1500;
 const SKILL_SOUNDS: { name: SoundName; rate: number }[] = [{ name: 'laser', rate: 0.55 }, { name: 'shieldUp', rate: 0.75 }, { name: 'shieldDown', rate: 1.5 }, { name: 'strongShot', rate: 0.5 }];
 
 /** Something to play. Things that happen to other ships and rocks have a distance, from your own ship. */
-export interface Heard { name: SoundName; rate?: number; dx?: number; dy?: number }
+export interface Heard { name: SoundName; rate?: number; /** From 0 to 1. */ volume?: number; dx?: number; dy?: number }
 
 /** Works out what there is to hear by comparing two states that follow each other. */
 export function listen(before: State, now: State, ownId: number, world: { width: number; height: number; tickRate: number }): Heard[] {
@@ -58,15 +58,21 @@ export function listen(before: State, now: State, ownId: number, world: { width:
   for (const rock of before.rocks) if (!rocks.has(rock.id)) heard.push({ name: 'rockBreak', rate: [0.65, 0.85, 1.15, 1.45][rock.size]!, ...at(rock) });
   if (now.wave > before.wave) heard.push({ name: 'wave' });
 
+  // The harder the crash, the louder and deeper it sounds.
+  const old = before.crashes.at(-1)?.id ?? 0;
+  const crashes = now.crashes.filter((c) => c.id > old);
+  for (const crash of crashes) heard.push({ name: 'crash', rate: 1.15 - 0.5 * crash.strength, volume: 0.35 + 0.65 * crash.strength, ...at(crash) });
+  const crashed = (ship: ShipState) => crashes.some((c) => c.ships.includes(ship.id));
+
   for (const ship of now.ships) {
     const last = before.ships.find((s) => s.id === ship.id);
     if (last && ship.health > 0 && ship.skillReadyIn > last.skillReadyIn + 1) heard.push({ ...SKILL_SOUNDS[ship.hero]!, ...at(ship) });
     if (!last) {
       if (ship.computer) heard.push({ name: 'computerJoins' });
     } else if (last.health > 0 && ship.health <= 0) heard.push({ name: 'shipExplode', ...at(ship) });
-    else if (ship !== own && last.level === ship.level && ship.health < last.health) heard.push({ name: 'hit', rate: 1.3, ...at(ship) });
+    else if (ship !== own && last.level === ship.level && ship.health < last.health && !crashed(ship)) heard.push({ name: 'hit', rate: 1.3, ...at(ship) });
   }
-  if (ownBefore) heard.push(...listenToOwn(ownBefore, own));
+  if (ownBefore) heard.push(...listenToOwn(ownBefore, own).filter((h) => h.name !== 'hit' || !crashed(own)));
   return heard;
 }
 
@@ -76,8 +82,8 @@ function listenToMatch(before: State, now: State, side: number): Heard[] {
   if (match.number !== was.number) return [];
   const heard: Heard[] = [];
   const left = (state: State) => state.bases[side]!.shield + state.bases[side]!.health;
-  // Rocks hit all the time, so the alarm is for attacks, or for when rocks are the only danger.
-  if (left(now) < left(before)) heard.push(now.bases[side]!.underAttack || match.onlySide !== null ? { name: 'baseHit' } : { name: 'hit', rate: 0.6 });
+  // Rocks hit all the time and sound like any crash, so the alarm is for attacks, or for when rocks are the only danger.
+  if (left(now) < left(before) && (now.bases[side]!.underAttack || match.onlySide !== null)) heard.push({ name: 'baseHit' });
   if (match.phase === 0 && match.left <= 3 && Math.ceil(match.left) < Math.ceil(was.left)) heard.push({ name: 'countdown' });
   if (match.phase === 1 && was.phase === 0) heard.push({ name: 'matchStart' });
   if (match.phase === 2 && was.phase === 1) {
@@ -141,7 +147,7 @@ export class Sound {
 
   hear(state: State, ownId: number, world: { width: number; height: number; tickRate: number }): void {
     if (this.context && this.before) {
-      for (const { name, rate, dx, dy } of listen(this.before, state, ownId, world)) this.play(name, rate, dx, dy);
+      for (const { name, rate, dx, dy, volume } of listen(this.before, state, ownId, world)) this.play(name, rate, dx, dy, volume);
       const own = state.ships.find((s) => s.id === ownId);
       this.engine.gain.setTargetAtTime(own && own.health > 0 && own.thrust ? FILES.engine[1] : 0, this.context.currentTime, 0.06);
     }
@@ -154,10 +160,10 @@ export class Sound {
     if (this.context) this.engine.gain.setTargetAtTime(0, this.context.currentTime, 0.06);
   }
 
-  play(name: SoundName, rate = 1, dx = 0, dy = 0): void {
+  play(name: SoundName, rate = 1, dx = 0, dy = 0, loudness = 1): void {
     const { context } = this;
     const buffer = this.buffers.get(FILES[name][0]);
-    const volume = Math.max(0, 1 - Math.hypot(dx, dy) / HEARING) ** 1.5;
+    const volume = loudness * Math.max(0, 1 - Math.hypot(dx, dy) / HEARING) ** 1.5;
     if (!context || context.state !== 'running' || !buffer || volume < 0.02) return;
     if (context.currentTime - (this.lastPlayed.get(name) ?? -1) < (name === 'baseHit' ? ALARM_APART : APART)) return;
     this.lastPlayed.set(name, context.currentTime);

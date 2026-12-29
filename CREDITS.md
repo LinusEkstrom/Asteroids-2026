@@ -21,6 +21,7 @@ All effects except the coin are by [Kenney](https://kenney.nl), license CC0 1.0 
 | explosionCrunch_000.mp3 | Sci-fi Sounds | https://kenney.nl/assets/sci-fi-sounds |
 | explosionCrunch_003.mp3 | Sci-fi Sounds | https://kenney.nl/assets/sci-fi-sounds |
 | forceField_000.mp3 | Sci-fi Sounds | https://kenney.nl/assets/sci-fi-sounds |
+| impactMetal_000.mp3 | Sci-fi Sounds | https://kenney.nl/assets/sci-fi-sounds |
 | impactMetal_003.mp3 | Sci-fi Sounds | https://kenney.nl/assets/sci-fi-sounds |
 | laserLarge_000.mp3 | Sci-fi Sounds | https://kenney.nl/assets/sci-fi-sounds |
 | laserRetro_000.mp3 | Sci-fi Sounds | https://kenney.nl/assets/sci-fi-sounds |

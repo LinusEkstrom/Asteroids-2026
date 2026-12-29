@@ -17,7 +17,7 @@ public sealed record BaseState(int Side, double X, double Y, double Radius);
 /// Winner is a team, or null after a draw. OnlySide is the team that everyone is in, if the other one is empty.</summary>
 public sealed record MatchState(int Number, MatchPhase Phase, double Left, double BaseSafeFor, bool BaseSales, int? Winner, int? OnlySide);
 
-public sealed record BaseCondition(double Health, double MaxHealth, double Shield, double StartShield, double MaxShield, double Healing, double ShieldComing, bool UnderAttack, GunState Gun);
+public sealed record BaseCondition(double Health, double MaxHealth, double Shield, double StartShield, double MaxShield, double Healing, double ShieldComing, bool UnderAttack, bool WorkPaused, GunState Gun);
 
 /// <summary>Level goes from 1, and NextPrice is null for the best gun.</summary>
 public sealed record GunState(int Level, double Angle, double Range, int? NextPrice);
@@ -27,7 +27,7 @@ public sealed record GunState(int Level, double Angle, double Range, int? NextPr
 public sealed record RoomState(double? StartsIn, int Host, int TeamSize, Difficulty? Computers);
 
 public sealed record StateMessage(long Tick, int Wave, double NextWaveIn, MatchState Match, IReadOnlyList<BaseCondition> Bases, RoomState Room, IReadOnlyList<ShipState> Ships,
-    IReadOnlyList<ShotState> Shots, IReadOnlyList<BeamState> Beams, IReadOnlyList<RockState> Rocks, IReadOnlyList<PickupState> Pickups)
+    IReadOnlyList<ShotState> Shots, IReadOnlyList<BeamState> Beams, IReadOnlyList<RockState> Rocks, IReadOnlyList<PickupState> Pickups, IReadOnlyList<CrashState> Crashes)
 {
     public string Type => "state";
 }
@@ -46,6 +46,9 @@ public sealed record BeamState(int Color, double X, double Y, double Angle, doub
 
 /// <summary>Value is what a coin is worth, or how much shield or health the pickup gives.</summary>
 public sealed record PickupState(int Id, PickupKind Kind, int Value, double X, double Y, double Vx, double Vy, double Age);
+
+/// <summary>Strength goes from 0 to 1, and Ships are the ids of those in it.</summary>
+public sealed record CrashState(int Id, double X, double Y, double Strength, IReadOnlyList<int> Ships);
 
 /// <summary>Size goes from 0, huge, to 3, tiny.</summary>
 public sealed record RockState(int Id, int Size, double X, double Y, double Vx, double Vy, double Age, double Health, bool Thrown);

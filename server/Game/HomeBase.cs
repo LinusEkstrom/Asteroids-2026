@@ -64,6 +64,9 @@ public sealed class HomeBase(int side, double x, double y) : ITarget
     /// <summary>Whether shots have just hit it.</summary>
     public bool UnderAttack => _sinceHit < 0.2;
 
+    /// <summary>Whether healing and new shield wait until it is calm again.</summary>
+    public bool WorkPaused => _sinceHit < BuildPause;
+
     public bool WasJustHitBy(Ship ship) => ship == _attacker && _sinceHit < BaseGun.AnswerSeconds;
 
     public bool HasRoomForShield => Shield + ShieldComing < MaxShield;
@@ -110,11 +113,13 @@ public sealed class HomeBase(int side, double x, double y) : ITarget
         return ship.Side == Side && dx * dx + dy * dy < Size * Size;
     }
 
-    public void KeepOut(Ship ship, double worldWidth, double worldHeight)
+    /// <summary>Returns how fast the ship hit the base, or 0.</summary>
+    public double KeepOut(Ship ship, double worldWidth, double worldHeight)
     {
-        if (!ship.Alive || ship.Side == Side) return;
-        if (PushOut(ship.X, ship.Y, ship.VelocityX, ship.VelocityY, ship.Radius, worldWidth, worldHeight) is { } moved)
-            (ship.X, ship.Y, ship.VelocityX, ship.VelocityY) = moved;
+        if (!ship.Alive || ship.Side == Side) return 0;
+        if (PushOut(ship.X, ship.Y, ship.VelocityX, ship.VelocityY, ship.Radius, worldWidth, worldHeight) is not { } moved) return 0;
+        (ship.X, ship.Y, ship.VelocityX, ship.VelocityY, var speed) = moved;
+        return speed;
     }
 
     /// <summary>Seconds until a rock hits the base if nothing stops it, or MaxValue if it will pass.</summary>
@@ -125,17 +130,16 @@ public sealed class HomeBase(int side, double x, double y) : ITarget
             rock.VelocityX * ahead, rock.VelocityY * ahead, Size + rock.Radius) * ahead ?? double.MaxValue;
     }
 
-    /// <summary>Returns whether the rock hit the base.</summary>
-    public bool KeepOut(Rock rock, double worldWidth, double worldHeight)
+    /// <summary>Returns how fast the rock hit the base, or 0.</summary>
+    public double KeepOut(Rock rock, double worldWidth, double worldHeight)
     {
-        if (PushOut(rock.X, rock.Y, rock.VelocityX, rock.VelocityY, rock.Radius, worldWidth, worldHeight) is not { } moved) return false;
-        var hit = moved.VelocityX != rock.VelocityX || moved.VelocityY != rock.VelocityY;
-        (rock.X, rock.Y, rock.VelocityX, rock.VelocityY) = moved;
-        return hit;
+        if (PushOut(rock.X, rock.Y, rock.VelocityX, rock.VelocityY, rock.Radius, worldWidth, worldHeight) is not { } moved) return 0;
+        (rock.X, rock.Y, rock.VelocityX, rock.VelocityY, var speed) = moved;
+        return speed;
     }
 
-    /// <summary>Where something should be instead, and how it moves on, or null if it isn't touching the base.</summary>
-    private (double X, double Y, double VelocityX, double VelocityY)? PushOut(
+    /// <summary>Where something should be instead, how it moves on and how fast it hit, or null if it isn't touching the base.</summary>
+    private (double X, double Y, double VelocityX, double VelocityY, double Speed)? PushOut(
         double x, double y, double velocityX, double velocityY, double radius, double worldWidth, double worldHeight)
     {
         var (dx, dy) = (WrapMath.Delta(X, x, worldWidth), WrapMath.Delta(Y, y, worldHeight));
@@ -146,6 +150,6 @@ public sealed class HomeBase(int side, double x, double y) : ITarget
         var inwards = -(velocityX * nx + velocityY * ny);
         var push = inwards > 0 ? inwards * (1 + Bounciness) : 0;
         return (WrapMath.Wrap(X + nx * (Size + radius), worldWidth), WrapMath.Wrap(Y + ny * (Size + radius), worldHeight),
-            velocityX + push * nx, velocityY + push * ny);
+            velocityX + push * nx, velocityY + push * ny, Math.Max(0, inwards));
     }
 }

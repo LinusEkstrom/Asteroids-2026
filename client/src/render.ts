@@ -3,7 +3,7 @@ import { drawBeam, drawShot, Explosions } from './effects.ts';
 import type { Scene } from './interpolation.ts';
 import { drawMark, relationTo } from './marks.ts';
 import { drawPickup } from './pickups.ts';
-import type { BaseCondition, BaseState, MatchState, ShipState } from './protocol.ts';
+import type { BaseState, MatchState, ShipState, State } from './protocol.ts';
 import { drawRock, drawThrown, ROCK_RADIUS } from './rocks.ts';
 import { COLORS, drawShip } from './ships.ts';
 import { Space } from './space.ts';
@@ -54,7 +54,7 @@ export class Renderer {
     this.space = new Space(world);
   }
 
-  draw({ ships, shots, beams, rocks, pickups }: Scene, ownId: number, now: number, { match, bases }: { match: MatchState; bases: BaseCondition[] }): void {
+  draw({ ships, shots, beams, rocks, pickups }: Scene, ownId: number, now: number, { match, bases, crashes }: Pick<State, 'match' | 'bases' | 'crashes'>): void {
     const own = ships.find((s) => s.id === ownId);
     if (!own) return;
     const { ctx, canvas, world } = this;
@@ -72,7 +72,9 @@ export class Renderer {
     // From here on, (0, 0) is the middle of the screen and one unit is one world unit.
     const view = this.view = viewFor(width, height);
     const scale = width / view.width;
-    ctx.setTransform(scale, 0, 0, scale, width / 2, height / 2);
+    this.explosions.watchCrashes(crashes, ownId, now);
+    const [shakeX, shakeY] = this.explosions.shake(now);
+    ctx.setTransform(scale, 0, 0, scale, width / 2 + shakeX * scale, height / 2 + shakeY * scale);
     this.space.draw(ctx, own, view, now);
 
     // Everything is placed by its shortest distance from our own ship. That is the whole wrapping trick.
@@ -146,8 +148,10 @@ export class Renderer {
       ctx.translate(x, y);
       ctx.rotate(ship.angle);
       // Compare shares of full health, because changing to another kind of ship changes the number too.
-      const hit = this.wasJustHit(`ship ${ship.id}`, ship.health / ship.maxHealth + ship.shield, now);
-      drawShip(ctx, { ...ship, hit }, now);
+      const hit = this.wasJustHit(`ship ${ship.id}`, ship.health / ship.maxHealth, now);
+      const shieldHit = this.wasJustHit(`shield ${ship.id}`, ship.shield, now);
+      const shieldUp = this.wasJustHit(`shield up ${ship.id}`, -ship.shield, now);
+      drawShip(ctx, { ...ship, hit, shieldHit, shieldUp }, now);
       ctx.restore();
       if (ship.id === ownId) continue;
       ctx.save();

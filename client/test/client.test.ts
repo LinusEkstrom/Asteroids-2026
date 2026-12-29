@@ -33,8 +33,8 @@ test('delta matches the shared examples', () => {
 test('a ship crossing an edge moves the short way between two states', () => {
   const buffer = new StateBuffer({ width: 3200, height: 1800, tickRate: 60 });
   const ship = { id: 1, name: '', color: 0, level: 0, maxHealth: 100, y: 900, angle: 0, thrust: false, brake: false, health: 100, shield: 0, respawnIn: 0, protectedFor: 0, score: 0, coins: 0, weapon: 0, ammunition: [0, 0, 0, 0, 0], side: 0, inBase: false, canShop: false, owned: [0], computer: false };
-  buffer.add({ type: 'state', room: { startsIn: null, host: 1, teamSize: 4, computers: null }, tick: 60, ships: [{ ...ship, x: 3190 }], shots: [], beams: [], pickups: [], rocks: [], wave: 0 }, 1000);
-  buffer.add({ type: 'state', room: { startsIn: null, host: 1, teamSize: 4, computers: null }, tick: 63, ships: [{ ...ship, x: 20 }], shots: [], beams: [], pickups: [], rocks: [], wave: 0 }, 1050);
+  buffer.add({ type: 'state', room: { startsIn: null, host: 1, teamSize: 4, computers: null }, tick: 60, ships: [{ ...ship, x: 3190 }], shots: [], beams: [], pickups: [], crashes: [], rocks: [], wave: 0 }, 1000);
+  buffer.add({ type: 'state', room: { startsIn: null, host: 1, teamSize: 4, computers: null }, tick: 63, ships: [{ ...ship, x: 20 }], shots: [], beams: [], pickups: [], crashes: [], rocks: [], wave: 0 }, 1050);
   // Drawn 75 ms late: at 1100 ms we are halfway between the two.
   close(buffer.at(1100).ships[0]!.x, 5);
 });
@@ -42,8 +42,8 @@ test('a ship crossing an edge moves the short way between two states', () => {
 test('a shot is drawn along its path, and not before it was fired', () => {
   const buffer = new StateBuffer({ width: 3200, height: 1800, tickRate: 60 });
   const shot = { kind: 0, color: 0, y: 900, vx: 1000, vy: 0 };
-  buffer.add({ type: 'state', room: { startsIn: null, host: 1, teamSize: 4, computers: null }, tick: 60, ships: [], shots: [], beams: [], pickups: [], rocks: [], wave: 0 }, 1000);
-  buffer.add({ type: 'state', room: { startsIn: null, host: 1, teamSize: 4, computers: null }, tick: 63, ships: [], shots: [{ ...shot, x: 10, age: 0.04 }, { ...shot, x: 500, age: 0.01 }], beams: [], pickups: [], rocks: [], wave: 0 }, 1050);
+  buffer.add({ type: 'state', room: { startsIn: null, host: 1, teamSize: 4, computers: null }, tick: 60, ships: [], shots: [], beams: [], pickups: [], crashes: [], rocks: [], wave: 0 }, 1000);
+  buffer.add({ type: 'state', room: { startsIn: null, host: 1, teamSize: 4, computers: null }, tick: 63, ships: [], shots: [{ ...shot, x: 10, age: 0.04 }, { ...shot, x: 500, age: 0.01 }], beams: [], pickups: [], crashes: [], rocks: [], wave: 0 }, 1050);
   // Halfway between the states is 25 ms before the second one. Only the first shot existed then.
   const { shots } = buffer.at(1100);
   assert.equal(shots.length, 1);
@@ -93,7 +93,7 @@ test('sounds follow from what changed between two states', () => {
   const own = { id: 1, color: 0, level: 0, x: 100, y: 0, maxHealth: 100, angle: 0, thrust: false, brake: false, health: 100, shield: 0, respawnIn: 0, protectedFor: 0, score: 0, coins: 60, weapon: 0, ammunition: [0, 0, 0, 0, 0], side: 0, inBase: false, canShop: false, owned: [0], computer: false, damage: 0, kills: 0, deaths: 0, canBuyStarters: false, ready: false, savedHealth: [], savedShield: [], hero: 0, skillReadyIn: 0, dashing: false };
   const base = { health: 3000, maxHealth: 3000, shield: 1000, startShield: 1000, maxShield: 2000, healing: 0, shieldComing: 0, underAttack: false, gun: { level: 1, angle: 0, range: 600, nextPrice: 100 } };
   const match = { number: 1, phase: 1, left: 100, baseSafeFor: 0, baseSales: true, winner: null, onlySide: null };
-  const state = { type: 'state' as const, tick: 60, wave: 1, nextWaveIn: 60, match, bases: [base, base], room: { startsIn: null, host: 1, teamSize: 4, computers: null }, ships: [own], shots: [], beams: [], rocks: [], pickups: [] };
+  const state = { type: 'state' as const, tick: 60, wave: 1, nextWaveIn: 60, match, bases: [base, base], room: { startsIn: null, host: 1, teamSize: 4, computers: null }, ships: [own], shots: [], beams: [], rocks: [], pickups: [], crashes: [] };
   const names = (before: object, now: object) => listen({ ...state, ...before }, { ...state, tick: 63, ...now }, 1, world).map((h) => h.name).join();
   const shot = { kind: 0, color: 0, x: 3100, y: 0, vx: 0, vy: 0, age: 0 };
   const rock = { id: 7, size: 3, x: 0, y: 0, vx: 0, vy: 0, age: 0, health: 1 };
@@ -110,7 +110,11 @@ test('sounds follow from what changed between two states', () => {
   assert.equal(names({ ships: [{ ...own, health: 0 }] }, { ships: [{ ...own, inBase: true }] }), '');
   assert.equal(names({}, { ships: [{ ...own, savedHealth: [50] }] }), 'powerUp');
   assert.equal(names({}, { bases: [{ ...base, shield: 990, underAttack: true }, base] }), 'baseHit');
-  assert.equal(names({}, { bases: [{ ...base, shield: 990 }, base] }), 'hit'); // Only a rock.
+  assert.equal(names({}, { bases: [{ ...base, shield: 990 }, base] }), ''); // Only a rock, and that is a crash.
+  const crash = { id: 4, x: 100, y: 0, strength: 0.5, ships: [1] };
+  assert.equal(names({}, { crashes: [crash] }), 'crash');
+  assert.equal(names({ crashes: [crash] }, { crashes: [crash] }), '');
+  assert.equal(names({}, { crashes: [crash], ships: [{ ...own, health: 60 }] }), 'crash');
   assert.equal(names({}, { bases: [base, { ...base, shield: 990 }] }), '');
   assert.equal(names({}, { bases: [base, { ...base, health: 0 }], match: { ...match, phase: 2, winner: 0 } }), 'baseExplode,matchWon');
   assert.equal(names({ rocks: [rock], wave: 3 }, { match: { ...match, number: 2, phase: 0 } }), '');
@@ -199,7 +203,7 @@ test('the run that just ended finds its place among the high scores', () => {
 
 test('a skill that does nothing now says why', () => {
   const own = { id: 1, side: 0, x: 100, y: 100, health: 100, shield: 100, inBase: false, skillReadyIn: 0, hero: 0 } as unknown as ShipState;
-  const state = { match: { phase: 1 }, ships: [own], pickups: [], rocks: [] } as unknown as Parameters<typeof whyNoSkill>[1];
+  const state = { match: { phase: 1 }, ships: [own], pickups: [], crashes: [], rocks: [] } as unknown as Parameters<typeof whyNoSkill>[1];
   const world = { width: 3200, height: 1800 };
   const why = (change: object, more: object = {}) => whyNoSkill({ ...own, ...change }, { ...state, ...more }, world);
   assert.equal(why({}), null);

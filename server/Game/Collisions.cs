@@ -23,16 +23,16 @@ public static class Collisions
         return along <= 1 ? along : null;
     }
 
-    /// <summary>Makes two overlapping ships bounce apart. It hurts both, more the harder they hit, unless they are teammates.</summary>
-    public static void Bounce(Ship a, Ship b, double worldWidth, double worldHeight)
+    /// <summary>Makes two overlapping ships bounce apart. It hurts both, more the harder they hit, unless they are teammates. Returns how fast they met.</summary>
+    public static double Bounce(Ship a, Ship b, double worldWidth, double worldHeight)
     {
-        if (!a.Solid || !b.Solid) return;
+        if (!a.Solid || !b.Solid) return 0;
 
         var dx = WrapMath.Delta(a.X, b.X, worldWidth);
         var dy = WrapMath.Delta(a.Y, b.Y, worldHeight);
         var distance = Math.Sqrt(dx * dx + dy * dy);
         var overlap = a.Radius + b.Radius - distance;
-        if (overlap <= 0) return;
+        if (overlap <= 0) return 0;
 
         // The direction from a to b. Any direction will do if they are on exactly the same spot.
         var (nx, ny) = distance > 0 ? (dx / distance, dy / distance) : (1.0, 0.0);
@@ -44,7 +44,7 @@ public static class Collisions
 
         // How fast they approach each other. Sliding past sideways doesn't count.
         var impact = (a.VelocityX - b.VelocityX) * nx + (a.VelocityY - b.VelocityY) * ny;
-        if (impact <= 0) return;
+        if (impact <= 0) return 0;
 
         // Ships weigh the same, so each takes half of the change in speed.
         var push = impact * (1 + Bounciness) / 2;
@@ -53,28 +53,29 @@ public static class Collisions
         b.VelocityX += push * nx;
         b.VelocityY += push * ny;
 
-        if (impact < HarmlessSpeed || a.Side == b.Side) return;
+        if (impact < HarmlessSpeed || a.Side == b.Side) return impact;
         a.TakeDamage(impact * DamagePerSpeed);
         b.TakeDamage(impact * DamagePerSpeed);
+        return impact;
     }
 
-    /// <summary>Makes a ship bounce off a rock. The ship is hurt, and the rock takes one hit.</summary>
-    public static void Bounce(Ship ship, Rock rock, double worldWidth, double worldHeight)
+    /// <summary>Makes a ship bounce off a rock. The ship is hurt, and the rock takes one hit. Returns how fast they met.</summary>
+    public static double Bounce(Ship ship, Rock rock, double worldWidth, double worldHeight)
     {
-        if (!ship.Solid || !rock.Solid) return;
+        if (!ship.Solid || !rock.Solid) return 0;
 
         var dx = WrapMath.Delta(ship.X, rock.X, worldWidth);
         var dy = WrapMath.Delta(ship.Y, rock.Y, worldHeight);
         var distance = Math.Sqrt(dx * dx + dy * dy);
         var overlap = ship.Radius + rock.Radius - distance;
-        if (overlap <= 0) return;
+        if (overlap <= 0) return 0;
 
         var (nx, ny) = distance > 0 ? (dx / distance, dy / distance) : (1.0, 0.0);
         ship.X = WrapMath.Wrap(ship.X - nx * overlap, worldWidth);
         ship.Y = WrapMath.Wrap(ship.Y - ny * overlap, worldHeight);
 
         var impact = (ship.VelocityX - rock.VelocityX) * nx + (ship.VelocityY - rock.VelocityY) * ny;
-        if (impact <= 0) return;
+        if (impact <= 0) return 0;
 
         // Weight follows area, so a huge rock hardly moves while a tiny one is knocked away.
         var shipWeight = ship.Radius * ship.Radius;
@@ -85,8 +86,21 @@ public static class Collisions
         rock.VelocityX += push * shipWeight * nx;
         rock.VelocityY += push * shipWeight * ny;
 
-        if (impact < HarmlessSpeed) return;
+        if (impact < HarmlessSpeed) return impact;
         ship.TakeDamage(rock.Class.ShipDamage);
         rock.TakeDamage(Shot.Damage);
+        return impact;
     }
+}
+
+/// <summary>Two things that ran into each other. Only kept for a moment, so that players see and hear it.</summary>
+/// <param name="Strength">From 0 to 1.</param>
+/// <param name="Ships">The ships that were in it.</param>
+public sealed record Crash(int Id, double X, double Y, double Strength, IReadOnlyList<int> Ships)
+{
+    public const double Lifetime = 0.3; // seconds
+    /// <summary>Things that rub against each other don't crash again until this long has passed.</summary>
+    public const double Pause = 0.35;
+    public const double LeastSpeed = 45;
+    public double Age { get; set; }
 }

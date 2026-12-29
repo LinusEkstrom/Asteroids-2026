@@ -1,4 +1,4 @@
-import type { BeamState, RockState, ShipState, ShotState } from './protocol.ts';
+import type { BeamState, CrashState, RockState, ShipState, ShotState } from './protocol.ts';
 import { ROCK_RADIUS } from './rocks.ts';
 import { COLORS } from './ships.ts';
 import { TEAMS } from './teams.ts';
@@ -106,6 +106,8 @@ const SKILL_RINGS = [
   { reach: 650, color: '#c58cff', inward: true }, { reach: 120, color: '#ffc531', inward: false },
 ];
 const RING_MS = 650;
+const SPARK_MS = 480;
+const SHAKE_MS = 320;
 
 /** Notices when a ship or a rock is destroyed and plays an explosion there. */
 export class Explosions {
@@ -131,6 +133,56 @@ export class Explosions {
       ctx.lineWidth = 7 * (1 - t) + 1;
       ctx.beginPath();
       ctx.arc(...place(ring.x, ring.y), Math.max(1, reach * (inward ? (1 - t) ** 2 : 1 - (1 - t) ** 2)), 0, 2 * Math.PI);
+      ctx.stroke();
+    }
+  }
+
+  private lastCrash = -1;
+  private sparks: { x: number; y: number; start: number; strength: number; rays: { angle: number; reach: number }[] }[] = [];
+  private shakes: { start: number; strength: number }[] = [];
+
+  /** Shows new crashes. The screen shakes when our own ship is in one. */
+  watchCrashes(crashes: CrashState[], ownId: number, now: number): void {
+    for (const { id, x, y, strength, ships } of crashes) {
+      if (id <= this.lastCrash) continue;
+      this.lastCrash = id;
+      const rays = Array.from({ length: 9 + Math.round(22 * strength) }, () => ({ angle: Math.random() * 2 * Math.PI, reach: (35 + Math.random() * 90) * (0.55 + strength) }));
+      this.sparks.push({ x, y, start: now, strength, rays });
+      if (ships.includes(ownId)) this.shakes.push({ start: now, strength });
+    }
+  }
+
+  /** How far to move the picture now, in world units. */
+  shake(now: number): [number, number] {
+    this.shakes = this.shakes.filter((s) => now - s.start < SHAKE_MS);
+    const force = Math.min(9, this.shakes.reduce((sum, s) => sum + 9 * s.strength * (1 - (now - s.start) / SHAKE_MS) ** 2, 0));
+    return [force * Math.sin(now / 11), force * Math.sin(now / 8.3 + 1)];
+  }
+
+  private drawSparks(ctx: CanvasRenderingContext2D, now: number, place: (x: number, y: number) => [number, number]): void {
+    this.sparks = this.sparks.filter((s) => now - s.start < SPARK_MS);
+    ctx.lineCap = 'round';
+    for (const { x, y, start, strength, rays } of this.sparks) {
+      const t = (now - start) / SPARK_MS;
+      const [px, py] = place(x, y);
+      const radius = (28 + 60 * strength) * (0.6 + 0.4 * t);
+      const flash = ctx.createRadialGradient(px, py, 0, px, py, radius);
+      flash.addColorStop(0, `rgba(255, 255, 255, ${(1 - t) ** 3})`);
+      flash.addColorStop(0.35, `rgba(255, 214, 120, ${0.7 * (1 - t) ** 3})`);
+      flash.addColorStop(1, 'rgba(255, 150, 40, 0)');
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = flash;
+      ctx.fillRect(px - radius, py - radius, radius * 2, radius * 2);
+      ctx.globalAlpha = (1 - t) ** 1.3;
+      ctx.strokeStyle = t < 0.35 ? '#fff6d8' : '#ffb347';
+      ctx.lineWidth = 1.4 + 1.6 * strength;
+      ctx.beginPath();
+      const out = 1 - (1 - t) ** 2.5;
+      for (const { angle, reach } of rays) {
+        const [far, near] = [reach * out, reach * Math.max(0, out - 0.22 * (1 - t))];
+        ctx.moveTo(px + Math.cos(angle) * near, py + Math.sin(angle) * near);
+        ctx.lineTo(px + Math.cos(angle) * far, py + Math.sin(angle) * far);
+      }
       ctx.stroke();
     }
   }
@@ -181,6 +233,7 @@ export class Explosions {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     this.drawRings(ctx, now, place);
+    this.drawSparks(ctx, now, place);
     for (const explosion of this.playing) {
       if (explosion.start > now) continue;
       const t = (now - explosion.start) / EXPLOSION_MS;

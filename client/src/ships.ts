@@ -65,7 +65,7 @@ function picture(level: number, color: string, hero: number): HTMLCanvasElement 
   return image;
 }
 
-export interface ShipLook { level: number; color: number; thrust: boolean; brake: boolean; shield: number; hit: boolean; protectedFor: number; hero: number; dashing: boolean }
+export interface ShipLook { level: number; color: number; thrust: boolean; brake: boolean; shield: number; hit: boolean; /** Whether the shield has just lost or gained something. */ shieldHit: boolean; shieldUp: boolean; protectedFor: number; hero: number; dashing: boolean }
 
 /** Seconds, as in server/Game/Ship.cs. */
 const PROTECTED_SECONDS = 3;
@@ -102,14 +102,20 @@ export function drawShip(ctx: CanvasRenderingContext2D, look: ShipLook, now: num
 
   ctx.drawImage(picture(look.level, look.hit ? '#ffffff' : color, look.hero), -REACH, -REACH, REACH * 2, REACH * 2);
 
-  if (look.shield > 0) {
-    const bubble = ctx.createRadialGradient(0, 0, 20, 0, 0, 36);
-    bubble.addColorStop(0, 'rgba(120, 200, 255, 0)');
-    bubble.addColorStop(1, 'rgba(120, 200, 255, 0.4)');
+  if (look.shield > 0 || look.shieldHit) {
+    // The more shield there is, the brighter its edge. It lights up when something hits it, and once more when it breaks.
+    const strength = Math.min(1, look.shield / 100);
+    const lit = look.shieldHit || look.shieldUp;
+    const bubble = ctx.createRadialGradient(0, 0, 16, 0, 0, 37);
+    bubble.addColorStop(0, lit ? 'rgba(150, 220, 255, 0.15)' : 'rgba(120, 200, 255, 0)');
+    bubble.addColorStop(1, `rgba(120, 205, 255, ${lit ? 0.75 : 0.28 + 0.22 * strength})`);
     ctx.fillStyle = bubble;
+    ctx.strokeStyle = look.shieldHit ? '#ffffff' : `rgba(150, 225, 255, ${lit ? 1 : 0.5 + 0.5 * strength})`;
+    ctx.lineWidth = lit ? 4 : 1.2 + 2 * strength;
     ctx.beginPath();
-    ctx.arc(0, 0, 36, 0, 2 * Math.PI);
+    ctx.arc(0, 0, 37, 0, 2 * Math.PI);
     ctx.fill();
+    ctx.stroke();
   }
   ctx.restore();
 }
