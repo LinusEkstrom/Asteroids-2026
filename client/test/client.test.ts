@@ -6,6 +6,7 @@ import { levelNews, whyNoSkill } from '../src/heroes.ts';
 import { StateBuffer } from '../src/interpolation.ts';
 import { damageOf } from '../src/base.ts';
 import { krakenNews } from '../src/monsters.ts';
+import { wearOf } from '../src/ships.ts';
 import { barsFor, relationTo } from '../src/marks.ts';
 import { whyNot } from '../src/panel.ts';
 import { ITEMS, priceOf, refusal } from '../src/shop.ts';
@@ -235,6 +236,10 @@ test('ships show bars when they are damaged or have a shield, as shares of their
   assert.equal(barsFor({ health: 200, maxHealth: 200, shield: 0 }), null);
   assert.deepEqual(barsFor({ health: 100, maxHealth: 200, shield: 0 }), { shield: 0, health: 0.5 });
   assert.deepEqual(barsFor({ health: 100, maxHealth: 100, shield: 25 }), { shield: 0.25, health: 1 });
+});
+
+test('a ship smokes when it is damaged and burns when little health is left', () => {
+  assert.deepEqual([200, 150, 149, 99, 60, 59, 1].map((health) => wearOf({ health, maxHealth: 200 })), [0, 0, 1, 2, 2, 3, 3]);
 });
 
 test('Q, W and E buy for the base', () => {

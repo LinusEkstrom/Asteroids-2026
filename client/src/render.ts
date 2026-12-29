@@ -1,12 +1,12 @@
 import { drawBase, drawGunRange, drawHomePointer, drawShipWorkers } from './base.ts';
 import { drawBeam, drawHole, drawShot, drawUmbrella, Explosions } from './effects.ts';
 import type { Scene } from './interpolation.ts';
-import { barsFor, drawBars, drawMark, relationTo } from './marks.ts';
+import { barsFor, drawBars, drawMark, drawOwnBars, relationTo } from './marks.ts';
 import { drawPickup } from './pickups.ts';
 import type { BaseState, MatchState, ShipState, State, MonsterState } from './protocol.ts';
 import { drawEmber, drawKraken, drawMoth, drawRay, drawWorm, KRAKEN, MOTH, RAY, REACH, WORM } from './monsters.ts';
 import { drawRock, drawThrown, ROCK_RADIUS } from './rocks.ts';
-import { COLORS, drawShip } from './ships.ts';
+import { COLORS, drawShip, drawShipFires, wearOf } from './ships.ts';
 import { Space } from './space.ts';
 import { TEAMS } from './teams.ts';
 import { viewFor } from './view.ts';
@@ -162,6 +162,8 @@ export class Renderer {
       drawShot(ctx, shot);
       ctx.restore();
     }
+    for (const ship of ships) this.explosions.watchWear(ship, now);
+    this.explosions.drawSmoke(ctx, now, place);
     for (const ship of ships) {
       this.explosions.watch(ship, now);
       this.explosions.watchSkill(ship, now);
@@ -187,15 +189,25 @@ export class Renderer {
       const shieldUp = this.wasJustHit(`shield up ${ship.id}`, -ship.shield, now);
       drawShip(ctx, { ...ship, hit, shieldHit, shieldUp }, now);
       ctx.restore();
+      if (wearOf(ship) === 3 && !ship.ghost) {
+        ctx.save();
+        ctx.translate(x, y);
+        drawShipFires(ctx, ship.level, ship.angle, now);
+        ctx.restore();
+      }
       if (ship.repairing > 0) {
         ctx.save();
         ctx.translate(x, y);
         drawShipWorkers(ctx, (MARK_REACH[ship.level] ?? MARK_REACH[0]!) - 12, now);
         ctx.restore();
       }
-      if (ship.id === ownId) continue;
       ctx.save();
       ctx.translate(x, y);
+      if (ship.id === ownId) {
+        drawOwnBars(ctx, ship, MARK_REACH[ship.level] ?? MARK_REACH[0]!, now);
+        ctx.restore();
+        continue;
+      }
       drawMark(ctx, relationTo(ship.side, own.side), ship.side, MARK_REACH[ship.level] ?? MARK_REACH[0]!, ship.name, ship.heroLevel);
       const bars = barsFor(ship);
       if (bars) drawBars(ctx, bars, MARK_REACH[ship.level] ?? MARK_REACH[0]!);

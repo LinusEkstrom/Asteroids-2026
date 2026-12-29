@@ -1,4 +1,5 @@
 import type { BeamState, CrashState, RockState, ShipState, ShotState, MonsterState } from './protocol.ts';
+import { wearOf } from './ships.ts';
 import { ROCK_RADIUS } from './rocks.ts';
 import { COLORS } from './ships.ts';
 import { TEAMS } from './teams.ts';
@@ -180,6 +181,8 @@ export function drawUmbrella(ctx: CanvasRenderingContext2D, now: number): void {
   }
 }
 
+const SMOKE_MS = 1300;
+
 /** What a skill looks like when it is used, for each hero: how far the ring reaches and its color. Magda's closes in. */
 const SKILL_RINGS = [
   { reach: 110, color: '#78f0ff', inward: false }, { reach: 450, color: '#ffd45e', inward: false },
@@ -300,6 +303,36 @@ export class Explosions {
         ctx.lineTo(px + Math.cos(angle) * far, py + Math.sin(angle) * far);
       }
       ctx.stroke();
+    }
+  }
+
+  private smoke: { x: number; y: number; start: number; wear: number; drift: number }[] = [];
+  private readonly smokedAt = new Map<number, number>();
+
+  /** A damaged ship leaves smoke behind, and more of it the worse it is. */
+  watchWear(ship: ShipState, now: number): void {
+    const wear = ship.health > 0 && !ship.ghost ? wearOf(ship) : 0;
+    if (wear === 0 || now - (this.smokedAt.get(ship.id) ?? -Infinity) < [0, 130, 75, 55][wear]!) return;
+    this.smokedAt.set(ship.id, now);
+    this.smoke.push({ x: ship.x + (Math.random() - 0.5) * 14, y: ship.y + (Math.random() - 0.5) * 14, start: now, wear, drift: (Math.random() - 0.5) * 24 });
+  }
+
+  /** Drawn before the ships, so that it lies under them. */
+  drawSmoke(ctx: CanvasRenderingContext2D, now: number, place: (x: number, y: number) => [number, number]): void {
+    this.smoke = this.smoke.filter((s) => now - s.start < SMOKE_MS);
+    for (const { x, y, start, wear, drift } of this.smoke) {
+      const t = (now - start) / SMOKE_MS;
+      const [px, py] = place(x, y);
+      const radius = 9 + (13 + 7 * wear) * t;
+      const [cx, cy] = [px + drift * t, py - 34 * t];
+      const tone = wear === 1 ? '176, 182, 196' : '134, 132, 144';
+      const puff = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius);
+      puff.addColorStop(0, `rgba(${tone}, ${(0.26 + 0.12 * wear) * (1 - t) * Math.min(1, t * 6)})`);
+      puff.addColorStop(1, `rgba(${tone}, 0)`);
+      ctx.fillStyle = puff;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, 2 * Math.PI);
+      ctx.fill();
     }
   }
 

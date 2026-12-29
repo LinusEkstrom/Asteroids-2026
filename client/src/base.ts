@@ -212,6 +212,31 @@ function drawBurns(ctx: CanvasRenderingContext2D, step: number, fires: number, n
   ctx.restore();
 }
 
+/** A flickering flame at (0, 0) of ctx, which points right. */
+export function drawFlame(ctx: CanvasRenderingContext2D, now: number, seed: number): void {
+  ctx.globalCompositeOperation = 'lighter';
+  const flicker = (speed: number, shift: number) => 0.5 + 0.5 * Math.sin(now / speed + shift + seed * 2);
+  const light = ctx.createRadialGradient(4, 0, 1, 4, 0, 27);
+  light.addColorStop(0, `rgba(255, 150, 50, ${0.4 + 0.15 * flicker(70, 0)})`);
+  light.addColorStop(1, 'rgba(255, 80, 0, 0)');
+  ctx.fillStyle = light;
+  ctx.fillRect(-23, -27, 54, 54);
+  ctx.globalCompositeOperation = 'source-over';
+  for (const [color, share] of [['#ff5a1c', 1], ['#ff9d2e', 0.68], ['#fff0a0', 0.36]] as const) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(-4, -9 * share);
+    for (const [n, side] of [-6, 0, 6].entries()) {
+      const tip = (11 + 9 * flicker(60 + n * 17, n * 2) + (side === 0 ? 7 : 0)) * share;
+      ctx.quadraticCurveTo(tip * 0.4, (side - 4) * share, tip, side * share + 2 * Math.sin(now / 90 + n));
+      ctx.quadraticCurveTo(tip * 0.4, (side + 3) * share, 1, (side + 3) * share);
+    }
+    ctx.lineTo(-4, 9 * share);
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+
 /** Flames and smoke, which drift away from the station. */
 function drawFires(ctx: CanvasRenderingContext2D, step: number, fires: number, now: number): void {
   const size = [0, 0.8, 1, 1.35][step]!;
@@ -228,27 +253,7 @@ function drawFires(ctx: CanvasRenderingContext2D, step: number, fires: number, n
       circle(ctx, 8 + t * 44, Math.sin(t * 5 + i * 2 + puff) * 8, 5 + t * 12);
       ctx.fill();
     }
-    ctx.globalCompositeOperation = 'lighter';
-    const flicker = (speed: number, shift: number) => 0.5 + 0.5 * Math.sin(now / speed + shift + i * 2);
-    const light = ctx.createRadialGradient(4, 0, 1, 4, 0, 27);
-    light.addColorStop(0, `rgba(255, 150, 50, ${0.4 + 0.15 * flicker(70, 0)})`);
-    light.addColorStop(1, 'rgba(255, 80, 0, 0)');
-    ctx.fillStyle = light;
-    ctx.fillRect(-23, -27, 54, 54);
-    ctx.globalCompositeOperation = 'source-over';
-    for (const [color, share] of [['#ff5a1c', 1], ['#ff9d2e', 0.68], ['#fff0a0', 0.36]] as const) {
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      ctx.moveTo(-4, -9 * share);
-      for (const [n, side] of [-6, 0, 6].entries()) {
-        const tip = (11 + 9 * flicker(60 + n * 17, n * 2) + (side === 0 ? 7 : 0)) * share;
-        ctx.quadraticCurveTo(tip * 0.4, (side - 4) * share, tip, side * share + 2 * Math.sin(now / 90 + n));
-        ctx.quadraticCurveTo(tip * 0.4, (side + 3) * share, 1, (side + 3) * share);
-      }
-      ctx.lineTo(-4, 9 * share);
-      ctx.closePath();
-      ctx.fill();
-    }
+    drawFlame(ctx, now, i);
     // In the worst case sparks fly too.
     if (step === 3) {
       ctx.fillStyle = '#ffd98a';

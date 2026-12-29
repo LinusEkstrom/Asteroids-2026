@@ -43,6 +43,36 @@ export function barsFor({ health, maxHealth, shield }: { health: number; maxHeal
 }
 const MAX_SHIELD = 100;
 
+/** Below this share of its health a ship is about to be lost. */
+const LOW = 0.25;
+
+/** The bars of our own ship. They always show, are a bit larger, and flash when little health is left. */
+export function drawOwnBars(ctx: CanvasRenderingContext2D, { health, maxHealth, shield }: { health: number; maxHealth: number; shield: number }, reach: number, now: number): void {
+  const [width, height, top] = [62, 5, reach + 4];
+  const share = health / maxHealth;
+  const low = share < LOW;
+  const flash = low ? 0.5 + 0.5 * Math.sin(now / 110) : 0;
+  const rows = [[Math.min(1, shield / MAX_SHIELD), '#5cc4ff'], [share, low ? `rgb(255, ${70 + 130 * flash}, ${60 + 120 * flash})` : share < 0.5 ? '#ffc95c' : '#5fe08a']] as const;
+  ctx.save();
+  ctx.globalAlpha = 0.95;
+  if (low) {
+    ctx.shadowColor = '#ff3b30';
+    ctx.shadowBlur = 6 + 14 * flash;
+  }
+  ctx.fillStyle = low ? `rgb(${150 + 105 * flash}, 45, 40)` : 'rgba(8, 12, 24, 0.8)';
+  ctx.fillRect(-width / 2 - 1.5, top - 1.5, width + 3, rows.length * (height + 1.5) + 1.5);
+  ctx.shadowBlur = 0;
+  rows.forEach(([part, color], i) => {
+    const y = top + i * (height + 1.5);
+    ctx.fillStyle = low ? '#3a1216' : '#3a4152';
+    ctx.fillRect(-width / 2, y, width, height);
+    if (part <= 0) return;
+    ctx.fillStyle = color;
+    ctx.fillRect(-width / 2, y, Math.max(1, width * part), height);
+  });
+  ctx.restore();
+}
+
 /** Two thin bars below the name of a ship at (0, 0) of ctx, in the colors of those of a base. */
 export function drawBars(ctx: CanvasRenderingContext2D, bars: { shield: number; health: number }, reach: number, width = 46): void {
   const rows = [[bars.shield, '#5cc4ff'], [bars.health, bars.health <= 0.3 ? '#ff7f7f' : '#5fe08a']] as const;

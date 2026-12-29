@@ -1,3 +1,4 @@
+import { drawFlame } from './base.ts';
 import { HEROES } from './heroes.ts';
 import { paint } from './space.ts';
 
@@ -66,6 +67,26 @@ function picture(level: number, color: string, hero: number, golden: boolean): H
 }
 
 export interface ShipLook { level: number; color: number; thrust: boolean; brake: boolean; shield: number; hit: boolean; /** Whether the shield has just lost or gained something. */ shieldHit: boolean; shieldUp: boolean; protectedFor: number; hero: number; dashing: boolean; heroLevel: number; ghost: boolean }
+
+/** How damaged a ship looks: 0 is not at all, 1 a little smoke, 2 thick smoke, and 3 fire and smoke. */
+export function wearOf({ health, maxHealth }: { health: number; maxHealth: number }): number {
+  const share = health / maxHealth;
+  return share < 0.3 ? 3 : share < 0.5 ? 2 : share < 0.75 ? 1 : 0;
+}
+
+/** Fires on a ship at (0, 0) of ctx. They burn upwards whichever way it points, so that they don't look like its engine. */
+export function drawShipFires(ctx: CanvasRenderingContext2D, level: number, angle: number, now: number): void {
+  const { scale } = DESIGNS[level] ?? DESIGNS[0]!;
+  for (const [i, [x, y]] of ([[5, -4], [-8, 8], [-10, -8]] as const).entries()) {
+    ctx.save();
+    ctx.rotate(angle);
+    ctx.translate(x * scale, y * scale);
+    ctx.rotate(-angle - Math.PI / 2);
+    ctx.scale(0.62 * scale, 0.62 * scale);
+    drawFlame(ctx, now, i);
+    ctx.restore();
+  }
+}
 
 /** The highest level has golden edges. */
 const GOLDEN_LEVEL = 6;
