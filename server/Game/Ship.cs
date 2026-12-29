@@ -76,6 +76,8 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
     /// <summary>Seconds left of a dash.</summary>
     public double DashFor { get; private set; }
     private double _topSpeed = MaxSpeed;
+    /// <summary>What it can fly now. Goes down slowly after a dash.</summary>
+    public double TopSpeed => _topSpeed;
 
     /// <summary>The same for the big skill.</summary>
     public double BigReadyIn { get; private set; }

@@ -93,7 +93,11 @@ export interface ShipState {
   repairing: number;
   /** Flies at half speed after a whistle. */
   slow: boolean;
+  /** How it moves, in pixels per second, and the most it can right now. dashFor is in seconds. */
+  vx: number; vy: number; topSpeed: number; dashFor: number;
 }
+/** Answers { type: 'ping', item: id }. */
+export interface Pong { type: 'pong'; id: number }
 export interface Input { left: boolean; right: boolean; thrust: boolean; brake: boolean; fire: boolean }
 /** Sent as { type: 'settings' }. null leaves the choice to the server, which also refuses a color that is taken. */
 export interface Settings { color: number | null }

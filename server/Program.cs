@@ -67,7 +67,8 @@ app.Map("/ws", async (HttpContext context, Lobby lobby, VisitorLimits limits, IH
 
 async Task Welcome(HttpContext context, Visitor visitor, Lobby lobby, VisitorLimits limits, CancellationToken stopping)
 {
-    using var socket = await context.WebSockets.AcceptWebSocketAsync();
+    // States are text that hardly changes, so they shrink a lot. On this computer that would only cost time.
+    using var socket = await context.WebSockets.AcceptWebSocketAsync(new WebSocketAcceptContext { DangerousEnableCompression = visitor != Visitor.Here });
     int? Number(string key) => int.TryParse(context.Request.Query[key], out var number) ? number : null;
     var name = Lobby.CleanName(context.Request.Query["name"]);
     string? refusal = null;

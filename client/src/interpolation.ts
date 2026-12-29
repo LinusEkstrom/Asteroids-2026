@@ -3,6 +3,8 @@ import { delta, wrap } from './wrap.ts';
 
 /** How far behind the server we draw, so that there is normally a newer state to move towards. */
 const DELAY_MS = 75;
+/** Seconds. */
+const SHOTS_CATCH_UP = 0.5;
 
 /** Everything that moves, at one moment. */
 export interface Scene { ships: ShipState[]; shots: ShotState[]; beams: BeamState[]; rocks: RockState[]; pickups: PickupState[]; monsters: MonsterState[] }
@@ -11,6 +13,8 @@ export interface Scene { ships: ShipState[]; shots: ShotState[]; beams: BeamStat
 export class StateBuffer {
   private states: (Scene & { time: number })[] = [];
   private clockOffset: number | null = null;
+  /** Milliseconds. */
+  readonly delay = DELAY_MS;
   private readonly world: { width: number; height: number; tickRate: number };
 
   constructor(world: { width: number; height: number; tickRate: number }) {
@@ -29,9 +33,35 @@ export class StateBuffer {
     if (this.states.length > 20) this.states.shift();
   }
 
+  /** Which moment of the server is drawn now, in milliseconds. */
+  timeAt(now: number): number { return now + (this.clockOffset ?? 0) - DELAY_MS; }
+
+  get newestTime(): number { return this.states.at(-1)?.time ?? 0; }
+
+  /**
+   * The shots, with those of our own color ahead of the others for a ship that is drawn ahead by lead milliseconds.
+   * They leave the ship where we see it, and within half a second they are where they really are, so that they hit what we see.
+   */
+  shotsAt(now: number, color: number, lead: number): ShotState[] {
+    const newest = this.states.at(-1);
+    const { width, height } = this.world;
+    const time = this.timeAt(now);
+    const to = this.states.find((s) => s.time > time) ?? newest;
+    if (!to || !newest) return [];
+    const fresh = newest.shots.filter((s) => s.color === color && s.age * 1000 < newest.time - to.time);
+    const own = [...to.shots.filter((s) => s.color === color).map((shot) => ({ shot, at: to.time })), ...fresh.map((shot) => ({ shot, at: newest.time }))];
+    const ahead = lead / 1000;
+    return [...this.at(now).shots.filter((s) => s.color !== color), ...own.flatMap(({ shot, at }) => {
+      const real = shot.age - Math.max(0, at - time) / 1000;
+      if (real < -ahead) return [];
+      const age = real + ahead * Math.max(0, 1 - (real + ahead) / SHOTS_CATCH_UP);
+      return [{ ...shot, age, x: wrap(shot.x + shot.vx * (age - shot.age), width), y: wrap(shot.y + shot.vy * (age - shot.age), height) }];
+    })];
+  }
+
   /** The game as it should be drawn now. */
   at(now: number): Scene {
-    const time = now + (this.clockOffset ?? 0) - DELAY_MS;
+    const time = this.timeAt(now);
     const next = this.states.findIndex((s) => s.time > time);
     if (next === -1) return this.states.at(-1) ?? { ships: [], shots: [], beams: [], rocks: [], pickups: [], monsters: [] };
     const to = this.states[next]!;

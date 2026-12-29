@@ -3,7 +3,8 @@ import { HeroPicker, savedHero, whyNoSkill } from './heroes.ts';
 import { StateBuffer } from './interpolation.ts';
 import { listenToKeyboard, usesLetters } from './keyboard.ts';
 import { Panel, SAVED_KINDS, type SavedKind, whyNot } from './panel.ts';
-import type { Input, MatchState, Settings, ShipState, State, Welcome } from './protocol.ts';
+import { OwnShip } from './own-ship.ts';
+import type { Input, MatchState, Pong, Settings, ShipState, State, Welcome } from './protocol.ts';
 import { clock, Renderer } from './render.ts';
 import { Results } from './results.ts';
 import { WaitingRoom } from './room.ts';
@@ -18,8 +19,9 @@ const notice = document.querySelector<HTMLElement>('#notice')!;
 
 let socket: WebSocket | null = null;
 let wasPlaying = false;
+let ping = { id: 0, at: 0 };
 let input: Input = { left: false, right: false, thrust: false, brake: false, fire: false };
-let game: { id: number; world: Welcome; buffer: StateBuffer; renderer: Renderer; state: State | null } | null = null;
+let game: { id: number; world: Welcome; ownShip: OwnShip; renderer: Renderer; state: State | null } | null = null;
 
 /** The game in the address of the page, or null for the start screen. */
 const codeInAddress = () => new URLSearchParams(location.search).get('game');
@@ -46,9 +48,9 @@ function connect(newGame: Exclude<Choice, string> | null = null): void {
   ws.onopen = () => { if (wasPlaying) location.reload(); };
 
   ws.onmessage = (event) => {
-    const message = JSON.parse(event.data) as Welcome | State;
+    const message = JSON.parse(event.data) as Welcome | State | Pong;
     if (message.type === 'welcome') {
-      game = { id: message.id, world: message, buffer: new StateBuffer(message), renderer: new Renderer(canvas, message), state: null };
+      game = { id: message.id, world: message, ownShip: new OwnShip(message.id, message, new StateBuffer(message)), renderer: new Renderer(canvas, message), state: null };
       // From now on the address is the link to this game, so reloading the page comes back to it.
       if (codeInAddress() !== message.code) history.pushState(null, '', `?game=${message.code}`);
       if (message.hostKey) sessionStorage.setItem(HOST_KEY, `${message.code}:${message.hostKey}`);
@@ -58,14 +60,20 @@ function connect(newGame: Exclude<Choice, string> | null = null): void {
       sendSettings(savedSettings());
       if (savedHero() !== null) sendHero(savedHero()!);
       sendInput();
+      measureDistance();
+    } else if (message.type === 'pong') {
+      if (message.id === ping.id) game?.ownShip.measured(performance.now() - ping.at, performance.now());
     } else {
       if (!game) return;
       const before = game.state;
       const isNewMatch = before?.match.number !== message.match.number;
       // Nothing should glide or explode on the way from one match to the next.
-      if (before && isNewMatch) Object.assign(game, { buffer: new StateBuffer(game.world), renderer: new Renderer(canvas, game.world) });
+      if (before && isNewMatch) {
+        game.ownShip.restart(new StateBuffer(game.world));
+        game.renderer = new Renderer(canvas, game.world);
+      }
       game.state = message;
-      game.buffer.add(message, performance.now());
+      game.ownShip.add(message, performance.now());
       sound.hear(message, game.id, game.world);
       status.textContent = statusFor(message);
       const own = message.ships.find((s) => s.id === game?.id);
@@ -166,8 +174,17 @@ function showNotice(own: ShipState, { match, room }: State): void {
 }
 
 function sendInput(): void {
+  game?.ownShip.press(input, performance.now());
   send({ type: 'input', ...input });
 }
+
+/** Asks the server for an answer, to see how long that takes. */
+function measureDistance(): void {
+  if (!game) return;
+  ping = { id: ping.id + 1, at: performance.now() };
+  send({ type: 'ping', item: ping.id });
+}
+setInterval(measureDistance, 1000);
 
 function send(message: object): void {
   if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
@@ -279,7 +296,7 @@ canvas.onmousemove = (e) => { canvas.style.cursor = game?.renderer.isHome(e.clie
 
 function frame(now: number): void {
   if (start.isOpen) start.draw(canvas, now);
-  if (game?.state) game.renderer.draw(game.buffer.at(now), game.id, now, game.state);
+  if (game?.state) game.renderer.draw(game.ownShip.at(now), game.id, now, game.state);
   requestAnimationFrame(frame);
 }
 

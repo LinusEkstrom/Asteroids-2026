@@ -77,8 +77,13 @@ public static class PlayerConnection
 
     private static async Task SendAsync(WebSocket socket, Player player, CancellationToken token)
     {
+        // The first message can hold a key, and secrets don't belong in compressed data that others can influence.
+        var flags = WebSocketMessageFlags.EndOfMessage | WebSocketMessageFlags.DisableCompression;
         await foreach (var message in player.Outbox.Reader.ReadAllAsync(token))
-            await socket.SendAsync(message, WebSocketMessageType.Text, endOfMessage: true, token);
+        {
+            await socket.SendAsync(message, WebSocketMessageType.Text, flags, token);
+            flags = WebSocketMessageFlags.EndOfMessage;
+        }
     }
 
     /// <summary>Handles messages until the browser leaves. Returns why to disconnect it, or null when it left by itself.</summary>
@@ -100,8 +105,14 @@ public static class PlayerConnection
             } while (!part.EndOfMessage);
 
             if (activity.Over) continue;
-            Volatile.Write(ref activity.Last, Stopwatch.GetTimestamp());
             var message = JsonSerializer.Deserialize<ClientMessage>(buffer.AsSpan(0, length), Json.Options);
+            if (message is { Type: "ping", Item: { } ping })
+            {
+                // The page sends these by itself, so they don't show that anyone is there.
+                player.Outbox.Writer.TryWrite(Json.Write(new PongMessage(ping)));
+                continue;
+            }
+            Volatile.Write(ref activity.Last, Stopwatch.GetTimestamp());
             if (message?.Type == "input")
                 game.SetInput(player, new ShipInput(message.Left, message.Right, message.Thrust, message.Brake, message.Fire));
             else if (message is { Type: "settings", Color: { } color })

@@ -1,0 +1,556 @@
+[
+  {
+    "flight": {
+      "name": "a scout turns while it thrusts and then drifts",
+      "level": 0,
+      "hero": 2,
+      "x": 2400,
+      "y": 500,
+      "angle": 0,
+      "vx": 0,
+      "vy": 0,
+      "legs": [
+        {
+          "ticks": 40,
+          "left": false,
+          "right": true,
+          "thrust": true,
+          "brake": false
+        },
+        {
+          "ticks": 30,
+          "left": false,
+          "right": false,
+          "thrust": false,
+          "brake": false
+        }
+      ],
+      "rocks": [],
+      "dash": false,
+      "slow": false
+    },
+    "bases": [
+      {
+        "side": 0,
+        "x": 1200,
+        "y": 1350,
+        "radius": 130
+      },
+      {
+        "side": 1,
+        "x": 3600,
+        "y": 1350,
+        "radius": 130
+      }
+    ],
+    "end": {
+      "x": 2455.0967547186206,
+      "y": 639.415886560019,
+      "angle": 2.6666666666666683,
+      "vx": 22.04298038678431,
+      "vy": 150.96810678320287
+    },
+    "startTopSpeed": 520,
+    "startDashFor": 0
+  },
+  {
+    "flight": {
+      "name": "a fighter reaches its top speed",
+      "level": 1,
+      "hero": 3,
+      "x": 2400,
+      "y": 500,
+      "angle": 1,
+      "vx": 400,
+      "vy": 200,
+      "legs": [
+        {
+          "ticks": 90,
+          "left": false,
+          "right": false,
+          "thrust": true,
+          "brake": false
+        }
+      ],
+      "rocks": [],
+      "dash": false,
+      "slow": false
+    },
+    "bases": [
+      {
+        "side": 0,
+        "x": 1200,
+        "y": 1350,
+        "radius": 130
+      },
+      {
+        "side": 1,
+        "x": 3600,
+        "y": 1350,
+        "radius": 130
+      }
+    ],
+    "end": {
+      "x": 2994.786222220311,
+      "y": 971.3996972708169,
+      "angle": 1,
+      "vx": 360.55417371621604,
+      "vy": 374.7007977250873
+    },
+    "startTopSpeed": 520,
+    "startDashFor": 0
+  },
+  {
+    "flight": {
+      "name": "a cruiser brakes until it stands still",
+      "level": 2,
+      "hero": 4,
+      "x": 4790,
+      "y": 500,
+      "angle": 0,
+      "vx": 200,
+      "vy": 50,
+      "legs": [
+        {
+          "ticks": 30,
+          "left": false,
+          "right": false,
+          "thrust": false,
+          "brake": true
+        },
+        {
+          "ticks": 60,
+          "left": true,
+          "right": false,
+          "thrust": false,
+          "brake": true
+        }
+      ],
+      "rocks": [],
+      "dash": false,
+      "slow": false
+    },
+    "bases": [
+      {
+        "side": 0,
+        "x": 1200,
+        "y": 1350,
+        "radius": 130
+      },
+      {
+        "side": 1,
+        "x": 3600,
+        "y": 1350,
+        "radius": 130
+      }
+    ],
+    "end": {
+      "x": 53.18239186111782,
+      "y": 515.7955979652797,
+      "angle": 2.2831853071795805,
+      "vx": 0,
+      "vy": 0
+    },
+    "startTopSpeed": 520,
+    "startDashFor": 0
+  },
+  {
+    "flight": {
+      "name": "Vega is quicker",
+      "level": 0,
+      "hero": 0,
+      "x": 2400,
+      "y": 500,
+      "angle": 0,
+      "vx": 0,
+      "vy": 0,
+      "legs": [
+        {
+          "ticks": 80,
+          "left": false,
+          "right": false,
+          "thrust": true,
+          "brake": false
+        }
+      ],
+      "rocks": [],
+      "dash": false,
+      "slow": false
+    },
+    "bases": [
+      {
+        "side": 0,
+        "x": 1200,
+        "y": 1350,
+        "radius": 130
+      },
+      {
+        "side": 1,
+        "x": 3600,
+        "y": 1350,
+        "radius": 130
+      }
+    ],
+    "end": {
+      "x": 2772.860215739276,
+      "y": 500,
+      "angle": 0,
+      "vx": 513.1175551635,
+      "vy": 0
+    },
+    "startTopSpeed": 520,
+    "startDashFor": 0
+  },
+  {
+    "flight": {
+      "name": "Bulk is slower",
+      "level": 1,
+      "hero": 1,
+      "x": 2400,
+      "y": 500,
+      "angle": 0,
+      "vx": 0,
+      "vy": 0,
+      "legs": [
+        {
+          "ticks": 50,
+          "left": false,
+          "right": false,
+          "thrust": true,
+          "brake": false
+        }
+      ],
+      "rocks": [],
+      "dash": false,
+      "slow": false
+    },
+    "bases": [
+      {
+        "side": 0,
+        "x": 1200,
+        "y": 1350,
+        "radius": 130
+      },
+      {
+        "side": 1,
+        "x": 3600,
+        "y": 1350,
+        "radius": 130
+      }
+    ],
+    "end": {
+      "x": 2495.4585170111604,
+      "y": 500,
+      "angle": 0,
+      "vx": 214.40854871925976,
+      "vy": 0
+    },
+    "startTopSpeed": 520,
+    "startDashFor": 0
+  },
+  {
+    "flight": {
+      "name": "a dash and what comes after it",
+      "level": 0,
+      "hero": 0,
+      "x": 2400,
+      "y": 300,
+      "angle": 0.4,
+      "vx": 875.0079443027408,
+      "vy": 369.947425193218,
+      "legs": [
+        {
+          "ticks": 40,
+          "left": false,
+          "right": true,
+          "thrust": false,
+          "brake": false
+        },
+        {
+          "ticks": 50,
+          "left": false,
+          "right": false,
+          "thrust": false,
+          "brake": false
+        }
+      ],
+      "rocks": [],
+      "dash": true,
+      "slow": false
+    },
+    "bases": [
+      {
+        "side": 0,
+        "x": 1200,
+        "y": 1350,
+        "radius": 130
+      },
+      {
+        "side": 1,
+        "x": 3600,
+        "y": 1350,
+        "radius": 130
+      }
+    ],
+    "end": {
+      "x": 2484.7289241638177,
+      "y": 1328.162406124403,
+      "angle": 3.0666666666666695,
+      "vx": -321.8004830291522,
+      "vy": 452.4567999584144
+    },
+    "startTopSpeed": 520,
+    "startDashFor": 1
+  },
+  {
+    "flight": {
+      "name": "a whistle slows down",
+      "level": 0,
+      "hero": 2,
+      "x": 2400,
+      "y": 500,
+      "angle": 0,
+      "vx": 300,
+      "vy": 0,
+      "legs": [
+        {
+          "ticks": 40,
+          "left": false,
+          "right": false,
+          "thrust": true,
+          "brake": false
+        }
+      ],
+      "rocks": [],
+      "dash": false,
+      "slow": true
+    },
+    "bases": [
+      {
+        "side": 0,
+        "x": 1200,
+        "y": 1350,
+        "radius": 130
+      },
+      {
+        "side": 1,
+        "x": 3600,
+        "y": 1350,
+        "radius": 130
+      }
+    ],
+    "end": {
+      "x": 2590.530739986268,
+      "y": 500,
+      "angle": 0,
+      "vx": 260,
+      "vy": 0
+    },
+    "startTopSpeed": 520,
+    "startDashFor": 0
+  },
+  {
+    "flight": {
+      "name": "a rock in the way",
+      "level": 0,
+      "hero": 2,
+      "x": 2400,
+      "y": 500,
+      "angle": 0,
+      "vx": 300,
+      "vy": 20,
+      "legs": [
+        {
+          "ticks": 40,
+          "left": false,
+          "right": false,
+          "thrust": false,
+          "brake": false
+        }
+      ],
+      "rocks": [
+        {
+          "size": 1,
+          "x": 2520,
+          "y": 510,
+          "vx": -40,
+          "vy": 0
+        }
+      ],
+      "dash": false,
+      "slow": false
+    },
+    "bases": [
+      {
+        "side": 0,
+        "x": 1200,
+        "y": 1350,
+        "radius": 130
+      },
+      {
+        "side": 1,
+        "x": 3600,
+        "y": 1350,
+        "radius": 130
+      }
+    ],
+    "end": {
+      "x": 2377.160569781093,
+      "y": 487.9015579662372,
+      "angle": 0,
+      "vx": -167.80685869949986,
+      "vy": -32.548141427942355
+    },
+    "startTopSpeed": 520,
+    "startDashFor": 0
+  },
+  {
+    "flight": {
+      "name": "a huge rock in the way",
+      "level": 2,
+      "hero": 2,
+      "x": 2400,
+      "y": 500,
+      "angle": 0,
+      "vx": 300,
+      "vy": 20,
+      "legs": [
+        {
+          "ticks": 40,
+          "left": false,
+          "right": false,
+          "thrust": true,
+          "brake": false
+        }
+      ],
+      "rocks": [
+        {
+          "size": 0,
+          "x": 2550,
+          "y": 520,
+          "vx": 10,
+          "vy": -30
+        }
+      ],
+      "dash": false,
+      "slow": false
+    },
+    "bases": [
+      {
+        "side": 0,
+        "x": 1200,
+        "y": 1350,
+        "radius": 130
+      },
+      {
+        "side": 1,
+        "x": 3600,
+        "y": 1350,
+        "radius": 130
+      }
+    ],
+    "end": {
+      "x": 2418.749324711282,
+      "y": 486.98380278864295,
+      "angle": 0,
+      "vx": -35.527092043072436,
+      "vy": -34.45929070531403
+    },
+    "startTopSpeed": 520,
+    "startDashFor": 0
+  },
+  {
+    "flight": {
+      "name": "coming to rest in the own base",
+      "level": 0,
+      "hero": 2,
+      "x": 1140,
+      "y": 1350,
+      "angle": 0,
+      "vx": 200,
+      "vy": 40,
+      "legs": [
+        {
+          "ticks": 40,
+          "left": false,
+          "right": false,
+          "thrust": false,
+          "brake": false
+        }
+      ],
+      "rocks": [],
+      "dash": false,
+      "slow": false
+    },
+    "bases": [
+      {
+        "side": 0,
+        "x": 1200,
+        "y": 1350,
+        "radius": 130
+      },
+      {
+        "side": 1,
+        "x": 3600,
+        "y": 1350,
+        "radius": 130
+      }
+    ],
+    "end": {
+      "x": 1208.2652744573459,
+      "y": 1363.6530548914695,
+      "angle": 0,
+      "vx": 43.94956142404261,
+      "vy": 8.789912284808516
+    },
+    "startTopSpeed": 520,
+    "startDashFor": 0
+  },
+  {
+    "flight": {
+      "name": "bouncing off the other base",
+      "level": 0,
+      "hero": 2,
+      "x": 3340,
+      "y": 1370,
+      "angle": 0,
+      "vx": 400,
+      "vy": 30,
+      "legs": [
+        {
+          "ticks": 50,
+          "left": false,
+          "right": false,
+          "thrust": true,
+          "brake": false
+        }
+      ],
+      "rocks": [],
+      "dash": false,
+      "slow": false
+    },
+    "bases": [
+      {
+        "side": 0,
+        "x": 1200,
+        "y": 1350,
+        "radius": 130
+      },
+      {
+        "side": 1,
+        "x": 3600,
+        "y": 1350,
+        "radius": 130
+      }
+    ],
+    "end": {
+      "x": 3392.676272803989,
+      "y": 1463.0798572683411,
+      "angle": 0,
+      "vx": 12.356983003234001,
+      "vy": 136.07975739877625
+    },
+    "startTopSpeed": 520,
+    "startDashFor": 0
+  }
+]

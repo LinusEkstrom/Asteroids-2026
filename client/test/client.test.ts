@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { levelGain, whyNoSkill } from '../src/heroes.ts';
 import { StateBuffer } from '../src/interpolation.ts';
+import { fly, type Flight } from '../src/flight.ts';
+import { OwnShip } from '../src/own-ship.ts';
 import { damageOf } from '../src/base.ts';
 import { krakenNews } from '../src/monsters.ts';
 import { wearOf } from '../src/ships.ts';
@@ -31,6 +33,87 @@ test('wrap matches the shared examples', () => {
 
 test('delta matches the shared examples', () => {
   for (const c of cases.delta) close(delta(c.a, c.b, c.size), c.expected);
+});
+
+test('our own ship flies like on the server', () => {
+  // server.tests/FlightTests.cs made these.
+  const examples = JSON.parse(readFileSync(new URL('../../testcases/flight.json', import.meta.url), 'utf8'));
+  for (const { flight, bases, end, startTopSpeed, startDashFor } of examples) {
+    let ship: Flight = { ...flight, side: 0, solid: true, topSpeed: startTopSpeed, dashFor: startDashFor, inBase: Math.hypot(flight.x - bases[0].x, flight.y - bases[0].y) < bases[0].radius };
+    let ticks = 0;
+    for (const leg of flight.legs) for (let i = 0; i < leg.ticks; i++) ship = fly(ship, { ...leg, fire: false }, 1 / 60, { width: 4800, height: 2700, bases, rocks: flight.rocks, opening: false }, ticks++ / 60);
+    const off = Math.hypot(delta(ship.x, end.x, 4800), delta(ship.y, end.y, 2700)) + Math.hypot(ship.vx - end.vx, ship.vy - end.vy) + Math.abs(delta(ship.angle, end.angle, 2 * Math.PI));
+    assert.ok(off < 1e-6, `${flight.name}: ${off} off`);
+  }
+});
+
+/** Flies with some keys against a server that is trip milliseconds away and back. Returns where our ship is drawn, every 5 ms. */
+function flyFrom(trip: number, jitter = 0): { x: number; y: number }[] {
+  const world = { width: 4800, height: 2700, tickRate: 60, bases: [] };
+  const buffer = new StateBuffer(world);
+  const own = new OwnShip(1, world, buffer);
+  const keys = [[300, 'thrust', true], [700, 'right', true], [1000, 'right', false], [1400, 'thrust', false], [1500, 'brake', true], [1800, 'brake', false]] as const;
+  let input = { left: false, right: false, thrust: false, brake: false, fire: false };
+  let pressed = input;
+  let ship: Flight = { x: 4700, y: 1000, angle: 0, vx: 100, vy: 0, topSpeed: 520, dashFor: 0, slow: false, inBase: false, level: 0, hero: 2, side: 0, solid: true };
+  const toServer: { at: number; input: typeof input }[] = [];
+  const toPage: { at: number; state: State }[] = [];
+  const drawn: { x: number; y: number }[] = [];
+  let tick = 0;
+  let late = 0;
+  own.press(input, 0);
+  if (trip > 0) own.measured(trip, 0);
+  for (let now = 0; now < 2500; now += 5) {
+    for (const [at, key, down] of keys) if (at === now) {
+      pressed = { ...pressed, [key]: down };
+      own.press(pressed, now);
+      toServer.push({ at: now + trip / 2, input: pressed });
+    }
+    while ((tick + 1) * (1000 / 60) <= now) {
+      while (toServer[0] && toServer[0].at <= (tick + 1) * (1000 / 60)) input = toServer.shift()!.input;
+      ship = fly(ship, input, 1 / 60, { ...world, rocks: [], opening: false }, 0);
+      tick++;
+      if (tick % 3 === 0) toPage.push({ at: now + trip / 2 + (late++ % 4 === 1 ? jitter : 0), state: { tick, room: { startsIn: null }, match: { phase: 1 }, shots: [], beams: [], rocks: [], pickups: [], monsters: [],
+        ships: [{ ...ship, id: 1, health: 100, protectedFor: 0, ghost: false, color: 0 }] } as unknown as State });
+    }
+    while (toPage[0] && toPage[0].at <= now) own.add(toPage.shift()!.state, now);
+    const seen = own.at(now).ships[0];
+    drawn.push(seen ?? { x: NaN, y: NaN });
+  }
+  return drawn;
+}
+
+test('our own ship answers the keys as fast from far away as at home', () => {
+  const home = flyFrom(0);
+  for (const [trip, jitter, most] of [[40, 0, 8], [120, 0, 8], [200, 0, 12], [200, 40, 12], [400, 0, 60]] as const) {
+    const far = flyFrom(trip, jitter);
+    let worst = 0;
+    let jump = 0;
+    for (let i = 100; i < far.length; i++) {
+      worst = Math.max(worst, Math.hypot(delta(home[i]!.x, far[i]!.x, 4800), delta(home[i]!.y, far[i]!.y, 2700)));
+      jump = Math.max(jump, Math.hypot(delta(far[i - 1]!.x, far[i]!.x, 4800), delta(far[i - 1]!.y, far[i]!.y, 2700)));
+    }
+    assert.ok(worst < most, `${trip} ms: ${worst} pixels from where it is at home`);
+    // At top speed 5 ms are 2.6 pixels.
+    assert.ok(jump < 5, `${trip} ms: a jump of ${jump} pixels`);
+  }
+});
+
+test('our shots leave the ship that is drawn ahead, and are soon where they really are', () => {
+  const buffer = new StateBuffer({ width: 3200, height: 1800, tickRate: 60 });
+  const shot = { kind: 0, color: 2, y: 900, vx: 1000, vy: 0 };
+  const state = (tick: number, shots: object[]) => ({ tick, ships: [], shots, beams: [], pickups: [], monsters: [], rocks: [] }) as unknown as State;
+  buffer.add(state(60, []), 1000);
+  // Fired at 1040 ms on the server from x = 100.
+  buffer.add(state(63, [{ ...shot, x: 110, age: 0.01 }]), 1050);
+  assert.equal(buffer.at(1060).shots.length, 0);
+  assert.equal(buffer.shotsAt(1010, 2, 100).length, 0);
+  const [first] = buffer.shotsAt(1016, 2, 100);
+  assert.ok(first!.x >= 100 && first!.x < 102);
+  assert.equal(buffer.shotsAt(1016, 3, 100).length, 0);
+  // 600 ms later it is not ahead any more.
+  buffer.add(state(100, [{ ...shot, x: 726.667, age: 0.626667 }]), 1666.667);
+  close(buffer.shotsAt(1740, 2, 100)[0]!.x, buffer.at(1740).shots[0]!.x);
 });
 
 test('a ship crossing an edge moves the short way between two states', () => {

@@ -79,6 +79,12 @@ The world has no edges: fly far enough in one direction and you come back to whe
 
 Anyone on that network can join, so only use it on a network you trust. If the other computer can't connect, check that both are on the same Wi-Fi (not a guest network), that Windows has your Wi-Fi set to Private network, and that Asteroids.Server is allowed for private networks in Windows Firewall.
 
+### Playing from far away
+
+The server decides everything, 60 times a second, and tells the pages 20 times a second. That is text that hardly changes, so it is compressed on the way to other computers, to about a tenth of its size.
+
+A key press takes time to reach the server and come back. When that is 15 ms or more, the page draws your own ship ahead by that time, following the same rules as the server (`client/src/flight.ts` and `own-ship.ts`), so it turns as fast as at home. Skills, damage and pickups still wait for the server. After changing how ships fly, run `FlightTests` once with `UPDATE_FLIGHTS=1`, and change `flight.ts` until the client tests pass.
+
 ### Who can join, and limits
 
 A new game is only for those with the link, unless you choose "Anyone" when you make it. On your own computer and network, every game is listed. The first player can start the match early, change the computer ships and remove other players under "Game". Whoever is removed can't come back from the same address, unless it is also the first player's address. If the first player leaves, the next one takes over.
@@ -93,7 +99,7 @@ Visitors from outside your network also have limits, so that nobody can take all
 | `server/` | The list of games, the game loop, connections, and serving the page |
 | `server.tests/` | Tests for the rules |
 | `client/` | The browser part: drawing, keyboard, smoothing |
-| `testcases/` | Examples that the C# and TypeScript wrapping code must both pass |
+| `testcases/` | Examples that the C# and TypeScript code for wrapping and flying must both pass |
 
 World sizes are in `server/Game/WorldSize.cs`. Speed, turning and drag are constants at the top of `server/Game/Ship.cs`. What makes which sound is in `client/src/sound.ts`, how computer ships fly and how good they are is in `server/Game/ComputerPilot.cs`, prices are in `server/Game/Shop.cs`, heroes in `server/Game/Hero.cs` and `client/src/heroes.ts`, weapons in `server/Game/Weapon.cs`, rock sizes, points and how often they leave something in `server/Game/Rock.cs`, and bounce and crash damage in `server/Game/Collisions.cs`.
 
