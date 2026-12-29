@@ -1,0 +1,32 @@
+import type { Input } from './protocol.ts';
+
+const controls: Record<string, keyof Input> = {
+  ArrowLeft: 'left', KeyA: 'left',
+  ArrowRight: 'right', KeyD: 'right',
+  ArrowUp: 'thrust', KeyW: 'thrust',
+};
+
+/** Calls onChange each time the set of pressed controls changes. */
+export function listenToKeyboard(onChange: (input: Input) => void): void {
+  const held = new Set<string>();
+  let last = '';
+
+  const update = () => {
+    const input: Input = { left: false, right: false, thrust: false };
+    for (const key of held) input[controls[key]!] = true;
+    const text = JSON.stringify(input);
+    if (text === last) return;
+    last = text;
+    onChange(input);
+  };
+
+  addEventListener('keydown', (e) => {
+    if (!(e.code in controls) || e.ctrlKey || e.metaKey || e.altKey) return;
+    e.preventDefault();
+    held.add(e.code);
+    update();
+  });
+  addEventListener('keyup', (e) => { if (held.delete(e.code)) update(); });
+  // A window that loses focus never hears the key come up, so let go of everything.
+  addEventListener('blur', () => { held.clear(); update(); });
+}

@@ -1,0 +1,86 @@
+using System.Diagnostics;
+using System.Threading.Channels;
+using Asteroids.Server.Game;
+
+namespace Asteroids.Server;
+
+/// <summary>One connected browser: its ship, and the messages waiting to be sent to it.</summary>
+public sealed class Player(Ship ship)
+{
+    public Ship Ship { get; } = ship;
+
+    // A slow connection skips old states instead of holding up the game for everyone else.
+    public Channel<byte[]> Outbox { get; } = Channel.CreateBounded<byte[]>(
+        new BoundedChannelOptions(8) { FullMode = BoundedChannelFullMode.DropOldest });
+}
+
+/// <summary>Runs the game loop and is the only place that touches the world.</summary>
+public sealed class GameHost(ILogger<GameHost> logger) : BackgroundService
+{
+    public const int TickRate = 60;
+    private const int TicksPerState = 3; // 20 state messages per second
+
+    private readonly Lock _lock = new();
+    private readonly World _world = new(3200, 1800);
+    private readonly List<Player> _players = [];
+
+    /// <summary>Adds a player, or returns null when the game is full.</summary>
+    public Player? Join()
+    {
+        lock (_lock)
+        {
+            if (_world.AddShip() is not { } ship) return null;
+            var player = new Player(ship);
+            player.Outbox.Writer.TryWrite(Json.Write(new WelcomeMessage(ship.Id, _world.Width, _world.Height, TickRate)));
+            _players.Add(player);
+            logger.LogInformation("Player {Id} joined, {Count} in the game", ship.Id, _players.Count);
+            return player;
+        }
+    }
+
+    public void Leave(Player player)
+    {
+        lock (_lock)
+        {
+            _players.Remove(player);
+            _world.RemoveShip(player.Ship);
+            logger.LogInformation("Player {Id} left, {Count} in the game", player.Ship.Id, _players.Count);
+        }
+    }
+
+    public void SetInput(Player player, ShipInput input)
+    {
+        lock (_lock) player.Ship.Input = input;
+    }
+
+    protected override async Task ExecuteAsync(CancellationToken stopping)
+    {
+        // Timers are imprecise, especially on Windows, so the clock decides how many ticks are due.
+        using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(5));
+        var clock = Stopwatch.StartNew();
+        long done = 0;
+
+        while (await timer.WaitForNextTickAsync(stopping))
+        {
+            var due = (long)(clock.Elapsed.TotalSeconds * TickRate);
+            // After a long pause, such as the laptop sleeping, carry on instead of catching up.
+            if (due - done > TickRate / 4) done = due - 1;
+
+            for (; done < due; done++)
+            {
+                lock (_lock) Advance();
+            }
+        }
+    }
+
+    private void Advance()
+    {
+        _world.Step(1.0 / TickRate);
+        if (_world.Tick % TicksPerState != 0 || _players.Count == 0) return;
+
+        var state = Json.Write(new StateMessage(_world.Tick, _world.Ships
+            .Select(s => new ShipState(s.Id, s.Color, Math.Round(s.X, 2), Math.Round(s.Y, 2), Math.Round(s.Angle, 4), s.Input.Thrust))
+            .ToList()));
+        foreach (var player in _players) player.Outbox.Writer.TryWrite(state);
+    }
+}

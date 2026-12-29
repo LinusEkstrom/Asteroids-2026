@@ -1,0 +1,67 @@
+using System.Net.WebSockets;
+using System.Text.Json;
+using Asteroids.Server.Game;
+
+namespace Asteroids.Server;
+
+/// <summary>Carries messages between one browser and the game until either side disconnects.</summary>
+public static class PlayerConnection
+{
+    private const int MaxMessageBytes = 1024;
+
+    public static async Task RunAsync(WebSocket socket, GameHost game, CancellationToken stopping)
+    {
+        if (game.Join() is not { } player)
+        {
+            await socket.CloseAsync(WebSocketCloseStatus.PolicyViolation, "full", stopping);
+            return;
+        }
+
+        using var ended = CancellationTokenSource.CreateLinkedTokenSource(stopping);
+        var sending = SendAsync(socket, player, ended.Token);
+        var receiving = ReceiveAsync(socket, player, game, ended.Token);
+        try
+        {
+            await Task.WhenAny(sending, receiving);
+        }
+        finally
+        {
+            game.Leave(player);
+            ended.Cancel();
+            await Task.WhenAll(Quietly(sending), Quietly(receiving));
+        }
+    }
+
+    private static async Task SendAsync(WebSocket socket, Player player, CancellationToken token)
+    {
+        await foreach (var message in player.Outbox.Reader.ReadAllAsync(token))
+            await socket.SendAsync(message, WebSocketMessageType.Text, endOfMessage: true, token);
+    }
+
+    private static async Task ReceiveAsync(WebSocket socket, Player player, GameHost game, CancellationToken token)
+    {
+        var buffer = new byte[MaxMessageBytes];
+        while (true)
+        {
+            var length = 0;
+            ValueWebSocketReceiveResult part;
+            do
+            {
+                if (length == buffer.Length) return; // Far larger than any real message: disconnect.
+                part = await socket.ReceiveAsync(buffer.AsMemory(length), token);
+                if (part.MessageType == WebSocketMessageType.Close) return;
+                length += part.Count;
+            } while (!part.EndOfMessage);
+
+            var input = JsonSerializer.Deserialize<InputMessage>(buffer.AsSpan(0, length), Json.Options);
+            if (input is not null) game.SetInput(player, new ShipInput(input.Left, input.Right, input.Thrust));
+        }
+    }
+
+    // Closed tabs, lost networks and nonsense messages all end a connection. None of them is a server error.
+    private static async Task Quietly(Task task)
+    {
+        try { await task; }
+        catch (Exception e) when (e is OperationCanceledException or WebSocketException or JsonException or IOException) { }
+    }
+}
