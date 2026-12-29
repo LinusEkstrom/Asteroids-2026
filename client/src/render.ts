@@ -54,7 +54,6 @@ export class Renderer {
       ctx.fillStyle = `rgba(200, 215, 255, ${star.light})`;
       ctx.fillRect(dx(star.x), dy(star.y), star.size, star.size);
     }
-    this.drawWorldEdge(dx(0), dy(0));
 
     for (const ship of ships) {
       const x = ship === own ? 0 : dx(ship.x);
@@ -63,21 +62,6 @@ export class Renderer {
       else this.drawShip(x, y, ship, now);
     }
     ctx.restore();
-  }
-
-  /** A faint line where the world's edges meet, so you can see yourself cross it. */
-  private drawWorldEdge(x: number, y: number): void {
-    const { ctx } = this;
-    ctx.strokeStyle = 'rgba(120, 150, 210, 0.35)';
-    ctx.lineWidth = 2;
-    ctx.setLineDash([12, 12]);
-    ctx.beginPath();
-    ctx.moveTo(x, -VIEW_HEIGHT / 2);
-    ctx.lineTo(x, VIEW_HEIGHT / 2);
-    ctx.moveTo(-VIEW_WIDTH / 2, y);
-    ctx.lineTo(VIEW_WIDTH / 2, y);
-    ctx.stroke();
-    ctx.setLineDash([]);
   }
 
   private drawShip(x: number, y: number, ship: ShipState, now: number): void {

@@ -10,7 +10,7 @@ You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). `
 2. Open http://localhost:3000 in two browser windows side by side.
 3. Click a window and fly: turn with ← → or A D, thrust with ↑ or W, brake with ↓ or S.
 
-The dashed line marks where the world's edges meet. Only your own computer can reach the game for now.
+The world has no edges: fly far enough in one direction and you come back to where you started. Only your own computer can reach the game for now.
 
 ## Change it
 
