@@ -1,0 +1,95 @@
+using Asteroids.Server.Game;
+
+namespace Asteroids.Server.Tests;
+
+public class CollisionTests
+{
+    private const double Tick = 1.0 / 60;
+    private readonly World _world = new(3200, 1800);
+    private readonly Ship _a;
+    private readonly Ship _b;
+
+    public CollisionTests()
+    {
+        _a = _world.AddShip()!;
+        _b = _world.AddShip()!;
+    }
+
+    private void Meet(double aX, double bX, double aSpeed, double bSpeed)
+    {
+        (_a.X, _a.Y, _a.VelocityX) = (aX, 900, aSpeed);
+        (_b.X, _b.Y, _b.VelocityX) = (bX, 900, bSpeed);
+    }
+
+    private double Distance => Math.Abs(WrapMath.Delta(_a.X, _b.X, 3200));
+
+    [Theory]
+    [InlineData(1000, 1034)]
+    [InlineData(3190, 24)] // Across the edge of the world.
+    public void Ships_that_meet_bounce_apart_and_both_lose_health(double aX, double bX)
+    {
+        Meet(aX, bX, 300, -300);
+        for (var i = 0; i < 10; i++) _world.Step(Tick);
+        Assert.True(_a.VelocityX < 0 && _b.VelocityX > 0);
+        Assert.True(Distance > 2 * Ship.Radius);
+        Assert.InRange(_a.Health, 60, 70); // One hit of about 36, not one per tick.
+        Assert.Equal(_a.Health, _b.Health, 6);
+    }
+
+    [Fact]
+    public void A_harder_crash_costs_more_and_a_gentle_bump_costs_nothing()
+    {
+        Meet(1000, 1033, 15, -15);
+        _world.Step(Tick);
+        _world.Step(Tick);
+        _world.Step(Tick);
+        _world.Step(Tick);
+        Assert.True(_a.VelocityX < 0);
+        Assert.Equal(100, _a.Health);
+
+        Meet(1000, 1033, 100, -100);
+        _world.Step(Tick);
+        var afterSmall = _a.Health;
+        Meet(1000, 1033, 400, -400);
+        _world.Step(Tick);
+        Assert.True(100 - afterSmall > 0);
+        Assert.True(afterSmall - _a.Health > 100 - afterSmall);
+    }
+
+    [Fact]
+    public void Ships_on_exactly_the_same_spot_are_separated()
+    {
+        Meet(1000, 1000, 0, 0);
+        _world.Step(Tick);
+        Assert.Equal(2 * Ship.Radius, Distance, 6);
+    }
+
+    [Fact]
+    public void A_shield_takes_the_damage_first()
+    {
+        _a.Shield = 50;
+        _a.TakeDamage(30);
+        Assert.Equal((100, 20), (_a.Health, _a.Shield));
+        _a.TakeDamage(30);
+        Assert.Equal((90, 0), (_a.Health, _a.Shield));
+    }
+
+    [Fact]
+    public void A_destroyed_ship_is_out_of_the_way_and_comes_back_protected()
+    {
+        _a.TakeDamage(1000);
+        Assert.False(_a.Alive);
+        Meet(1000, 1010, 0, -100);
+        _world.Step(Tick);
+        Assert.Equal(100, _b.Health);
+
+        for (var i = 0; i < 60 * Ship.RespawnSeconds + 1; i++) _world.Step(Tick);
+        Assert.Equal(100, _a.Health);
+        _a.TakeDamage(50);
+        Assert.Equal(100, _a.Health);
+
+        for (var i = 0; i < 60 * Ship.ProtectedSeconds + 1; i++) _world.Step(Tick);
+        _a.TakeDamage(50);
+        Assert.Equal(50, _a.Health);
+    }
+}

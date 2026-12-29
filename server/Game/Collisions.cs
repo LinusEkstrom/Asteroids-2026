@@ -1,0 +1,43 @@
+namespace Asteroids.Server.Game;
+
+public static class Collisions
+{
+    private const double Bounciness = 0.9;        // 1 keeps all the speed, 0 keeps none
+    private const double DamagePerSpeed = 0.06;   // a head-on crash at full speed costs about 60 health
+    private const double HarmlessSpeed = 40.0;    // gentle bumps cost nothing
+
+    /// <summary>Makes two overlapping ships bounce apart and hurts both, more the harder they hit.</summary>
+    public static void Bounce(Ship a, Ship b, double worldWidth, double worldHeight)
+    {
+        if (!a.Alive || !b.Alive) return;
+
+        var dx = WrapMath.Delta(a.X, b.X, worldWidth);
+        var dy = WrapMath.Delta(a.Y, b.Y, worldHeight);
+        var distance = Math.Sqrt(dx * dx + dy * dy);
+        var overlap = 2 * Ship.Radius - distance;
+        if (overlap <= 0) return;
+
+        // The direction from a to b. Any direction will do if they are on exactly the same spot.
+        var (nx, ny) = distance > 0 ? (dx / distance, dy / distance) : (1.0, 0.0);
+
+        a.X = WrapMath.Wrap(a.X - nx * overlap / 2, worldWidth);
+        a.Y = WrapMath.Wrap(a.Y - ny * overlap / 2, worldHeight);
+        b.X = WrapMath.Wrap(b.X + nx * overlap / 2, worldWidth);
+        b.Y = WrapMath.Wrap(b.Y + ny * overlap / 2, worldHeight);
+
+        // How fast they approach each other. Sliding past sideways doesn't count.
+        var impact = (a.VelocityX - b.VelocityX) * nx + (a.VelocityY - b.VelocityY) * ny;
+        if (impact <= 0) return;
+
+        // Ships weigh the same, so each takes half of the change in speed.
+        var push = impact * (1 + Bounciness) / 2;
+        a.VelocityX -= push * nx;
+        a.VelocityY -= push * ny;
+        b.VelocityX += push * nx;
+        b.VelocityY += push * ny;
+
+        if (impact < HarmlessSpeed) return;
+        a.TakeDamage(impact * DamagePerSpeed);
+        b.TakeDamage(impact * DamagePerSpeed);
+    }
+}

@@ -14,7 +14,8 @@ public sealed record StateMessage(long Tick, IReadOnlyList<ShipState> Ships)
     public string Type => "state";
 }
 
-public sealed record ShipState(int Id, int Color, double X, double Y, double Angle, bool Thrust, bool Brake);
+public sealed record ShipState(int Id, int Color, double X, double Y, double Angle, bool Thrust, bool Brake,
+    double Health, double Shield, double RespawnIn, bool Protected);
 
 public sealed record InputMessage(bool Left, bool Right, bool Thrust, bool Brake);
 

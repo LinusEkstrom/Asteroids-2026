@@ -14,6 +14,8 @@ export class Renderer {
   private readonly world: World;
   private readonly ctx: CanvasRenderingContext2D;
   private readonly stars: Star[];
+  /** When each ship last lost health or shield, and what it had left. */
+  private readonly hits = new Map<number, { left: number; at: number }>();
 
   constructor(canvas: HTMLCanvasElement, world: World) {
     this.canvas = canvas;
@@ -56,6 +58,7 @@ export class Renderer {
     }
 
     for (const ship of ships) {
+      if (ship.health <= 0) continue;
       const x = ship === own ? 0 : dx(ship.x);
       const y = ship === own ? 0 : dy(ship.y);
       if (Math.abs(x) > VIEW_WIDTH / 2 || Math.abs(y) > VIEW_HEIGHT / 2) this.drawPointer(x, y, ship);
@@ -92,7 +95,9 @@ export class Renderer {
       ctx.stroke();
     }
 
-    ctx.strokeStyle = COLORS[ship.color % COLORS.length]!;
+    // Blink while protected, flash white when hit.
+    if (ship.protected && now % 240 < 110) ctx.globalAlpha = 0.25;
+    ctx.strokeStyle = this.wasJustHit(ship, now) ? '#ffffff' : COLORS[ship.color % COLORS.length]!;
     ctx.beginPath();
     ctx.moveTo(20, 0);
     ctx.lineTo(-16, 13);
@@ -101,6 +106,15 @@ export class Renderer {
     ctx.closePath();
     ctx.stroke();
     ctx.restore();
+  }
+
+  private wasJustHit(ship: ShipState, now: number): boolean {
+    const left = ship.health + ship.shield;
+    const before = this.hits.get(ship.id);
+    const hit = before !== undefined && left < before.left;
+    const at = hit ? now : (before?.at ?? -Infinity);
+    this.hits.set(ship.id, { left, at });
+    return now - at < 180;
   }
 
   /** An arrow at the edge of the view, pointing at a ship too far away to see. */

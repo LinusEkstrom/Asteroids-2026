@@ -21,12 +21,8 @@ public sealed class World(double width, double height)
 
         // The lowest free colour also decides the starting place, so ships never start on the same spot.
         var color = Enumerable.Range(0, MaxShips).First(c => _ships.All(s => s.Color != c));
-        var direction = Math.PI + color * 5 * (2 * Math.PI / MaxShips);
-        var ship = new Ship(_nextId++, color)
-        {
-            X = WrapMath.Wrap(Width / 2 + Math.Cos(direction) * SpawnRadius, Width),
-            Y = WrapMath.Wrap(Height / 2 + Math.Sin(direction) * SpawnRadius, Height),
-        };
+        var (x, y) = StartingPlace(color);
+        var ship = new Ship(_nextId++, color) { X = x, Y = y };
         _ships.Add(ship);
         return ship;
     }
@@ -36,6 +32,28 @@ public sealed class World(double width, double height)
     public void Step(double seconds)
     {
         Tick++;
-        foreach (var ship in _ships) ship.Step(seconds, Width, Height);
+        foreach (var ship in _ships)
+        {
+            if (ship.Alive)
+            {
+                ship.Step(seconds, Width, Height);
+            }
+            else if (ship.WaitForRespawn(seconds))
+            {
+                var (x, y) = StartingPlace(ship.Color);
+                ship.Respawn(x, y);
+            }
+        }
+
+        for (var i = 0; i < _ships.Count; i++)
+        for (var j = i + 1; j < _ships.Count; j++)
+            Collisions.Bounce(_ships[i], _ships[j], Width, Height);
+    }
+
+    private (double X, double Y) StartingPlace(int color)
+    {
+        var direction = Math.PI + color * 5 * (2 * Math.PI / MaxShips);
+        return (WrapMath.Wrap(Width / 2 + Math.Cos(direction) * SpawnRadius, Width),
+                WrapMath.Wrap(Height / 2 + Math.Sin(direction) * SpawnRadius, Height));
     }
 }

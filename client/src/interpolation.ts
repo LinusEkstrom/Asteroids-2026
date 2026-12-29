@@ -38,7 +38,8 @@ export class StateBuffer {
     const { width, height } = this.world;
     return to.ships.map((b) => {
       const a = from.ships.find((s) => s.id === b.id);
-      if (!a) return b;
+      // A ship that was just destroyed or came back jumps there instead of gliding.
+      if (!a || a.health > 0 !== b.health > 0) return b;
       return {
         ...b,
         x: wrap(a.x + delta(a.x, b.x, width) * t, width),

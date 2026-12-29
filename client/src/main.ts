@@ -1,10 +1,12 @@
 import { StateBuffer } from './interpolation.ts';
 import { listenToKeyboard } from './keyboard.ts';
-import type { Input, State, Welcome } from './protocol.ts';
+import type { Input, ShipState, State, Welcome } from './protocol.ts';
 import { Renderer } from './render.ts';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
 const status = document.querySelector<HTMLElement>('#status')!;
+const health = document.querySelector<HTMLElement>('#health')!;
+const notice = document.querySelector<HTMLElement>('#notice')!;
 
 let socket: WebSocket | null = null;
 let input: Input = { left: false, right: false, thrust: false, brake: false };
@@ -25,14 +27,23 @@ function connect(): void {
       status.textContent = others === 0
         ? 'Only you are here. Open this page in another window to add a ship.'
         : `${message.ships.length} players`;
+      const own = message.ships.find((s) => s.id === game?.id);
+      if (own) showCondition(own);
     }
   };
 
   ws.onclose = (event) => {
     game = null;
+    notice.textContent = '';
     status.textContent = event.reason === 'full' ? 'The game is full. Trying again…' : 'Lost the server. Trying again…';
     setTimeout(connect, 1500);
   };
+}
+
+function showCondition(own: ShipState): void {
+  health.textContent = `Health ${Math.ceil(own.health)}${own.shield > 0 ? ` · Shield ${Math.ceil(own.shield)}` : ''}`;
+  health.classList.toggle('low', own.health <= 30);
+  notice.textContent = own.health > 0 ? '' : `Your ship was destroyed. Back in ${Math.max(1, Math.ceil(own.respawnIn))}…`;
 }
 
 function sendInput(): void {
