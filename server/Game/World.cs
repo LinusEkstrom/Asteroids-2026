@@ -205,7 +205,8 @@ public sealed class World(double width, double height, Random? random = null, Ma
             case Hero.Magda:
                 _holes.Add(new BlackHole(ship.Side, WrapMath.Wrap(ship.X + dirX * HeroClass.HoleAhead, Width), WrapMath.Wrap(ship.Y + dirY * HeroClass.HoleAhead, Height)));
                 break;
-            default: ThrowShower(ship); break;
+            case Hero.Flint: ThrowShower(ship); break;
+            default: CharmMonster(ship); break;
         }
         ship.SkillUsed(big: true);
         return true;
@@ -302,10 +303,37 @@ public sealed class World(double width, double height, Random? random = null, Ma
             Hero.Vega => Dash(ship),
             Hero.Bulk => PackShield(ship),
             Hero.Magda => PullPickups(ship),
-            _ => ThrowRock(ship),
+            Hero.Flint => ThrowRock(ship),
+            _ => Whistle(ship),
         };
         if (worked) ship.SkillUsed();
         return worked;
+    }
+
+    /// <summary>Freezes monsters and slows down opponents nearby. Those that somebody else has charmed freeze too.</summary>
+    private bool Whistle(Ship ship)
+    {
+        var monsters = _monsters.Where(m => m is { Alive: true, WakesIn: <= 0 } && m.Friend?.Side != ship.Side
+            && m.Parts.Any(p => Room(p, ship.X, ship.Y) < HeroClass.WhistleRange)).ToList();
+        var opponents = _ships.Where(s => s.Side != ship.Side && s.Solid && Room(s, ship.X, ship.Y) < HeroClass.WhistleRange).ToList();
+        foreach (var monster in monsters) monster.Freeze(HeroClass.WhistleSeconds);
+        foreach (var opponent in opponents) opponent.SlowFor = HeroClass.WhistleSeconds;
+        return monsters.Count + opponents.Count > 0;
+    }
+
+    /// <summary>The nearest wild monster becomes a friend. A swarm of moths comes along together.</summary>
+    private void CharmMonster(Ship ship)
+    {
+        double Away(Monster m) => m.Parts.Min(p => Room(p, ship.X, ship.Y));
+        var nearest = _monsters.Where(m => m is { Alive: true, Friend: null } and not StarKraken && Away(m) < HeroClass.CharmRange).MinBy(Away);
+        List<Monster> friends = nearest switch
+        {
+            null => [.. Enumerable.Range(0, HeroClass.CalledMoths).Select(i => AddMonster(MonsterKind.Moth,
+                ship.X + 90 * Math.Cos(i * 2.1), WrapMath.Wrap(ship.Y + 90 * Math.Sin(i * 2.1), Height), random ?? new Random(i)))],
+            GlowMoth => [.. _monsters.Where(m => m is GlowMoth { Alive: true, Friend: null } && Away(m) < HeroClass.CharmRange)],
+            _ => [nearest],
+        };
+        foreach (var friend in friends) friend.Charm(ship, HeroClass.CharmSeconds);
     }
 
     private static bool Dash(Ship ship)
@@ -353,7 +381,7 @@ public sealed class World(double width, double height, Random? random = null, Ma
     {
         if (!rock.Alive) return;
         ITarget? hit = _ships.Find(s => s.Side != thrower.Side && s.Solid && Room(s, rock.X, rock.Y) < rock.Radius);
-        hit ??= _monsters.Where(m => m.Alive).SelectMany(m => m.Parts).FirstOrDefault(p => Room(p, rock.X, rock.Y) < rock.Radius);
+        hit ??= _monsters.Where(m => m.Alive).SelectMany(m => m.Parts).FirstOrDefault(p => p.Team != thrower.Side && Room(p, rock.X, rock.Y) < rock.Radius);
         if (hit is null) return;
         Crashed(hit, rock, HeroClass.ThrowSpeed);
         hit.TakeDamage(rock.ThrownDamage, thrower);
@@ -630,7 +658,7 @@ public sealed class World(double width, double height, Random? random = null, Ma
         // Those on their way to the base before those that will pass.
         var (rock, hitsIn) = _rocks.Where(r => r.Alive && Away(r) < gun.Class.Range).Select(r => (Rock: r, HitsIn: home.HitsIn(r, Width, Height)))
             .OrderBy(r => r.HitsIn).ThenBy(r => Away(r.Rock)).FirstOrDefault((null!, double.MaxValue));
-        var monster = _monsters.SelectMany(m => m.Parts).Where(p => p.Solid && Away(p) < gun.Class.Range).MinBy(Away);
+        var monster = _monsters.SelectMany(m => m.Parts).Where(p => p.Solid && p.Team != home.Side && Away(p) < gun.Class.Range).MinBy(Away);
         if (hitsIn < aboutToHit) opponent = null;
         (double, double, double, double)? target = opponent is not null ? Seen(opponent, opponent.VelocityX, opponent.VelocityY)
             : monster is not null && hitsIn >= aboutToHit ? Seen(monster, monster.Monster.VelocityX, monster.Monster.VelocityY)
@@ -661,7 +689,7 @@ public sealed class World(double width, double height, Random? random = null, Ma
         var hurt = new HashSet<Monster>(); // A beam along a whole worm hurts it once.
         foreach (var target in Targets())
         {
-            if (!target.Solid || target is Ship other && (other.Side == side || UnderUmbrella(other))) continue;
+            if (!target.Solid || target.Team == side || target is Ship other && UnderUmbrella(other)) continue;
             if (Collisions.FirstTouch(WrapMath.Delta(x, target.X, Width), WrapMath.Delta(y, target.Y, Height), alongX, alongY, target.Radius + 2) is not null
                 && (target is not MonsterPart part || hurt.Add(part.Monster)))
                 target.TakeDamage(damage * (by?.PowerAgainst(target) ?? 1), by);
@@ -710,6 +738,11 @@ public sealed class World(double width, double height, Random? random = null, Ma
 
         var broken = _rocks.Where(r => !r.Alive).ToList();
         _rocks.RemoveAll(r => !r.Alive);
+        foreach (var rock in broken.Where(r => r.Eaten && r.BrokenBy is not null))
+        {
+            rock.BrokenBy!.Score += rock.Class.Points;
+            Teach(rock.BrokenBy, HeroLevels.ForRock[rock.Size]);
+        }
         foreach (var rock in broken.Where(r => !r.Passing && !r.Eaten))
         {
             for (var i = rock.Hides switch { null => 0, MonsterKind.Moth => GlowMoth.Swarm, _ => 1 }; i > 0; i--) AddMonster(rock.Hides!.Value, rock.X + i, rock.Y, random);
@@ -782,7 +815,7 @@ public sealed class World(double width, double height, Random? random = null, Ma
     internal void Bite(Monster monster, Ship ship, double damage)
     {
         Crashed(monster.Parts[0], ship, 260);
-        ship.TakeDamage(damage);
+        ship.TakeDamage(damage, monster.Friend);
     }
 
     /// <summary>Brings those that come by the clock and not out of rocks.</summary>

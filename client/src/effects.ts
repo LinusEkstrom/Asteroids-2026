@@ -214,7 +214,10 @@ export function drawPull(ctx: CanvasRenderingContext2D, t: number, reach: number
 const SKILL_RINGS: { reach: number; color: string; inward: boolean; /** Half its width in radians, if it only works forward. */ cone?: number }[] = [
   { reach: 110, color: '#78f0ff', inward: false }, { reach: 450, color: '#ffd45e', inward: false },
   { reach: 800, color: '#c58cff', inward: true, cone: (50 * Math.PI) / 180 }, { reach: 120, color: '#ffc531', inward: false },
+  { reach: 350, color: '#4fe8d8', inward: false },
 ];
+/** For the big skill of Wilma. */
+const CHARM_RING = SKILL_RINGS.push({ reach: 500, color: '#ff8fc0', inward: true }) - 1;
 const RING_MS = 650;
 const SPARK_MS = 480;
 const SHAKE_MS = 320;
@@ -241,7 +244,7 @@ export class Explosions {
 
   /** The same for the big skill, for heroes where little else shows it. */
   watchBigSkill(ship: ShipState, now: number): void {
-    if (ship.health > 0 && ship.bigReadyIn > (this.bigWaits.get(ship.id) ?? Infinity) + 1) this.rings.push({ x: ship.x, y: ship.y, angle: ship.angle, ship: ship.id, start: now, hero: ship.hero });
+    if (ship.health > 0 && ship.bigReadyIn > (this.bigWaits.get(ship.id) ?? Infinity) + 1) this.rings.push({ x: ship.x, y: ship.y, angle: ship.angle, ship: ship.id, start: now, hero: ship.hero === 4 ? CHARM_RING : ship.hero });
     this.bigWaits.set(ship.id, ship.bigReadyIn);
   }
 

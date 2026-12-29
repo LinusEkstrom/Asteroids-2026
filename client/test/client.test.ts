@@ -206,7 +206,7 @@ test('the run that just ended finds its place among the high scores', () => {
 
 test('a skill that does nothing now says why', () => {
   const own = { id: 1, side: 0, x: 100, y: 100, angle: Math.PI, health: 100, shield: 100, inBase: false, skillReadyIn: 0, bigReadyIn: 0, heroLevel: 1, hero: 0 } as unknown as ShipState;
-  const state = { match: { phase: 1 }, ships: [own], pickups: [], crashes: [], rocks: [] } as unknown as Parameters<typeof whyNoSkill>[1];
+  const state = { match: { phase: 1 }, ships: [own], pickups: [], crashes: [], rocks: [], monsters: [] } as unknown as Parameters<typeof whyNoSkill>[1];
   const world = { width: 3200, height: 1800 };
   const why = (change: object, more: object = {}) => whyNoSkill({ ...own, ...change }, { ...state, ...more }, world);
   assert.equal(why({}), null);
@@ -215,6 +215,9 @@ test('a skill that does nothing now says why', () => {
   assert.match(why({ hero: 1 })!, /full shield/);
   assert.match(why({ hero: 2 })!, /nothing to collect/);
   assert.match(why({ hero: 3 })!, /no rock/);
+  assert.match(why({ hero: 4 })!, /near enough to hear/);
+  assert.equal(why({ hero: 4 }, { monsters: [{ side: null, wakesIn: 0, body: [900, 100, 3000, 100] }] }), null); // Any part of a worm.
+  assert.match(why({ hero: 4 }, { monsters: [{ side: 0, wakesIn: 0, body: [200, 100] }] })!, /near enough to hear/); // Already a friend.
   // Across the edge of the world is near too.
   assert.equal(why({ hero: 2 }, { pickups: [{ x: 3100, y: 100, age: 1 }] }), null);
   assert.match(why({ hero: 2 }, { pickups: [{ x: 300, y: 100, age: 1 }] })!, /in front of you/); // Behind the ship.
@@ -223,7 +226,7 @@ test('a skill that does nothing now says why', () => {
 
 test('the big skill comes at level 3, and news tells what a level brings', () => {
   const own = { id: 1, side: 0, x: 100, y: 100, health: 100, shield: 0, inBase: false, skillReadyIn: 5, bigReadyIn: 0, heroLevel: 2, hero: 1 } as unknown as ShipState;
-  const state = { match: { phase: 1 }, ships: [own], pickups: [], rocks: [] } as unknown as Parameters<typeof whyNoSkill>[1];
+  const state = { match: { phase: 1 }, ships: [own], pickups: [], rocks: [], monsters: [] } as unknown as Parameters<typeof whyNoSkill>[1];
   const why = (change: Partial<ShipState>) => whyNoSkill({ ...own, ...change }, state, { width: 3200, height: 1800 }, true);
   assert.equal(why({}), 'Umbrella comes at level 3');
   assert.equal(why({ heroLevel: 3 }), null);

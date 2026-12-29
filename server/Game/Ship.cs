@@ -39,6 +39,7 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
     public int Id { get; } = id;
     /// <summary>Its team: 0 has its base in the left half of the world, and 1 in the right half.</summary>
     public int Side { get; set; } = side;
+    public int? Team => Side;
     public int Color { get; set; } = color;
     /// <summary>The player's nickname, or empty.</summary>
     public string Name { get; set; } = "";
@@ -81,6 +82,8 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
     /// <summary>Seconds left of a ghost lap, and of an umbrella.</summary>
     public double GhostFor { get; set; }
     public double UmbrellaFor { get; set; }
+    /// <summary>Seconds left of flying at half speed, after a whistle.</summary>
+    public double SlowFor { get; set; }
 
     /// <summary>Earned in this match, and separate from the score.</summary>
     public int Experience { get; private set; }
@@ -109,6 +112,7 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
         BigReadyIn = Math.Max(0, BigReadyIn - seconds);
         GhostFor = Math.Max(0, GhostFor - seconds);
         UmbrellaFor = Math.Max(0, UmbrellaFor - seconds);
+        SlowFor = Math.Max(0, SlowFor - seconds);
     }
 
     public void Dash()
@@ -189,7 +193,7 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
         SetLevel(0);
         (Weapon, Input, _wantsToFire, _reload) = (Weapon.Basic, default, false, 0);
         (Health, Shield, RespawnIn, ProtectedFor, JustDestroyed) = (MaxHealth, 0, 0, 0, false);
-        (SkillReadyIn, BigReadyIn, DashFor, GhostFor, UmbrellaFor) = (0, 0, 0, 0, 0);
+        (SkillReadyIn, BigReadyIn, DashFor, GhostFor, UmbrellaFor, SlowFor) = (0, 0, 0, 0, 0, 0);
         (Score, Coins, DamageDone, Kills, Deaths, Ready, CanBuyStarters, CanPickHero) = (0, coins, 0, 0, 0, false, true, true);
     }
 
@@ -335,7 +339,7 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
 
         RespawnIn = RespawnSeconds;
         Shield = 0;
-        DashFor = UmbrellaFor = 0;
+        DashFor = UmbrellaFor = SlowFor = 0;
         VelocityX = VelocityY = 0;
         JustDestroyed = true;
         Deaths++;
@@ -419,7 +423,7 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
             VelocityX += Math.Cos(Angle) * push * seconds;
             VelocityY += Math.Sin(Angle) * push * seconds;
         }
-        _topSpeed = DashFor > 0 ? HeroClass.DashSpeed : Math.Max(MaxSpeed * HeroClass.Of(Hero).TopSpeed, _topSpeed - 900 * seconds);
+        _topSpeed = DashFor > 0 ? HeroClass.DashSpeed : Math.Max(MaxSpeed * HeroClass.Of(Hero).TopSpeed * (SlowFor > 0 ? HeroClass.WhistleSpeed : 1), _topSpeed - 900 * seconds);
 
         var scale = Math.Exp(-Drag * seconds);
         var speed = Math.Sqrt(VelocityX * VelocityX + VelocityY * VelocityY) * scale;

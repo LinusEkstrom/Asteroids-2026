@@ -38,7 +38,7 @@ public sealed record ShipState(int Id, string Name, int Color, int Level, double
     int Score, int Coins, Weapon Weapon, IReadOnlyList<int> Ammunition,
     int Side, bool InBase, bool CanShop, IEnumerable<int> Owned, bool Computer,
     double Damage, int Kills, int Deaths, bool CanBuyStarters, bool Ready, IReadOnlyList<int> SavedHealth, IReadOnlyList<int> SavedShield,
-    Hero Hero, double SkillReadyIn, bool Dashing, bool CanPickHero, int Experience, int HeroLevel, double BigReadyIn, bool Ghost, bool Umbrella, double Repairing);
+    Hero Hero, double SkillReadyIn, bool Dashing, bool CanPickHero, int Experience, int HeroLevel, double BigReadyIn, bool Ghost, bool Umbrella, double Repairing, bool Slow);
 
 /// <summary>Vx and Vy are units per second, and Age is in seconds.</summary>
 public sealed record ShotState(ShotKind Kind, int Color, double X, double Y, double Vx, double Vy, double Age);
@@ -58,9 +58,9 @@ public sealed record CrashState(int Id, double X, double Y, double Strength, IRe
 public sealed record RockState(int Id, int Size, double X, double Y, double Vx, double Vy, double Age, double Health, bool Thrown,
     double Glow, MonsterKind Inside);
 
-/// <summary>Body is x and y for each part, with the head first. Trail is x, y and age for each burning spot.</summary>
+/// <summary>Body is x and y for each part, with the head first. Trail is x, y and age for each burning spot. Side is the team that it helps while it is charmed.</summary>
 public sealed record MonsterState(int Id, MonsterKind Kind, double X, double Y, double Angle, double Health, double MaxHealth, double Age, IReadOnlyList<double> Body,
-    double WakesIn, IReadOnlyList<double> Trail, IReadOnlyList<StrikeState> Strikes);
+    double WakesIn, IReadOnlyList<double> Trail, IReadOnlyList<StrikeState> Strikes, int? Side, double CharmedFor, bool Frozen);
 public sealed record StrikeState(double Angle, double Length, double Age);
 
 /// <summary>From the browser. Type "input" holds the pressed controls, "settings" the wanted color,

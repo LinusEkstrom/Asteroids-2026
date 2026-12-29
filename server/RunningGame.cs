@@ -216,7 +216,7 @@ public sealed class RunningGame
             s.Score, s.Coins, s.Weapon, s.Ammunition,
             s.Side, s.InBase, s.CanShop, s.Owned, world.IsComputer(s),
             Math.Round(s.DamageDone), s.Kills, s.Deaths, s.CanBuyStarters, s.Ready, s.SavedHealth, s.SavedShield, s.Hero, Math.Round(s.SkillReadyIn, 1), s.DashFor > 0, s.CanPickHero,
-            s.Experience, s.HeroLevel, Math.Round(s.BigReadyIn, 1), s.GhostFor > 0, s.UmbrellaFor > 0, Math.Round(s.Repairing, 1)))],
+            s.Experience, s.HeroLevel, Math.Round(s.BigReadyIn, 1), s.GhostFor > 0, s.UmbrellaFor > 0, Math.Round(s.Repairing, 1), s.SlowFor > 0))],
         [.. world.Shots.Select(s => new ShotState(s.Kind, s.Color, Math.Round(s.X, 2), Math.Round(s.Y, 2),
             Math.Round(s.VelocityX, 1), Math.Round(s.VelocityY, 1), Math.Round(s.Age, 3)))],
         [.. world.Beams.Select(b => new BeamState(b.Color, Math.Round(b.X, 2), Math.Round(b.Y, 2), Math.Round(b.Angle, 4), b.Length, Math.Round(b.Age, 3)))],
@@ -230,5 +230,5 @@ public sealed class RunningGame
         [.. world.Monsters.Select(m => new MonsterState(m.Id, m.Kind, Math.Round(m.X, 1), Math.Round(m.Y, 1), Math.Round(m.Angle, 3), Math.Round(m.Health), m.MaxHealth, Math.Round(m.Age, 2),
             [.. m.Parts.SelectMany(p => new[] { Math.Round(p.X), Math.Round(p.Y) })], Math.Round(m.WakesIn, 1),
             [.. m.Trail.SelectMany(e => new[] { Math.Round(e.X), Math.Round(e.Y), Math.Round(m.Age - e.LitAt, 2) })],
-            [.. m.Strikes.Select(s => new StrikeState(Math.Round(s.Angle, 3), Math.Round(s.Length), Math.Round(s.Age, 2)))]))]);
+            [.. m.Strikes.Select(s => new StrikeState(Math.Round(s.Angle, 3), Math.Round(s.Length), Math.Round(s.Age, 2)))], m.Friend?.Side, Math.Round(m.CharmedFor, 1), m.FrozenFor > 0))]);
 }

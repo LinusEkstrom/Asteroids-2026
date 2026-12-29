@@ -73,6 +73,20 @@ export const HEROES: HeroInfo[] = [
 <path d="M20 33l9 1M44 33l-9 1" stroke="#4b2e1c" stroke-width="3.4" stroke-linecap="round"/><circle cx="25" cy="37" r="2.1" fill="#26160d"/><circle cx="39" cy="37" r="2.1" fill="#26160d"/>
 <path d="M27 47q5-3 10 0" stroke="#3b2418" stroke-width="2" fill="none" stroke-linecap="round"/>`,
   },
+  {
+    name: 'Wilma Whistle', about: 'A retired circus tamer who knits sweaters for rock worms.', line: "He only bites because he's shy.",
+    role: { name: 'Hunter', better: '25% more damage to monsters', worse: '15% less to opponents and their base' },
+    skill: { name: 'Sharp whistle', what: 'Freezes monsters and slows opponents nearby for 2 seconds.', pause: 12 },
+    big: { name: 'New best friend', what: 'A monster nearby helps you for 20 seconds, or three moths do.', pause: 60 },
+    flame: ['150, 255, 240', '20, 190, 180'],
+    // A top hat with a feather, silver curls, rosy cheeks and a brass whistle.
+    face: `<path d="M10 62c2-10 10-14 22-14s20 4 22 14z" fill="#c9304a"/><path d="M27 48l5 8 5-8z" fill="#fff"/><path d="M16 53l4 9M48 53l-4 9" stroke="#ffd45e" stroke-width="3"/>
+<circle cx="14" cy="36" r="8" fill="#d9dde6"/><circle cx="50" cy="36" r="8" fill="#d9dde6"/><circle cx="17" cy="26" r="7" fill="#e8ebf2"/><circle cx="47" cy="26" r="7" fill="#e8ebf2"/>
+<ellipse cx="32" cy="35" rx="14" ry="16" fill="#f3c6a5"/><path d="M18 30c3-7 8-9 14-9s11 2 14 9c-5-3-9-4-14-4s-9 1-14 4z" fill="#e8ebf2"/>
+<path d="M20 4h24v15H20z" fill="#1d6f72"/><path d="M20 13h24v5H20z" fill="#ffd45e"/><path d="M12 18h40v4H12z" fill="#175a5d"/><path d="M41 14C41 5 46 2 51 1c1 6-2 11-8 14z" fill="#3fe0d0"/>
+<path d="M22 31.5q3.5-3.5 7-1M35 30.5q3.5-2.5 7 1" stroke="#a9a3a6" stroke-width="1.6" fill="none" stroke-linecap="round"/><circle cx="26" cy="36" r="2.1" fill="#22120b"/><circle cx="38" cy="36" r="2.1" fill="#22120b"/>
+<circle cx="21" cy="41" r="3" fill="#ee9f8c"/><circle cx="43" cy="41" r="3" fill="#ee9f8c"/><circle cx="32" cy="45" r="2.6" fill="#a34b3f"/><path d="M33 43h13v5H33z" fill="#ffd45e" stroke="#a87b00"/><circle cx="46" cy="46" r="3.6" fill="#ffd45e" stroke="#a87b00"/>`,
+  },
 ];
 
 /** Experience needed for each level, as in HeroLevels in server/Game/Hero.cs. */
@@ -107,10 +121,11 @@ const PULL_RANGE = 800;
 const PULL_SPREAD = (50 * Math.PI) / 180;
 const GRAB_RANGE = 350;
 const PACK_RANGE = 450;
+const WHISTLE_RANGE = 350;
 const MAX_SHIELD = 100;
 
 /** Why the skill can't be used now, or null when it can. The server decides, but doesn't tell why. */
-export function whyNoSkill(own: ShipState, { match, ships, pickups, rocks }: Pick<State, 'match' | 'ships' | 'pickups' | 'rocks'>, world: { width: number; height: number }, big = false): string | null {
+export function whyNoSkill(own: ShipState, { match, ships, pickups, rocks, monsters }: Pick<State, 'match' | 'ships' | 'pickups' | 'rocks' | 'monsters'>, world: { width: number; height: number }, big = false): string | null {
   const { name } = HEROES[own.hero]![big ? 'big' : 'skill'];
   const wait = big ? own.bigReadyIn : own.skillReadyIn;
   if (own.health <= 0) return 'Your ship is destroyed';
@@ -125,10 +140,13 @@ export function whyNoSkill(own: ShipState, { match, ships, pickups, rocks }: Pic
   if (own.hero === 1 && !ships.some((s) => s.side === own.side && s.health > 0 && s.shield < MAX_SHIELD && away(s) < PACK_RANGE + 30)) return 'Everyone nearby has a full shield';
   if (own.hero === 2 && !pickups.some(useful)) return 'There is nothing to collect in front of you';
   if (own.hero === 3 && !rocks.some((r) => !r.thrown && away(r) < GRAB_RANGE + ROCK_RADIUS[r.size]!)) return 'There is no rock near enough to throw';
+  const hears = (x: number, y: number) => away({ x, y }) < WHISTLE_RANGE + 60;
+  if (own.hero === 4 && !ships.some((s) => s.side !== own.side && s.health > 0 && hears(s.x, s.y))
+    && !monsters.some((m) => m.side !== own.side && m.wakesIn <= 0 && m.body.some((x, i) => i % 2 === 0 && hears(x, m.body[i + 1]!)))) return 'Nobody is near enough to hear the whistle';
   return null;
 }
 
-/** Four faces to choose from, with a few words about the chosen one. */
+/** The faces to choose from, with a few words about the chosen one. */
 export class HeroPicker {
   private readonly buttons: HTMLButtonElement[];
   private readonly about = document.createElement('p');

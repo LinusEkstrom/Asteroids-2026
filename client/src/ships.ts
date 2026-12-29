@@ -237,6 +237,7 @@ function paintShip(design: Design, color: string, hero: number, golden: boolean)
     if (hero === 0) paintStripes(ctx, design);
     if (hero === 1) paintCargo(ctx, design);
     if (hero === 2) paintMagnet(ctx, design);
+    if (hero === 4) paintHorn(ctx, design);
   });
 }
 
@@ -317,6 +318,44 @@ function paintMagnet(ctx: CanvasRenderingContext2D, design: Design): void {
   }
   ctx.fillStyle = '#eef3ff';
   for (const side of [1, -1]) ctx.fillRect(nose + 3, side * 10 - 3.4, 6, 6.8);
+}
+
+/** Wilma: a brass horn on the nose, and two feathers. */
+function paintHorn(ctx: CanvasRenderingContext2D, design: Design): void {
+  const nose = design.hull[0]![0];
+  ctx.lineCap = 'round';
+  for (const side of [1, -1]) {
+    ctx.strokeStyle = '#3fe0d0';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(nose - 14, 3 * side);
+    ctx.quadraticCurveTo(nose - 12, 17 * side, nose - 24, 25 * side);
+    ctx.stroke();
+    ctx.fillStyle = '#8ff5e8';
+    ctx.beginPath();
+    ctx.ellipse(nose - 21, 22 * side, 7, 3, side * -0.75 , 0, 2 * Math.PI);
+    ctx.fill();
+  }
+  const brass = ctx.createLinearGradient(0, -9, 0, 9);
+  brass.addColorStop(0, '#fff0a8');
+  brass.addColorStop(0.5, '#e8a92c');
+  brass.addColorStop(1, '#8a5a10');
+  ctx.fillStyle = brass;
+  ctx.strokeStyle = '#5c3b08';
+  ctx.lineWidth = 0.9;
+  ctx.beginPath();
+  ctx.moveTo(nose - 7, -2.4);
+  ctx.quadraticCurveTo(nose + 3, -2.6, nose + 9, -9.5);
+  ctx.lineTo(nose + 9, 9.5);
+  ctx.quadraticCurveTo(nose + 3, 2.6, nose - 7, 2.4);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#5c3b08';
+  ctx.beginPath();
+  ctx.ellipse(nose + 9, 0, 2.2, 9.5, 0, 0, 2 * Math.PI);
+  ctx.fill();
+  ctx.stroke();
 }
 
 /** Flint: an arm with a claw on each side. */

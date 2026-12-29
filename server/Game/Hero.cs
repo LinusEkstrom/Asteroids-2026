@@ -1,7 +1,7 @@
 namespace Asteroids.Server.Game;
 
 /// <summary>Who flies a ship. client/src/heroes.ts has their names, faces and words.</summary>
-public enum Hero { Vega, Bulk, Magda, Flint }
+public enum Hero { Vega, Bulk, Magda, Flint, Wilma }
 
 /// <summary>What sets the heroes apart. Any hero can fly any ship.</summary>
 /// <param name="SkillPause">Seconds until the skill on R is ready again.</param>
@@ -14,6 +14,7 @@ public sealed record HeroClass(double SkillPause, double BigPause)
         new(20, 60) { Acceleration = 0.85, HomeRocks = 1.5, HomeOpponents = 1.15 },
         new(12, 50) { Coins = 1.2, Opponents = 0.9 },
         new(10, 50) { Rocks = 1.25, Opponents = 0.85 },
+        new(12, 60) { Monsters = 1.25, Opponents = 0.85 },
     ];
 
     // The role: what a hero does better and worse than others. 1 is like everyone else.
@@ -70,6 +71,18 @@ public sealed record HeroClass(double SkillPause, double BigPause)
     public const int ShowerRocks = 8;
     public const double ShowerSpread = 0.5; // radians to each side
     public const double ShowerDamage = 25;
+
+    // Wilma's whistle freezes monsters, and makes opponents fly at half speed.
+    public const double WhistleRange = 350;
+    public const double WhistleSeconds = 2;
+    public const double WhistleSpeed = 0.5;
+
+    // Her new best friend is the nearest monster, or some small moths when there is none.
+    public const double CharmRange = 500;
+    public const double CharmSeconds = 20;
+    public const int CalledMoths = 3;
+    /// <summary>How long a monster leaves her alone afterwards.</summary>
+    public const double GoodbyeSeconds = 5;
 }
 
 /// <summary>What experience gives, from level 1 to 6. It starts over with each match.</summary>
@@ -102,6 +115,7 @@ public sealed class Umbrella(Ship owner) : ITarget
     public double Y => Owner.Y;
     public double Radius => HeroClass.UmbrellaRadius;
     public bool Solid => Owner is { Alive: true, UmbrellaFor: > 0 };
+    public int? Team => Owner.Side;
     public void TakeDamage(double amount, Ship? by = null) { }
 }
 

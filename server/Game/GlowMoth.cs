@@ -35,7 +35,7 @@ public sealed class GlowMoth : Monster
         _forgetsIn -= seconds;
         _wander += (random.NextDouble() - 0.5) * 6 * seconds;
         if (FindPrey(world, skill.Sight, s => s.Input.Thrust) is { } seen) (_flame, _forgetsIn) = (seen, Remembers);
-        else if (_forgetsIn <= 0 || _flame is not { Solid: true }) _flame = null;
+        else if (_forgetsIn <= 0 || _flame is not { Solid: true } || !Harms(_flame)) _flame = null;
 
         var wanted = _wander;
         if (AwayFromBases(world, 150) is { } away) _wander = wanted = away;
@@ -44,6 +44,7 @@ public sealed class GlowMoth : Monster
             var (dx, dy) = Towards(world, _flame.X, _flame.Y);
             wanted = Math.Atan2(dy, dx) + (_untilBite > 0.5 && Age > Emerging ? 2.6 : 0);
         }
+        else if (AroundFriend(world) is { } around) wanted = around;
         else if (Friends(world).MaxBy(m => Distance(world, m.X, m.Y)) is { } friend && Distance(world, friend.X, friend.Y) > 110)
         {
             var (dx, dy) = Towards(world, friend.X, friend.Y);
@@ -56,7 +57,7 @@ public sealed class GlowMoth : Monster
             wanted = Math.Atan2(-dy, -dx);
         }
         Turn(wanted, TurnRate * seconds);
-        Advance(world, Angle + 0.6 * Math.Sin(Age * 9 + Id), Speed * skill.Speed * (_flame is null ? 0.35 : 1), seconds, Size);
+        Advance(world, Angle + 0.6 * Math.Sin(Age * 9 + Id), _flame is not null ? Speed * skill.Speed : KeepUp(world, Speed * skill.Speed * (Friend is null ? 0.35 : 0.6)), seconds, Size);
         (_parts[0].X, _parts[0].Y) = (X, Y);
 
         if (_untilBite > 0 || _flame is null || _flame.InBase || Distance(world, _flame.X, _flame.Y) > Size + _flame.Radius) return;

@@ -101,6 +101,7 @@ public sealed class ComputerPilot(Ship ship, Random random)
             Hero.Vega => Ship.Health < Ship.MaxHealth * 0.35 && (away < 500 || raids),
             Hero.Bulk => raids || away < 450 && Ship.Health < Ship.MaxHealth * 0.7,
             Hero.Magda => away is > 200 and < 600 && Hits(world, opponent!),
+            Hero.Wilma => away < 550 || WildNear(world, HeroClass.CharmRange - 50),
             _ => away < 500 && Hits(world, opponent!) || raids && Hits(world, home),
         };
     }
@@ -120,11 +121,16 @@ public sealed class ComputerPilot(Ship ship, Random random)
                 return away < 700 && Ship.Shield <= Game.Ship.MaxShield - HeroClass.PackShield;
             case Hero.Magda:
                 return world.Pickups.Count(p => world.CanPull(Ship, p) && Distance(world, p.X, p.Y) > 80) >= 2;
+            case Hero.Wilma:
+                // When it stops something that is about to hurt, or an opponent from getting away.
+                return away < HeroClass.WhistleRange - 50 || WildNear(world, HeroClass.WhistleRange - 80);
             default:
                 var home = world.Bases[1 - Ship.Side];
                 return away < 700 && Hits(world, opponent!) || home.Vulnerable && Distance(world, home.X, home.Y) < 700 && Hits(world, home);
         }
     }
+
+    private bool WildNear(World world, double range) => world.Monsters.Any(m => m is { Alive: true, Friend: null } and not StarKraken && Distance(world, m.X, m.Y) < range);
 
     private ShipInput Decide(World world, PilotSkill skill)
     {
@@ -146,8 +152,8 @@ public sealed class ComputerPilot(Ship ship, Random random)
 
         // A monster this close can't be ignored, and is worth hunting.
         // Easy ones are no match for the Star Kraken alone, so they only help when somebody has hurt it badly.
-        var monster = world.Monsters.Where(m => m is { Alive: true, WakesIn: <= 0 } && (m is not StarKraken || skill.Weapons || m.Health < m.MaxHealth * 0.7)).MinBy(m => Distance(world, m.X, m.Y));
-        if (!threatened && monster is not null && Distance(world, monster.X, monster.Y) < (monster is StarKraken ? KrakenSight : Threat))
+        var monster = world.Monsters.Where(m => m is { Alive: true, WakesIn: <= 0 } && m.Friend?.Side != Ship.Side && (m is not StarKraken || skill.Weapons || m.Health < m.MaxHealth * 0.7)).MinBy(m => Distance(world, m.X, m.Y));
+        if (!threatened && monster is not null && Distance(world, monster.X, monster.Y) < (monster is StarKraken ? KrakenSight : Ship.Hero == Hero.Wilma ? HunterSight : Threat))
             target = monster.Parts.MinBy(p => Distance(world, p.X, p.Y));
 
         var enemyBase = world.Bases[1 - Ship.Side];
@@ -173,6 +179,7 @@ public sealed class ComputerPilot(Ship ship, Random random)
     }
 
     private const double KrakenSight = 800;
+    private const double HunterSight = 900;
 
     /// <summary>Moves aside when an arm of the Star Kraken is about to strike. Easy ones notice late.</summary>
     private ShipInput? DodgeStrike(World world, PilotSkill skill)
@@ -268,7 +275,7 @@ public sealed class ComputerPilot(Ship ship, Random random)
             Check(rock.X, rock.Y, rock.VelocityX, rock.VelocityY, rock.Radius);
         }
         foreach (var monster in world.Monsters)
-            if (target is not MonsterPart || Distance(world, monster.X, monster.Y) < TooClose) Check(monster.X, monster.Y, monster.VelocityX, monster.VelocityY, monster.Parts[0].Radius);
+            if (monster.Friend?.Side != Ship.Side && (target is not MonsterPart || Distance(world, monster.X, monster.Y) < TooClose)) Check(monster.X, monster.Y, monster.VelocityX, monster.VelocityY, monster.Parts[0].Radius);
         foreach (var other in world.Ships)
             if (other != Ship && other.Solid && (other != target || Distance(world, other.X, other.Y) < TooClose)) Check(other.X, other.Y, other.VelocityX, other.VelocityY, other.Radius);
         foreach (var home in world.Bases)

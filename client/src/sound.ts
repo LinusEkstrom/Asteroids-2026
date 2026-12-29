@@ -23,9 +23,9 @@ const ALARM_APART = 3;
 const HEARING = 1500;
 
 /** One for each hero. */
-const SKILL_SOUNDS: { name: SoundName; rate: number }[] = [{ name: 'laser', rate: 0.55 }, { name: 'shieldUp', rate: 0.75 }, { name: 'shieldDown', rate: 1.5 }, { name: 'strongShot', rate: 0.5 }];
+const SKILL_SOUNDS: { name: SoundName; rate: number }[] = [{ name: 'laser', rate: 0.55 }, { name: 'shieldUp', rate: 0.75 }, { name: 'shieldDown', rate: 1.5 }, { name: 'strongShot', rate: 0.5 }, { name: 'powerUp', rate: 1.9 }];
 
-const BIG_SKILL_SOUNDS: { name: SoundName; rate: number }[] = [{ name: 'shieldDown', rate: 0.6 }, { name: 'shieldUp', rate: 0.5 }, { name: 'clusterBomb', rate: 0.5 }, { name: 'strongShot', rate: 0.38 }];
+const BIG_SKILL_SOUNDS: { name: SoundName; rate: number }[] = [{ name: 'shieldDown', rate: 0.6 }, { name: 'shieldUp', rate: 0.5 }, { name: 'clusterBomb', rate: 0.5 }, { name: 'strongShot', rate: 0.38 }, { name: 'powerUp', rate: 0.6 }];
 
 /** Something to play. Things that happen to other ships and rocks have a distance, from your own ship. */
 export interface Heard { name: SoundName; rate?: number; /** From 0 to 1. */ volume?: number; dx?: number; dy?: number }

@@ -57,9 +57,9 @@ public sealed class Rock(int id, int size, double x, double y, double velocityX,
 
     /// <summary>The monster that comes out when it breaks, if there is one inside.</summary>
     public MonsterKind? Hides { get; set; }
-    /// <summary>A worm swallowed it, so it is gone without pieces, points or drops.</summary>
+    /// <summary>A worm swallowed it, so it is gone without pieces or drops, and gives points only to its friend.</summary>
     public bool Eaten { get; private set; }
-    public void Eat() => (Eaten, Health) = (true, 0);
+    public void Eat(Ship? friend = null) => (Eaten, Health, BrokenBy) = (true, 0, friend);
 
     public void Throw(Ship by, double velocityX, double velocityY, double damage = HeroClass.ThrowDamage)
     {

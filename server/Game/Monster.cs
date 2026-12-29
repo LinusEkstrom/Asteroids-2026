@@ -57,6 +57,23 @@ public abstract class Monster(int id, double x, double y, double health)
     /// <summary>The ship that destroyed it, if it was a ship.</summary>
     public Ship? KilledBy { get; private set; }
 
+    /// <summary>The ship that charmed it. It helps that ship and its team until CharmedFor runs out.</summary>
+    public Ship? Friend { get; private set; }
+    /// <summary>Seconds left with its friend.</summary>
+    public double CharmedFor { get; private set; }
+    /// <summary>Seconds left until it can move again after a whistle.</summary>
+    public double FrozenFor { get; private set; }
+    private Ship? _oldFriend;
+    private double _thankfulFor;
+
+    public void Freeze(double seconds) => (FrozenFor, VelocityX, VelocityY) = (seconds, 0, 0);
+
+    public void Charm(Ship by, double seconds) =>
+        (Friend, CharmedFor, FrozenFor, Attacker, _lastAttacker) = (by, seconds, 0, null, null);
+
+    /// <summary>Whether it would hurt this ship. A charmed one only hurts the other team, and is kind to its friend for a while after that.</summary>
+    protected bool Harms(Ship ship) => Friend is { } friend ? ship.Side != friend.Side : ship != _oldFriend;
+
     public void TakeDamage(double amount, Ship? by)
     {
         if (!Alive || WakesIn > 0) return;
@@ -70,7 +87,12 @@ public abstract class Monster(int id, double x, double y, double health)
         Age += seconds;
         _angryFor -= seconds;
         if (_angryFor <= 0 || Attacker is not { Alive: true }) Attacker = null;
-        Move(world, MonsterSkill.Of(world.Difficulty), seconds, random);
+        if (_oldFriend is not null && (_thankfulFor -= seconds) <= 0) _oldFriend = null;
+        if (Friend is { } friend && ((CharmedFor -= seconds) <= 0 || !friend.Alive || !world.Ships.Contains(friend)))
+            (Friend, CharmedFor, _oldFriend, _thankfulFor) = (null, 0, friend, HeroClass.GoodbyeSeconds);
+        if ((FrozenFor = Math.Max(0, FrozenFor - seconds)) > 0) return;
+        // With a friend it does its best, whatever the difficulty is.
+        Move(world, MonsterSkill.Of(Friend is null ? world.Difficulty : Difficulty.Hard), seconds, random);
     }
 
     protected void Heal(double amount) => Health = Math.Min(MaxHealth, Health + amount);
@@ -89,10 +111,32 @@ public abstract class Monster(int id, double x, double y, double health)
     /// <summary>Whoever attacked it, or else the nearest ship that it can see. Ships in their base are out of reach.</summary>
     protected Ship? FindPrey(World world, double sight, Func<Ship, bool>? wanted = null)
     {
+        if (Friend is { } friend)
+        {
+            // Opponents near its friend. It never goes far away.
+            var threat = world.Ships.Where(s => s.Solid && Harms(s) && !world.UnderUmbrella(s) && world.Room(friend, s.X, s.Y) < GuardRange).MinBy(s => Distance(world, s.X, s.Y));
+            return Distance(world, friend.X, friend.Y) < GuardRange * 1.5 ? threat : null;
+        }
         if (wanted is null && Attacker is { Solid: true } attacker && !world.UnderUmbrella(attacker) && Distance(world, attacker.X, attacker.Y) < sight * 2) return attacker;
-        var nearest = world.Ships.Where(s => s.Solid && !world.UnderUmbrella(s) && (wanted is null || wanted(s))).MinBy(s => Distance(world, s.X, s.Y));
+        var nearest = world.Ships.Where(s => s.Solid && Harms(s) && !world.UnderUmbrella(s) && (wanted is null || wanted(s))).MinBy(s => Distance(world, s.X, s.Y));
         return nearest is not null && Distance(world, nearest.X, nearest.Y) < sight ? nearest : null;
     }
+
+    private const double GuardRange = 550;
+    private const double Circle = 110;
+
+    /// <summary>The way to its friend, or around when it is there, and null without a friend.</summary>
+    protected double? AroundFriend(World world)
+    {
+        if (Friend is not { } friend) return null;
+        var (dx, dy) = Towards(world, friend.X, friend.Y);
+        var tooFar = Math.Sqrt(dx * dx + dy * dy) - Circle;
+        return Math.Atan2(dy, dx) + Math.PI / 2 * (1 - Math.Clamp(tooFar / 90, -0.6, 1));
+    }
+
+    /// <summary>Fast enough to keep up with its friend, when it has fallen behind. Only on the way there, because it can't turn sharply at that speed.</summary>
+    protected double KeepUp(World world, double speed) =>
+        Friend is { } friend && Distance(world, friend.X, friend.Y) > Circle * 2 ? Math.Max(speed, 620) : speed;
 
     /// <summary>The way out when it has come too near a base, or null.</summary>
     protected double? AwayFromBases(World world, double room)
@@ -136,6 +180,7 @@ public sealed class MonsterPart(Monster monster, double radius) : ITarget
     public double Y { get; set; } = monster.Y;
     public double Radius { get; } = radius;
     public bool Solid => Monster is { Alive: true, WakesIn: <= 0 };
+    public int? Team => Monster.Friend?.Side;
     public void TakeDamage(double amount, Ship? by = null) => Monster.TakeDamage(amount, by);
 }
 
@@ -155,6 +200,7 @@ public sealed class Worm : Monster
     private const double Emerging = 0.9;       // seconds before it can bite
     private const double GrowHealth = 25;
     private const double FoodSight = 700;
+    private const double FoodNearFriend = 350;
 
     private readonly List<MonsterPart> _parts = [];
     private double _untilBite = Emerging;
@@ -176,6 +222,7 @@ public sealed class Worm : Monster
         _wander += (random.NextDouble() - 0.5) * 3 * seconds;
         var prey = FindPrey(world, skill.Sight);
         double wanted;
+        var speed = Speed * skill.Speed * (prey is null && Friend is null ? 0.6 : 1);
         if (AwayFromBases(world, 170) is { } away) _wander = wanted = away;
         else if (prey is not null)
         {
@@ -183,26 +230,26 @@ public sealed class Worm : Monster
             // After a bite it swings around before the next one.
             wanted = Math.Atan2(dy, dx) + (_untilBite > 0.4 && Age > Emerging ? 2.4 : 0);
         }
-        else if (world.Rocks.Where(IsFood).MinBy(r => Distance(world, r.X, r.Y)) is { } food && Distance(world, food.X, food.Y) < FoodSight)
+        else if (world.Rocks.Where(r => IsFood(r) && (Friend is null || world.Room(r, Friend.X, Friend.Y) < FoodNearFriend)).MinBy(r => Distance(world, r.X, r.Y)) is { } food && Distance(world, food.X, food.Y) < FoodSight)
         {
             var (dx, dy) = Towards(world, food.X, food.Y);
             wanted = Math.Atan2(dy, dx);
         }
-        else wanted = _wander;
+        else (wanted, speed) = (AroundFriend(world) ?? _wander, KeepUp(world, speed));
 
-        Turn(wanted, TurnRate * seconds);
+        Turn(wanted, TurnRate * (Friend is null ? 1 : 2) * seconds);
         var winding = Angle + 0.45 * Math.Sin(Age * 6);
-        Advance(world, winding, Speed * skill.Speed * (prey is null ? 0.6 : 1), seconds, HeadRadius);
+        Advance(world, winding, speed, seconds, HeadRadius);
         FollowHead(world);
 
-        if (_untilBite <= 0 && world.Ships.FirstOrDefault(s => s.Solid && !world.UnderUmbrella(s) && Distance(world, s.X, s.Y) < HeadRadius + s.Radius) is { } bitten)
+        if (_untilBite <= 0 && world.Ships.FirstOrDefault(s => s.Solid && Harms(s) && !world.UnderUmbrella(s) && Distance(world, s.X, s.Y) < HeadRadius + s.Radius) is { } bitten)
         {
             world.Bite(this, bitten, Bite * skill.Damage);
             _untilBite = BitePause;
         }
         foreach (var rock in world.Rocks.Where(r => IsFood(r) && Distance(world, r.X, r.Y) < HeadRadius + r.Radius).ToList())
         {
-            rock.Eat();
+            rock.Eat(Friend);
             Grow();
         }
     }

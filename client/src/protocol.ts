@@ -17,7 +17,7 @@ export interface BaseState { side: number; x: number; y: number; radius: number 
 export interface RoomState { startsIn: number | null; host: number; teamSize: number; computers: number | null }
 export interface State { type: 'state'; tick: number; wave: number; /** In seconds. */ nextWaveIn: number; match: MatchState; /** In the order of teams. */ bases: BaseCondition[]; room: RoomState; ships: ShipState[]; shots: ShotState[]; beams: BeamState[]; rocks: RockState[]; pickups: PickupState[]; /** The last ones, each for a moment. */ crashes: CrashState[]; /** Black holes. */ holes: HoleState[]; monsters: MonsterState[] }
 /** Body is x and y for each part, with the head first. */
-export interface MonsterState { id: number; kind: number; x: number; y: number; angle: number; health: number; maxHealth: number; age: number; body: number[]; /** Seconds, for the Star Kraken. */ wakesIn: number; /** x, y and age of each burning spot. */ trail: number[]; strikes: { angle: number; length: number; age: number }[] }
+export interface MonsterState { id: number; kind: number; x: number; y: number; angle: number; health: number; maxHealth: number; age: number; body: number[]; /** Seconds, for the Star Kraken. */ wakesIn: number; /** x, y and age of each burning spot. */ trail: number[]; strikes: { angle: number; length: number; age: number }[]; /** The team that it helps while it is charmed, or null. */ side: number | null; /** In seconds. */ charmedFor: number; frozen: boolean }
 /** age is in seconds. */
 export interface HoleState { x: number; y: number; age: number }
 /** Two things that ran into each other. strength goes from 0 to 1, and ships are the ids of those in it. */
@@ -87,6 +87,8 @@ export interface ShipState {
   ghost: boolean; umbrella: boolean;
   /** Health that is paid for and still to come, while it stays in the base. */
   repairing: number;
+  /** Flies at half speed after a whistle. */
+  slow: boolean;
 }
 export interface Input { left: boolean; right: boolean; thrust: boolean; brake: boolean; fire: boolean }
 /** Sent as { type: 'settings' }. null leaves the choice to the server, which also refuses a color that is taken. */

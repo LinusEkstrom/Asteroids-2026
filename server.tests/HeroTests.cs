@@ -40,7 +40,7 @@ public class HeroTests
         var ship = world.AddShip(0)!;
         Assert.True(world.SetHero(ship, Hero.Flint));
         Assert.True(world.SetHero(ship, Hero.Bulk));
-        Assert.False(world.SetHero(ship, (Hero)4));
+        Assert.False(world.SetHero(ship, (Hero)5));
         ship.CanPickHero = false;
         Assert.False(world.SetHero(ship, Hero.Flint));
         Assert.Equal(Hero.Bulk, ship.Hero);

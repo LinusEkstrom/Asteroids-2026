@@ -7,15 +7,8 @@ export function relationTo(side: number, ownSide: number): Relation {
   return side === ownSide ? 'teammate' : 'opponent';
 }
 
-/**
- * Shows whether another ship is on our team, with a small shape and a nickname or word as well as the color of its team:
- * a triangle over teammates and a diamond over opponents. Faint, so that it doesn't draw attention from the ship.
- */
-export function drawMark(ctx: CanvasRenderingContext2D, relation: Relation, side: number, reach: number, name = '', level = 1): void {
-  ctx.save();
-  ctx.globalAlpha = 0.75;
-  ctx.fillStyle = TEAMS[side]!.color;
-  ctx.translate(0, -reach - 4);
+/** A triangle for teammates and a diamond for opponents. */
+function drawShape(ctx: CanvasRenderingContext2D, relation: Relation): void {
   ctx.beginPath();
   if (relation === 'teammate') {
     ctx.moveTo(0, 5);
@@ -28,11 +21,64 @@ export function drawMark(ctx: CanvasRenderingContext2D, relation: Relation, side
     ctx.lineTo(6, 0);
   }
   ctx.fill();
+}
+
+/**
+ * Shows whether another ship is on our team, with a small shape and a nickname or word as well as the color of its team:
+ * a triangle over teammates and a diamond over opponents. Faint, so that it doesn't draw attention from the ship.
+ */
+export function drawMark(ctx: CanvasRenderingContext2D, relation: Relation, side: number, reach: number, name = '', level = 1): void {
+  ctx.save();
+  ctx.globalAlpha = 0.75;
+  ctx.fillStyle = TEAMS[side]!.color;
+  ctx.translate(0, -reach - 4);
+  drawShape(ctx, relation);
   ctx.font = '500 11px system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.shadowColor = '#000';
   ctx.shadowBlur = 4;
   ctx.fillText((name || (relation === 'teammate' ? 'Teammate' : 'Opponent')) + (level > 1 ? ` · level ${level}` : ''), 0, 2 * reach + 17);
+  ctx.restore();
+}
+
+/** Hearts that rise from a charmed monster at (0, 0) of ctx, with the mark of the team that it helps. They fade in its last seconds. */
+export function drawCharmed(ctx: CanvasRenderingContext2D, relation: Relation, side: number, left: number, reach: number, small: boolean, now: number): void {
+  ctx.save();
+  ctx.fillStyle = '#ff7ab8';
+  const strength = left < 3 ? 0.35 + 0.35 * Math.sin(now / 90) : 1;
+  const count = small ? 1 : 3;
+  for (let i = 0; i < count; i++) {
+    const t = (now / 1500 + i / count + (small ? reach * 0.13 : 0)) % 1;
+    ctx.save();
+    ctx.globalAlpha = strength * Math.sin(Math.PI * t) * 0.95;
+    ctx.translate((i - (count - 1) / 2) * 15 + 5 * Math.sin(now / 260 + i * 2), -reach - 12 - 26 * t);
+    ctx.scale(small ? 0.75 : 1.15, small ? 0.75 : 1.15);
+    ctx.beginPath();
+    ctx.moveTo(0, 6);
+    ctx.bezierCurveTo(-11, -2, -5, -9, 0, -4);
+    ctx.bezierCurveTo(5, -9, 11, -2, 0, 6);
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.globalAlpha = 0.85;
+  ctx.fillStyle = TEAMS[side]!.color;
+  ctx.translate(0, -reach - 2);
+  drawShape(ctx, relation);
+  ctx.restore();
+}
+
+/** Notes of a whistle that circle whoever it stopped, at (0, 0) of ctx. */
+export function drawDizzy(ctx: CanvasRenderingContext2D, reach: number, now: number): void {
+  ctx.save();
+  ctx.font = '700 17px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#8ff5e8';
+  ctx.shadowColor = '#0a2a30';
+  ctx.shadowBlur = 4;
+  for (let i = 0; i < 3; i++) {
+    const turn = now / 330 + (i * 2 * Math.PI) / 3;
+    ctx.fillText('♪', Math.cos(turn) * reach, 6 + Math.sin(turn) * reach * 0.45 - reach * 0.4);
+  }
   ctx.restore();
 }
 
