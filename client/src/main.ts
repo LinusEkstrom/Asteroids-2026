@@ -65,7 +65,7 @@ function connect(newGame: NewGame | null = null): void {
         panel.update(message.ships, own, message.wave, home);
         settingsPanel.update(message, own);
         shop.update(own, message.match.baseSales ? home : null);
-        results.update(message.match, message.ships, own, message.wave);
+        results.update(message.match, message.ships, own, message.wave, game.world.code);
         if (message.match.phase === 0 && isNewMatch && document.querySelector<HTMLElement>('#settings')!.hidden) shop.open();
         else if (message.match.phase === 2) shop.close();
         if (before && !isNewMatch) tellAbout(before.match, message.match);

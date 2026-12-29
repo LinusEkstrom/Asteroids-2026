@@ -7,6 +7,7 @@ import { relationTo } from '../src/marks.ts';
 import { whyNot } from '../src/panel.ts';
 import { priceOf, refusal } from '../src/shop.ts';
 import { news } from '../src/panel.ts';
+import { placeOf } from '../src/scores.ts';
 import { describeGame, readChoice } from '../src/start.ts';
 import { nameOf } from '../src/ships.ts';
 import { clock, noteFor } from '../src/render.ts';
@@ -176,4 +177,11 @@ test('players are called by their nickname, or else by their color', () => {
   assert.equal(nameOf(ship, 1), 'Blue (you)');
   assert.equal(nameOf({ ...ship, name: 'Ann' }, 2), 'Ann');
   assert.equal(nameOf({ ...ship, computer: true }, 2), 'Blue (computer)');
+});
+
+test('the run that just ended finds its place among the high scores', () => {
+  const score = { name: '', color: 0, score: 9, kills: 0, size: 0, difficulty: 0, when: '2026-12-29T00:00:00Z', game: 'BCDF', match: 1, ship: 3 };
+  const scores = [{ ...score, match: 2 }, { ...score, ship: 1 }, score];
+  assert.equal(placeOf({ game: 'BCDF', match: 1, ship: 3 }, scores), 3);
+  assert.equal(placeOf({ game: 'BCDF', match: 3, ship: 3 }, scores), null);
 });

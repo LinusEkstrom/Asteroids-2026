@@ -1,4 +1,5 @@
 import type { MatchState, ShipState } from './protocol.ts';
+import { fetchScores, showScores } from './scores.ts';
 import { COLORS, nameOf } from './ships.ts';
 import { TEAMS } from './teams.ts';
 
@@ -22,18 +23,24 @@ export class Results {
   private readonly button = document.querySelector<HTMLButtonElement>('#results-ready')!;
   private shown = '';
   private endedAt = 0;
+  private scoresFor = '';
 
   constructor(ready: () => void) {
     this.button.onclick = () => { this.button.blur(); ready(); };
   }
 
-  update(match: MatchState, ships: ShipState[], own: ShipState, wave: number): void {
+  update(match: MatchState, ships: ShipState[], own: ShipState, wave: number, code: string): void {
     // Wait a little, so that the explosion can be seen.
     if (match.phase !== 2) this.endedAt = 0;
     else this.endedAt ||= performance.now();
     this.root.hidden = match.phase !== 2 || performance.now() - this.endedAt < WAIT_MS;
     if (this.root.hidden) return;
 
+    const run = { game: code, match: match.number };
+    if (this.scoresFor !== JSON.stringify(run)) {
+      this.scoresFor = JSON.stringify(run);
+      void fetchScores().then((scores) => showScores('#results-scores', scores, { ...run, ship: own.id }));
+    }
     const content = JSON.stringify([match.number, Math.ceil(match.left), own.side, ships.map((s) => [s.id, s.name, s.color, s.side, s.ready])]);
     if (content === this.shown) return;
     this.shown = content;

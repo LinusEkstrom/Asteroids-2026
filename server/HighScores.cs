@@ -1,0 +1,79 @@
+using System.Text.Json;
+using Asteroids.Server.Game;
+
+namespace Asteroids.Server;
+
+/// <summary>What one player reached in one match. Name can be empty, and then the player goes by the color of the ship.
+/// Game, Match and Ship tell a page which entries came from the match it just showed.</summary>
+public sealed record HighScore(string Name, int Color, int Score, int Kills, WorldSize Size, Difficulty Difficulty, DateTime When, string Game, int Match, int Ship);
+
+/// <summary>The best scores on this computer. They are kept in a file, so they are still there after a restart.</summary>
+/// <param name="file">Null keeps them in memory only.</param>
+public sealed class HighScores(string? file, ILogger<HighScores>? logger = null)
+{
+    public const int Most = 10;
+
+    private readonly Lock _lock = new();
+    private List<HighScore>? _best;
+
+    /// <summary>In the user's own folder rather than the game's, so that updating the game doesn't touch it.</summary>
+    public static string DefaultFile => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.Create), "Asteroids", "highscores.json");
+
+    /// <summary>The best first.</summary>
+    public IReadOnlyList<HighScore> List()
+    {
+        lock (_lock) return [.. _best ??= Load()];
+    }
+
+    /// <summary>Adds a score if it is good enough.</summary>
+    public void Add(HighScore score)
+    {
+        if (score.Score <= 0) return;
+        lock (_lock)
+        {
+            _best ??= Load();
+            // Whoever reached a score first stays ahead of those who equal it.
+            var place = _best.FindIndex(s => s.Score < score.Score);
+            if (place < 0) place = _best.Count;
+            if (place >= Most) return;
+            _best.Insert(place, score);
+            if (_best.Count > Most) _best.RemoveAt(Most);
+            Save(_best);
+        }
+    }
+
+    private List<HighScore> Load()
+    {
+        if (file is null || !File.Exists(file)) return [];
+        try
+        {
+            var saved = JsonSerializer.Deserialize<List<HighScore?>>(File.ReadAllBytes(file), Json.Options) ?? [];
+            return [.. saved.OfType<HighScore>().Where(s => s.Name is not null).OrderByDescending(s => s.Score).Take(Most)];
+        }
+        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
+        {
+            logger?.LogWarning("Can't read the high scores in {File}: {Problem}", file, e.Message);
+            // Keep what is there, because the next good score would overwrite it.
+            try { File.Copy(file, file + ".broken", overwrite: true); }
+            catch (Exception copy) when (copy is IOException or UnauthorizedAccessException) { }
+            return [];
+        }
+    }
+
+    private void Save(List<HighScore> scores)
+    {
+        if (file is null) return;
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file))!);
+            // Written beside it and then moved, so that a crash halfway never leaves half a file.
+            File.WriteAllBytes(file + ".new", Json.Write(scores));
+            File.Move(file + ".new", file, overwrite: true);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            logger?.LogWarning("Can't save the high scores in {File}: {Problem}", file, e.Message);
+        }
+    }
+}

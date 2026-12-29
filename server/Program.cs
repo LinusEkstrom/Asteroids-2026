@@ -13,6 +13,8 @@ var builder = WebApplication.CreateBuilder(new WebApplicationOptions
 // Numbers under "Match" in appsettings.json change the rules.
 builder.Services.AddSingleton(builder.Configuration.GetSection("Match").Get<MatchRules>() ?? new MatchRules());
 builder.Services.AddSingleton(new ServerAddress(wifi && LocalNetwork.Addresses() is [var first, ..] ? $"http://{first}:3000" : null));
+// "HighScores" in appsettings.json can name another file.
+builder.Services.AddSingleton(services => new HighScores(builder.Configuration["HighScores"] ?? HighScores.DefaultFile, services.GetRequiredService<ILogger<HighScores>>()));
 builder.Services.AddSingleton<Lobby>();
 builder.Services.AddHostedService<GameLoop>();
 
@@ -27,6 +29,12 @@ app.MapGet("/games", (HttpContext context, Lobby lobby) =>
 {
     context.Response.Headers.CacheControl = "no-store";
     return Results.Json(lobby.List(), Json.Options);
+});
+
+app.MapGet("/highscores", (HttpContext context, HighScores scores) =>
+{
+    context.Response.Headers.CacheControl = "no-store";
+    return Results.Json(scores.List(), Json.Options);
 });
 
 // "?game=" joins a game, and without it a new one starts.

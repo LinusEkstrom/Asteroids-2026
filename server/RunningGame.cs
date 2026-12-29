@@ -7,6 +7,8 @@ namespace Asteroids.Server;
 public sealed class Player(Ship ship)
 {
     public Ship Ship { get; } = ship;
+    /// <summary>The last match whose score has been handed in for the high scores.</summary>
+    public int ScoredMatch { get; set; }
 
     // A slow connection skips old states instead of holding up the game for everyone else.
     public Channel<byte[]> Outbox { get; } = Channel.CreateBounded<byte[]>(
@@ -36,9 +38,9 @@ public sealed class RunningGame
 
     /// <param name="code">Names the game in links.</param>
     /// <param name="address">Where others on the network reach the server, or null when they can't.</param>
-    public RunningGame(string code, string host, GameOptions options, MatchRules rules, string? address)
+    public RunningGame(string code, string host, GameOptions options, MatchRules rules, string? address, HighScores scores)
     {
-        (Code, Host, _options, _address) = (code, host, options, address);
+        (Code, Host, _options, _address, _scores) = (code, host, options, address, scores);
         var (width, height) = WorldSizes.Of(options.Size);
         _world = new World(width, height, new Random(), rules);
         _world.SetDifficulty(options.Difficulty);
@@ -47,6 +49,7 @@ public sealed class RunningGame
     }
 
     private readonly string? _address;
+    private readonly HighScores _scores;
     public string Code { get; }
     /// <summary>The nickname of whoever started it, which can be empty.</summary>
     public string Host { get; }
@@ -74,9 +77,19 @@ public sealed class RunningGame
     {
         lock (_lock)
         {
+            HandIn(player); // Leaving early counts too.
             _players.Remove(player);
             _world.RemoveShip(player.Ship);
         }
+    }
+
+    /// <summary>Offers what a player reached in this match to the high scores, once.</summary>
+    private void HandIn(Player player)
+    {
+        if (player.ScoredMatch == _world.MatchNumber) return;
+        player.ScoredMatch = _world.MatchNumber;
+        var ship = player.Ship;
+        _scores.Add(new(ship.Name, ship.Color, ship.Score, ship.Kills, _options.Size, _world.Difficulty, DateTime.UtcNow, Code, _world.MatchNumber, ship.Id));
     }
 
     public GameSummary Summarize()
@@ -152,7 +165,9 @@ public sealed class RunningGame
                 _emptyFor += 1.0 / TickRate;
                 return;
             }
+            var before = _world.Phase;
             _world.Step(1.0 / TickRate);
+            if (_world.Phase == MatchPhase.Results && before != MatchPhase.Results) _players.ForEach(HandIn);
             if (_world.Tick % TicksPerState != 0) return;
 
             var state = Json.Write(Describe(_world));

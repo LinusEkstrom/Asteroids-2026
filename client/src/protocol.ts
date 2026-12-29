@@ -7,6 +7,8 @@ export interface Welcome { type: 'welcome'; id: number; width: number; height: n
   address: string | null }
 /** A line in the list of games, from /games. host is the nickname of whoever started it, and can be empty. */
 export interface GameSummary { code: string; host: string; size: number; difficulty: number; players: number; computers: number; maxPlayers: number }
+/** One of the best scores, from /highscores. game, match and ship tell where it was reached. */
+export interface HighScore { name: string; color: number; score: number; kills: number; size: number; difficulty: number; when: string; game: string; match: number; ship: number }
 /** The home base of one side. */
 export interface BaseState { side: number; x: number; y: number; radius: number }
 /** computers is how many computer ships each team should have, and difficulty goes from 0, easy, to 2, hard. */

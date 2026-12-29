@@ -10,7 +10,7 @@ public sealed record GameSummary(string Code, string Host, WorldSize Size, Diffi
 public sealed record ServerAddress(string? Address);
 
 /// <summary>All games on this server.</summary>
-public sealed class Lobby(MatchRules rules, ServerAddress server)
+public sealed class Lobby(MatchRules rules, ServerAddress server, HighScores scores)
 {
     public const int MaxGames = 10;
     public const int MaxNameLength = 16;
@@ -33,7 +33,7 @@ public sealed class Lobby(MatchRules rules, ServerAddress server)
             do code = new string(Random.Shared.GetItems<char>(Letters, 4));
             while (_games.Exists(g => g.Code == code));
 
-            var game = new RunningGame(code, name, options, rules, server.Address);
+            var game = new RunningGame(code, name, options, rules, server.Address, scores);
             _games.Add(game);
             return (game, game.Join(0, name)!);
         }

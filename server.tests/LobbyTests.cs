@@ -6,7 +6,7 @@ namespace Asteroids.Server.Tests;
 public class LobbyTests
 {
     private static readonly GameOptions Plain = new(WorldSize.Small, Difficulty.Easy, 0, 0);
-    private readonly Lobby _lobby = new(new MatchRules(), new ServerAddress(null));
+    private readonly Lobby _lobby = new(new MatchRules(), new ServerAddress(null), new HighScores(null));
 
     private void Run(double seconds)
     {
