@@ -74,9 +74,15 @@ public sealed class Pickup(int id, PickupKind kind, int value, double x, double 
         }
         if (random.NextDouble() < size.PowerUpChance)
         {
-            var kind = Pick(PowerUps, random, wave);
-            yield return (kind, kind is PickupKind.Shield or PickupKind.Repair ? Pick(Amounts, random, wave) : 0);
+            yield return PowerUp(random, wave);
         }
+    }
+
+    /// <summary>A power-up that suits the wave.</summary>
+    public static (PickupKind Kind, int Value) PowerUp(Random random, int wave)
+    {
+        var kind = Pick(PowerUps, random, wave);
+        return (kind, kind is PickupKind.Shield or PickupKind.Repair ? Pick(Amounts, random, wave) : 0);
     }
 
     /// <summary>The wave from which drops don't get any better.</summary>

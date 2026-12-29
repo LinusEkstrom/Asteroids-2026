@@ -1,11 +1,11 @@
-import type { BeamState, PickupState, RockState, ShipState, ShotState, State } from './protocol.ts';
+import type { BeamState, MonsterState, PickupState, RockState, ShipState, ShotState, State } from './protocol.ts';
 import { delta, wrap } from './wrap.ts';
 
 /** How far behind the server we draw, so that there is normally a newer state to move towards. */
 const DELAY_MS = 75;
 
 /** Everything that moves, at one moment. */
-export interface Scene { ships: ShipState[]; shots: ShotState[]; beams: BeamState[]; rocks: RockState[]; pickups: PickupState[] }
+export interface Scene { ships: ShipState[]; shots: ShotState[]; beams: BeamState[]; rocks: RockState[]; pickups: PickupState[]; monsters: MonsterState[] }
 
 /** Turns 20 state messages a second into smooth movement. */
 export class StateBuffer {
@@ -24,8 +24,8 @@ export class StateBuffer {
     this.clockOffset = this.clockOffset === null || offset > this.clockOffset
       ? offset
       : this.clockOffset + (offset - this.clockOffset) * 0.02;
-    const { ships, shots, beams, rocks, pickups } = state;
-    this.states.push({ time, ships, shots, beams, rocks, pickups });
+    const { ships, shots, beams, rocks, pickups, monsters } = state;
+    this.states.push({ time, ships, shots, beams, rocks, pickups, monsters });
     if (this.states.length > 20) this.states.shift();
   }
 
@@ -33,7 +33,7 @@ export class StateBuffer {
   at(now: number): Scene {
     const time = now + (this.clockOffset ?? 0) - DELAY_MS;
     const next = this.states.findIndex((s) => s.time > time);
-    if (next === -1) return this.states.at(-1) ?? { ships: [], shots: [], beams: [], rocks: [], pickups: [] };
+    if (next === -1) return this.states.at(-1) ?? { ships: [], shots: [], beams: [], rocks: [], pickups: [], monsters: [] };
     const to = this.states[next]!;
     const from = this.states[next - 1];
     if (!from) return to;
@@ -59,8 +59,20 @@ export class StateBuffer {
         angle: a.angle + delta(a.angle, b.angle, 2 * Math.PI) * t,
       };
     });
+    const monsters = to.monsters.map((b) => {
+      const a = from.monsters.find((m) => m.id === b.id);
+      if (!a) return b;
+      const glide = (last: number, next: number, size: number) => wrap(last + delta(last, next, size) * t, size);
+      return {
+        ...b,
+        x: glide(a.x, b.x, width),
+        y: glide(a.y, b.y, height),
+        angle: a.angle + delta(a.angle, b.angle, 2 * Math.PI) * t,
+        body: b.body.map((v, i) => (i < a.body.length ? glide(a.body[i]!, v, i % 2 === 0 ? width : height) : v)),
+      };
+    });
     return {
-      ships, shots: rewind(to.shots), rocks: rewind(to.rocks), pickups: rewind(to.pickups),
+      monsters, ships, shots: rewind(to.shots), rocks: rewind(to.rocks), pickups: rewind(to.pickups),
       beams: to.beams.filter((b) => b.age >= seconds).map((b) => ({ ...b, age: b.age - seconds })),
     };
   }

@@ -142,8 +142,13 @@ public sealed class ComputerPilot(Ship ship, Random random)
         var threatened = opponentAway < Threat;
         ITarget? target = threatened || opponentAway < skill.Sight && _wantsShip || rock is null ? opponent : rock;
 
+        // A monster this close can't be ignored, and is worth hunting.
+        var monster = world.Monsters.Where(m => m.Alive).MinBy(m => Distance(world, m.X, m.Y));
+        if (!threatened && monster is not null && Distance(world, monster.X, monster.Y) < Threat)
+            target = monster.Parts.MinBy(p => Distance(world, p.X, p.Y));
+
         var enemyBase = world.Bases[1 - Ship.Side];
-        if (_raids && enemyBase.Vulnerable && !threatened) target = enemyBase;
+        if (target is not MonsterPart && _raids && enemyBase.Vulnerable && !threatened) target = enemyBase;
 
         if (Dodge(world, target) is { } dodge) return dodge;
 
@@ -176,6 +181,7 @@ public sealed class ComputerPilot(Ship ship, Random random)
         {
             Ship s => (s.VelocityX, s.VelocityY),
             Rock r => (r.VelocityX, r.VelocityY),
+            MonsterPart p => (p.Monster.VelocityX, p.Monster.VelocityY),
             _ => (0.0, 0.0),
         };
         var relativeX = velocityX - Ship.VelocityX;
@@ -236,6 +242,8 @@ public sealed class ComputerPilot(Ship ship, Random random)
             if (rock == target && Distance(world, rock.X, rock.Y) > rock.Radius + 140) continue;
             Check(rock.X, rock.Y, rock.VelocityX, rock.VelocityY, rock.Radius);
         }
+        foreach (var monster in world.Monsters)
+            if (target is not MonsterPart || Distance(world, monster.X, monster.Y) < TooClose) Check(monster.X, monster.Y, monster.VelocityX, monster.VelocityY, monster.Parts[0].Radius);
         foreach (var other in world.Ships)
             if (other != Ship && other.Solid && (other != target || Distance(world, other.X, other.Y) < TooClose)) Check(other.X, other.Y, other.VelocityX, other.VelocityY, other.Radius);
         foreach (var home in world.Bases)

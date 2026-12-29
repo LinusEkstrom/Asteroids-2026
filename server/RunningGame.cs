@@ -221,9 +221,12 @@ public sealed class RunningGame
             Math.Round(s.VelocityX, 1), Math.Round(s.VelocityY, 1), Math.Round(s.Age, 3)))],
         [.. world.Beams.Select(b => new BeamState(b.Color, Math.Round(b.X, 2), Math.Round(b.Y, 2), Math.Round(b.Angle, 4), b.Length, Math.Round(b.Age, 3)))],
         [.. world.Rocks.Select(r => new RockState(r.Id, r.Size, Math.Round(r.X, 1), Math.Round(r.Y, 1),
-            Math.Round(r.VelocityX, 1), Math.Round(r.VelocityY, 1), Math.Round(r.Age, 3), r.Health, r.ThrownBy is not null))],
+            Math.Round(r.VelocityX, 1), Math.Round(r.VelocityY, 1), Math.Round(r.Age, 3), r.Health, r.ThrownBy is not null,
+            r.Hides is null ? 0 : MonsterSkill.Of(world.Difficulty).Glow))],
         [.. world.Pickups.Select(p => new PickupState(p.Id, p.Kind, p.Value, Math.Round(p.X, 1), Math.Round(p.Y, 1),
             Math.Round(p.VelocityX, 1), Math.Round(p.VelocityY, 1), Math.Round(p.Age, 3)))],
         [.. world.Crashes.Select(c => new CrashState(c.Id, Math.Round(c.X), Math.Round(c.Y), Math.Round(c.Strength, 2), c.Ships))],
-        [.. world.Holes.Select(h => new HoleState(Math.Round(h.X), Math.Round(h.Y), Math.Round(h.Age, 2)))]);
+        [.. world.Holes.Select(h => new HoleState(Math.Round(h.X), Math.Round(h.Y), Math.Round(h.Age, 2)))],
+        [.. world.Monsters.Select(m => new MonsterState(m.Id, m.Kind, Math.Round(m.X, 1), Math.Round(m.Y, 1), Math.Round(m.Angle, 3), Math.Round(m.Health), m.MaxHealth, Math.Round(m.Age, 2),
+            [.. m.Parts.SelectMany(p => new[] { Math.Round(p.X), Math.Round(p.Y) })]))]);
 }

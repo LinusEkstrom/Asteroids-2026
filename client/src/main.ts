@@ -74,7 +74,10 @@ function connect(newGame: Exclude<Choice, string> | null = null): void {
         // Also for those who join later, so that they can choose a hero too.
         if ((message.match.phase === 0 || message.match.phase === 1 && !before && own.canPickHero) && message.room.startsIn === null && (isNewMatch || before!.room.startsIn !== null) && document.querySelector<HTMLElement>('#settings')!.hidden) shop.open();
         else if (message.match.phase === 2) shop.close();
-        if (before && !isNewMatch) tellAbout(before.match, message.match);
+        if (before && !isNewMatch) {
+          tellAbout(before.match, message.match);
+          tellAboutMonsters(before, message);
+        }
       }
     }
   };
@@ -124,6 +127,11 @@ function tellAbout(before: MatchState, now: MatchState): void {
   if (before.phase === 0) panel.say(now.onlySide === null ? 'Go! Destroy the other base to win' : 'Go! Protect your base from the rocks');
   else if (before.baseSafeFor > 0 && now.baseSafeFor <= 0) panel.say(now.onlySide === null ? 'Bases can be damaged now' : 'Rocks can damage your base now');
   else if (before.baseSales && !now.baseSales) panel.say('No more shield or healing for bases');
+}
+
+/** A word of warning when a rock with something inside turns up. */
+function tellAboutMonsters(before: State, now: State): void {
+  if (now.match.phase === 1 && !before.rocks.some((r) => r.glow > 0) && before.monsters.length === 0 && now.rocks.some((r) => r.glow > 0)) panel.say('Something is glowing inside a rock…');
 }
 
 function showNotice(own: ShipState, { match, room }: State): void {

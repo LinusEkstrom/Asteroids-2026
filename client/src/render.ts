@@ -4,6 +4,7 @@ import type { Scene } from './interpolation.ts';
 import { barsFor, drawBars, drawMark, relationTo } from './marks.ts';
 import { drawPickup } from './pickups.ts';
 import type { BaseState, MatchState, ShipState, State } from './protocol.ts';
+import { drawWorm, WORM_REACH } from './monsters.ts';
 import { drawRock, drawThrown, ROCK_RADIUS } from './rocks.ts';
 import { COLORS, drawShip } from './ships.ts';
 import { Space } from './space.ts';
@@ -58,7 +59,7 @@ export class Renderer {
     this.space = new Space(world);
   }
 
-  draw({ ships, shots, beams, rocks, pickups }: Scene, ownId: number, now: number, { match, bases, crashes, holes }: Pick<State, 'match' | 'bases' | 'crashes' | 'holes'>): void {
+  draw({ ships, shots, beams, rocks, pickups, monsters }: Scene, ownId: number, now: number, { match, bases, crashes, holes }: Pick<State, 'match' | 'bases' | 'crashes' | 'holes'>): void {
     const own = ships.find((s) => s.id === ownId);
     if (!own) return;
     const { ctx, canvas, world } = this;
@@ -139,6 +140,20 @@ export class Renderer {
       ctx.save();
       ctx.translate(...place(pickup.x, pickup.y));
       drawPickup(ctx, pickup, now);
+      ctx.restore();
+    }
+    this.explosions.watchMonsters(match.phase === 1 ? monsters : [], now);
+    for (const monster of monsters) {
+      const [x, y] = place(monster.x, monster.y);
+      const reach = 40 * (monster.body.length / 2);
+      if (Math.abs(x) > view.width / 2 + reach || Math.abs(y) > view.height / 2 + reach) continue;
+      const hit = this.wasJustHit(`monster ${monster.id}`, monster.health, now);
+      const body: [number, number][] = [];
+      for (let i = 0; i < monster.body.length; i += 2) body.push([delta(monster.x, monster.body[i]!, world.width), delta(monster.y, monster.body[i + 1]!, world.height)]);
+      ctx.save();
+      ctx.translate(x, y);
+      drawWorm(ctx, { ...monster, body, hit }, now);
+      if (monster.health < monster.maxHealth) drawBars(ctx, { shield: 0, health: monster.health / monster.maxHealth }, WORM_REACH);
       ctx.restore();
     }
     for (const beam of beams) {

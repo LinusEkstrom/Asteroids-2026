@@ -21,10 +21,42 @@ export function drawRock(ctx: CanvasRenderingContext2D, rock: RockState, now: nu
   ctx.imageSmoothingQuality = 'high';
   ctx.rotate(rock.id * 1.7 + (now / 1000) * spin * (0.25 + rock.size * 0.3));
   ctx.drawImage(image, -reach, -reach, reach * 2, reach * 2);
+  if (rock.glow > 0) drawCracks(ctx, rock, now);
   if (hit) {
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = 0.7;
     ctx.drawImage(image, -reach, -reach, reach * 2, reach * 2);
+  }
+  ctx.restore();
+}
+
+/** Something lives in this rock, and its light shines through the cracks. */
+function drawCracks(ctx: CanvasRenderingContext2D, rock: RockState, now: number): void {
+  const random = seededRandom(rock.id);
+  const radius = ROCK_RADIUS[rock.size]!;
+  const breath = 0.7 + 0.3 * Math.sin(now / 350 + rock.id);
+  const cracks = new Path2D();
+  for (let i = 0; i < 5; i++) {
+    let angle = ((i + random() * 0.6) / 5) * 2 * Math.PI;
+    cracks.moveTo(0, 0);
+    for (let step = 1; step <= 4; step++) {
+      angle += (random() - 0.5) * 0.6;
+      cracks.lineTo(Math.cos(angle) * radius * step * 0.23, Math.sin(angle) * radius * step * 0.23);
+    }
+  }
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = rock.glow * breath;
+  const inside = ctx.createRadialGradient(0, 0, 0, 0, 0, radius * 0.95);
+  inside.addColorStop(0, 'rgba(255, 150, 40, 0.75)');
+  inside.addColorStop(1, 'rgba(255, 90, 0, 0)');
+  ctx.fillStyle = inside;
+  ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
+  ctx.lineCap = ctx.lineJoin = 'round';
+  for (const [width, color] of [[8, 'rgba(255, 100, 10, 0.45)'], [3.5, '#ff9a2e'], [1.4, '#fff0b8']] as const) {
+    ctx.lineWidth = width;
+    ctx.strokeStyle = color;
+    ctx.stroke(cracks);
   }
   ctx.restore();
 }

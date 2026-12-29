@@ -72,6 +72,7 @@ public sealed class World(double width, double height, Random? random = null, Ma
         _rocks.Clear();
         _pickups.Clear();
         _holes.Clear();
+        _monsters.Clear();
         (Wave, _untilWave) = (0, WaveDelay);
         foreach (var home in Bases) home.Reset();
         foreach (var ship in _ships) ship.Reset(rules.StartCoins);
@@ -340,7 +341,10 @@ public sealed class World(double width, double height, Random? random = null, Ma
     /// <summary>A thrown rock breaks against opponents, and passes through the team that threw it.</summary>
     private void HitWithThrown(Rock rock, Ship thrower)
     {
-        if (!rock.Alive || _ships.Find(s => s.Side != thrower.Side && s.Solid && Room(s, rock.X, rock.Y) < rock.Radius) is not { } hit) return;
+        if (!rock.Alive) return;
+        ITarget? hit = _ships.Find(s => s.Side != thrower.Side && s.Solid && Room(s, rock.X, rock.Y) < rock.Radius);
+        hit ??= _monsters.Where(m => m.Alive).SelectMany(m => m.Parts).FirstOrDefault(p => Room(p, rock.X, rock.Y) < rock.Radius);
+        if (hit is null) return;
         Crashed(hit, rock, HeroClass.ThrowSpeed);
         hit.TakeDamage(rock.ThrownDamage, thrower);
         rock.TakeDamage(double.MaxValue, thrower);
@@ -528,6 +532,7 @@ public sealed class World(double width, double height, Random? random = null, Ma
             else foreach (var ship in _ships) Crashed(ship, rock, Collisions.Bounce(ship, rock, Width, Height));
         }
 
+        if (random is not null && Phase == MatchPhase.Playing && Players > 0) MoveMonsters(random, seconds);
         MoveShots(seconds);
         foreach (var ship in _ships)
         {
@@ -601,7 +606,7 @@ public sealed class World(double width, double height, Random? random = null, Ma
         HitAlong(x, y, dirX * length, dirY * length, weapon.BeamDamage * ship.Power, ship.Side, ship);
     }
 
-    /// <summary>The gun of a base fires by itself at opponents and rocks that come close. Opponents come first, unless a rock is about to hit the base.</summary>
+    /// <summary>The gun of a base fires by itself at opponents, monsters and rocks that come close, in that order, unless a rock is about to hit the base.</summary>
     private void FireGun(HomeBase home, double seconds)
     {
         const double aboutToHit = 1.5; // seconds
@@ -614,8 +619,10 @@ public sealed class World(double width, double height, Random? random = null, Ma
         // Those on their way to the base before those that will pass.
         var (rock, hitsIn) = _rocks.Where(r => r.Alive && Away(r) < gun.Class.Range).Select(r => (Rock: r, HitsIn: home.HitsIn(r, Width, Height)))
             .OrderBy(r => r.HitsIn).ThenBy(r => Away(r.Rock)).FirstOrDefault((null!, double.MaxValue));
+        var monster = _monsters.Where(m => m.Alive).SelectMany(m => m.Parts).Where(p => Away(p) < gun.Class.Range).MinBy(Away);
         if (hitsIn < aboutToHit) opponent = null;
         (double, double, double, double)? target = opponent is not null ? Seen(opponent, opponent.VelocityX, opponent.VelocityY)
+            : monster is not null && hitsIn >= aboutToHit ? Seen(monster, monster.Monster.VelocityX, monster.Monster.VelocityY)
             : rock is not null ? Seen(rock, rock.VelocityX, rock.VelocityY) : null;
         if (gun.Step(seconds, target, Difficulty, random) is not { } angle) return;
 
@@ -640,15 +647,17 @@ public sealed class World(double width, double height, Random? random = null, Ma
     /// <summary>A laser hits all rocks and all ships of the other team in its way.</summary>
     private void HitAlong(double x, double y, double alongX, double alongY, double damage, int side, Ship? by)
     {
+        var hurt = new HashSet<Monster>(); // A beam along a whole worm hurts it once.
         foreach (var target in Targets())
         {
             if (!target.Solid || target is Ship other && (other.Side == side || UnderUmbrella(other))) continue;
-            if (Collisions.FirstTouch(WrapMath.Delta(x, target.X, Width), WrapMath.Delta(y, target.Y, Height), alongX, alongY, target.Radius + 2) is not null)
+            if (Collisions.FirstTouch(WrapMath.Delta(x, target.X, Width), WrapMath.Delta(y, target.Y, Height), alongX, alongY, target.Radius + 2) is not null
+                && (target is not MonsterPart part || hurt.Add(part.Monster)))
                 target.TakeDamage(damage, by);
         }
     }
 
-    private bool UnderUmbrella(Ship ship) => Umbrellas.Any(u => u.Owner.Side == ship.Side && Room(ship, u.X, u.Y) < u.Radius);
+    internal bool UnderUmbrella(Ship ship) => Umbrellas.Any(u => u.Owner.Side == ship.Side && Room(ship, u.X, u.Y) < u.Radius);
 
     private void MovePickups(double seconds)
     {
@@ -682,6 +691,7 @@ public sealed class World(double width, double height, Random? random = null, Ma
             // Nobody is playing, so the next player starts from the beginning.
             _rocks.Clear();
             _pickups.Clear();
+            _monsters.Clear();
             Wave = 0;
             _untilWave = WaveDelay;
             return;
@@ -689,8 +699,9 @@ public sealed class World(double width, double height, Random? random = null, Ma
 
         var broken = _rocks.Where(r => !r.Alive).ToList();
         _rocks.RemoveAll(r => !r.Alive);
-        foreach (var rock in broken.Where(r => !r.Passing))
+        foreach (var rock in broken.Where(r => !r.Passing && !r.Eaten))
         {
+            if (rock.Hides is { } hidden) AddMonster(hidden, rock.X, rock.Y, random);
             _rocks.AddRange(rock.Split(() => _nextRockId++, random, Width, Height));
             if (rock.BrokenBy is { } ship)
             {
@@ -713,19 +724,83 @@ public sealed class World(double width, double height, Random? random = null, Ma
         // Each size is worth half of the one before, because that is how rocks split.
         var room = MaxRocks * _rockScale - _rocks.Sum(rock => Math.Pow(0.5, rock.Size));
         var count = Math.Clamp((int)room, 1, (int)(Math.Min(3 + Wave, MaxRocksPerWave) * _rockScale));
-        for (var i = 0; i < count; i++) _rocks.Add(NewRock(random));
+        var worms = _monsters.Count(m => m.Kind == MonsterKind.Worm) + _rocks.Count(r => r.Hides == MonsterKind.Worm);
+        for (var i = 0; i < count; i++)
+        {
+            // The first wave with worms always has one, so that everyone gets to meet them.
+            var hides = Wave >= FirstWormWave && worms < MostWorms && (Wave == FirstWormWave && i == 0 || random.NextDouble() < WormChance);
+            if (hides) worms++;
+            _rocks.Add(NewRock(random, hides ? MonsterKind.Worm : null));
+        }
     }
 
     /// <summary>Puts a certain rock in the world, for tests.</summary>
     internal void AddRock(Rock rock) => _rocks.Add(rock);
 
-    private Rock NewRock(Random random)
+    private const int FirstWormWave = 2;
+    private const double WormChance = 0.2; // for each huge rock
+    private const int MostWorms = 3; // at the same time, hidden ones included
+
+    private readonly List<Monster> _monsters = [];
+    private int _nextMonsterId = 1;
+    public IReadOnlyList<Monster> Monsters => _monsters;
+
+    internal Monster AddMonster(MonsterKind kind, double x, double y, Random random)
+    {
+        var monster = kind switch
+        {
+            _ => new Worm(_nextMonsterId++, x, y, random.NextDouble() * 2 * Math.PI, Difficulty),
+        };
+        _monsters.Add(monster);
+        return monster;
+    }
+
+    /// <summary>Lets a monster hurt a ship, and shows it as a crash.</summary>
+    internal void Bite(Monster monster, Ship ship, double damage)
+    {
+        Crashed(monster.Parts[0], ship, 260);
+        ship.TakeDamage(damage);
+    }
+
+    private void MoveMonsters(Random random, double seconds)
+    {
+        foreach (var monster in _monsters.Where(m => m.Alive)) monster.Step(this, seconds, random);
+        foreach (var monster in _monsters.Where(m => !m.Alive))
+        {
+            var reward = monster.Reward;
+            if (monster.KilledBy is { } killer)
+            {
+                killer.Score += reward.Score;
+                Teach(killer, reward.Experience);
+            }
+            // The coins lie along its body.
+            for (var (left, i) = (reward.Coins, 0); left > 0; i++)
+            {
+                var value = left >= 10 ? 10 : 5;
+                left -= value;
+                var part = monster.Parts[i * 2 % monster.Parts.Count];
+                Drop(PickupKind.Coin, value, part.X, part.Y);
+            }
+            if (!reward.PowerUp) continue;
+            var (kind, amount) = Pickup.PowerUp(random, Wave);
+            Drop(kind, amount, monster.X, monster.Y);
+        }
+        _monsters.RemoveAll(m => !m.Alive);
+
+        void Drop(PickupKind kind, int value, double x, double y)
+        {
+            var angle = random.NextDouble() * 2 * Math.PI;
+            _pickups.Add(new Pickup(_nextPickupId++, kind, value, x, y, Math.Cos(angle) * 25, Math.Sin(angle) * 25));
+        }
+    }
+
+    private Rock NewRock(Random random, MonsterKind? hides)
     {
         var size = RockSize.All[0];
         var (x, y) = SafePlace(random, [.. _ships, .. Bases]);
         var direction = random.NextDouble() * 2 * Math.PI;
         var speed = size.MinSpeed + random.NextDouble() * (size.MaxSpeed - size.MinSpeed);
-        return new Rock(_nextRockId++, 0, x, y, Math.Cos(direction) * speed, Math.Sin(direction) * speed);
+        return new Rock(_nextRockId++, 0, x, y, Math.Cos(direction) * speed, Math.Sin(direction) * speed) { Hides = hides };
     }
 
     /// <summary>A random place far from the things to avoid, or the best of many tries when the world is crowded.</summary>
@@ -742,7 +817,7 @@ public sealed class World(double width, double height, Random? random = null, Ma
         return best;
     }
 
-    private ITarget[] Targets() => [.. _ships, .. _rocks];
+    private ITarget[] Targets() => [.. _ships, .. _rocks, .. _monsters.SelectMany(m => m.Parts)];
 
     private double Room(ITarget target, double x, double y)
     {

@@ -15,7 +15,9 @@ export interface BaseState { side: number; x: number; y: number; radius: number 
 /** startsIn is how many seconds the waiting room is still open, or null when the game has started, and host the ship of the player who can start it.
  * computers goes from 0, easy, to 2, hard, or is null when free places stay empty. */
 export interface RoomState { startsIn: number | null; host: number; teamSize: number; computers: number | null }
-export interface State { type: 'state'; tick: number; wave: number; /** In seconds. */ nextWaveIn: number; match: MatchState; /** In the order of teams. */ bases: BaseCondition[]; room: RoomState; ships: ShipState[]; shots: ShotState[]; beams: BeamState[]; rocks: RockState[]; pickups: PickupState[]; /** The last ones, each for a moment. */ crashes: CrashState[]; /** Black holes. */ holes: HoleState[] }
+export interface State { type: 'state'; tick: number; wave: number; /** In seconds. */ nextWaveIn: number; match: MatchState; /** In the order of teams. */ bases: BaseCondition[]; room: RoomState; ships: ShipState[]; shots: ShotState[]; beams: BeamState[]; rocks: RockState[]; pickups: PickupState[]; /** The last ones, each for a moment. */ crashes: CrashState[]; /** Black holes. */ holes: HoleState[]; monsters: MonsterState[] }
+/** Body is x and y for each part, with the head first. */
+export interface MonsterState { id: number; kind: number; x: number; y: number; angle: number; health: number; maxHealth: number; age: number; body: number[] }
 /** age is in seconds. */
 export interface HoleState { x: number; y: number; age: number }
 /** Two things that ran into each other. strength goes from 0 to 1, and ships are the ids of those in it. */
@@ -43,7 +45,7 @@ export interface BeamState { color: number; x: number; y: number; angle: number;
 /** kind counts as PICKUPS in pickups.ts does, and value is what a coin is worth. */
 export interface PickupState { id: number; kind: number; value: number; x: number; y: number; vx: number; vy: number; age: number }
 /** size goes from 0, huge, to 3, tiny. */
-export interface RockState { id: number; size: number; x: number; y: number; vx: number; vy: number; age: number; health: number; /** By Flint, and dangerous to his opponents. */ thrown: boolean }
+export interface RockState { id: number; size: number; x: number; y: number; vx: number; vy: number; age: number; health: number; /** By Flint, and dangerous to his opponents. */ thrown: boolean; /** How much light shines out of it, from 0 to 1. There is a monster inside then. */ glow: number }
 export interface ShipState {
   id: number;
   /** The nickname, which can be empty. */

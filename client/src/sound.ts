@@ -58,6 +58,12 @@ export function listen(before: State, now: State, ownId: number, world: { width:
 
   const rocks = new Set(now.rocks.map((r) => r.id));
   for (const rock of before.rocks) if (!rocks.has(rock.id)) heard.push({ name: 'rockBreak', rate: [0.65, 0.85, 1.15, 1.45][rock.size]!, ...at(rock) });
+  for (const monster of now.monsters) if (!before.monsters.some((m) => m.id === monster.id)) heard.push({ name: 'clusterBomb', rate: 0.6, ...at(monster) });
+  for (const monster of before.monsters) {
+    const left = now.monsters.find((m) => m.id === monster.id);
+    if (!left) heard.push({ name: 'shipExplode', rate: 0.75, ...at(monster) });
+    else if (left.health < monster.health) heard.push({ name: 'hit', rate: 0.7, ...at(left) });
+  }
   if (now.wave > before.wave) heard.push({ name: 'wave' });
 
   // The harder the crash, the louder and deeper it sounds.

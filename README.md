@@ -31,6 +31,10 @@ Breaking rocks and destroying ships gives experience, and teammates nearby get h
 
 Each team has a home base in its half of the world. The house at the edge of your screen points to yours. You start there, and come back there when you are destroyed. Nothing can hurt you inside it, but you can't fire from there. Your ship slows down by itself inside it, unless you thrust. A repair takes a while, 20 health a second, and you can shop meanwhile. If you leave early, you get coins back for the rest. Press B, or click the base, to buy weapons, a shield, repairs or a bigger ship with the keys 1 to 9, and shield, healing and better guns for the base with Q, W and E. If you steer with WASD, W still thrusts, so click to heal the base. Bought ships are kept when you are destroyed.
 
+### Monsters
+
+From wave 2, some huge rocks have a rock worm inside, and light shines out through the cracks. The harder the game, the fainter the light. The worm bursts out when the rock breaks, no matter who broke it. It belongs to no team: it hunts the nearest ship and bites, and otherwise it eats rocks, which makes it longer and tougher. Ships in a base are safe, and base guns shoot worms that come close. Whoever hits it last gets 200 points and 100 experience, and it leaves 50 coins and a power-up. On easy, worms are slower, weaker and see less far. The numbers are in `server/Game/Monster.cs`.
+
 ## Play
 
 You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). `dotnet --list-sdks` shows what you have.

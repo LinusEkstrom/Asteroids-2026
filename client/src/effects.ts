@@ -1,4 +1,4 @@
-import type { BeamState, CrashState, RockState, ShipState, ShotState } from './protocol.ts';
+import type { BeamState, CrashState, RockState, ShipState, ShotState, MonsterState } from './protocol.ts';
 import { ROCK_RADIUS } from './rocks.ts';
 import { COLORS } from './ships.ts';
 import { TEAMS } from './teams.ts';
@@ -194,6 +194,7 @@ const NOTE_MS = 1300;
 export class Explosions {
   private readonly alive = new Map<number, boolean>();
   private rocks = new Map<number, RockState>();
+  private monsters = new Map<number, MonsterState>();
   private playing: Explosion[] = [];
   private readonly waits = new Map<number, number>();
   private rings: { x: number; y: number; start: number; hero: number }[] = [];
@@ -319,6 +320,17 @@ export class Explosions {
       this.start(rock.x, rock.y, now, { count: 8 + Math.round(24 * size), size: 0.35 + size * 0.6, glow: 0.35, colors: ['#d8cbb8', '#9a8f80', '#6d6a72', '#ffcf9a'] });
     }
     this.rocks = present;
+  }
+
+  /** Each part of a monster bursts when it is destroyed. */
+  watchMonsters(monsters: MonsterState[], now: number): void {
+    const present = new Map(monsters.map((m) => [m.id, m]));
+    for (const [id, monster] of this.monsters) {
+      if (present.has(id)) continue;
+      for (let i = 0; i < monster.body.length; i += 2)
+        this.start(monster.body[i]!, monster.body[i + 1]!, now + i * 35, { count: i === 0 ? 40 : 14, size: i === 0 ? 1 : 0.6, glow: 0.9, colors: ['#ffe08a', '#ff7a1e', '#a98a80', '#5c4a52'] });
+    }
+    this.monsters = present;
   }
 
   /** A home base blows up, in several bursts. */

@@ -27,7 +27,8 @@ public sealed record GunState(int Level, double Angle, double Range, int? NextPr
 public sealed record RoomState(double? StartsIn, int Host, int TeamSize, Difficulty? Computers);
 
 public sealed record StateMessage(long Tick, int Wave, double NextWaveIn, MatchState Match, IReadOnlyList<BaseCondition> Bases, RoomState Room, IReadOnlyList<ShipState> Ships,
-    IReadOnlyList<ShotState> Shots, IReadOnlyList<BeamState> Beams, IReadOnlyList<RockState> Rocks, IReadOnlyList<PickupState> Pickups, IReadOnlyList<CrashState> Crashes, IReadOnlyList<HoleState> Holes)
+    IReadOnlyList<ShotState> Shots, IReadOnlyList<BeamState> Beams, IReadOnlyList<RockState> Rocks, IReadOnlyList<PickupState> Pickups, IReadOnlyList<CrashState> Crashes, IReadOnlyList<HoleState> Holes,
+    IReadOnlyList<MonsterState> Monsters)
 {
     public string Type => "state";
 }
@@ -54,7 +55,11 @@ public sealed record HoleState(double X, double Y, double Age);
 public sealed record CrashState(int Id, double X, double Y, double Strength, IReadOnlyList<int> Ships);
 
 /// <summary>Size goes from 0, huge, to 3, tiny.</summary>
-public sealed record RockState(int Id, int Size, double X, double Y, double Vx, double Vy, double Age, double Health, bool Thrown);
+public sealed record RockState(int Id, int Size, double X, double Y, double Vx, double Vy, double Age, double Health, bool Thrown,
+    double Glow);
+
+/// <summary>Body is x and y for each part, with the head first.</summary>
+public sealed record MonsterState(int Id, MonsterKind Kind, double X, double Y, double Angle, double Health, double MaxHealth, double Age, IReadOnlyList<double> Body);
 
 /// <summary>From the browser. Type "input" holds the pressed controls, "settings" the wanted color,
 /// "name" the wanted nickname, "weapon" the wanted weapon, "team" the team to change to, "buy" something to buy in the base, "ship" the level of an owned ship to change to,
