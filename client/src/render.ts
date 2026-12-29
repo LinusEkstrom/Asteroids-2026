@@ -1,6 +1,7 @@
 import { drawBase, drawHomePointer } from './base.ts';
 import { drawBeam, drawShot, Explosions } from './effects.ts';
 import type { Scene } from './interpolation.ts';
+import { drawMark, relationTo } from './marks.ts';
 import { drawPickup } from './pickups.ts';
 import type { BaseCondition, BaseState, MatchState, ShipState } from './protocol.ts';
 import { drawRock, ROCK_RADIUS } from './rocks.ts';
@@ -26,6 +27,9 @@ export function clock(seconds: number): string {
 
 /** With this few rocks left, arrows show where they are. */
 const LAST_ROCKS = 5;
+
+/** How far from the middle of a ship its mark is, for each level. Outside the shield. */
+const MARK_REACH = [38, 46, 56];
 
 export class Renderer {
   private readonly canvas: HTMLCanvasElement;
@@ -126,7 +130,7 @@ export class Renderer {
       if (ship.health <= 0) continue;
       const [x, y] = place(ship.x, ship.y);
       if (Math.abs(x) > view.width / 2 || Math.abs(y) > view.height / 2) {
-        this.drawPointer(x, y, ship);
+        this.drawPointer(x, y, ship, own.side);
         continue;
       }
       ctx.save();
@@ -136,7 +140,11 @@ export class Renderer {
       const hit = this.wasJustHit(`ship ${ship.id}`, ship.health / ship.maxHealth + ship.shield, now);
       drawShip(ctx, { ...ship, hit }, now);
       ctx.restore();
-      if (ship.id !== ownId) this.drawTeamMark(x, y, ship);
+      if (ship.id === ownId) continue;
+      ctx.save();
+      ctx.translate(x, y);
+      drawMark(ctx, relationTo(ship.side, own.side), ship.side, MARK_REACH[ship.level] ?? MARK_REACH[0]!);
+      ctx.restore();
     }
     this.explosions.draw(ctx, now, place);
     const home = world.bases.find((b) => b.side === own.side);
@@ -161,20 +169,6 @@ export class Renderer {
     const x = (clientX - this.canvas.clientWidth / 2) / scale;
     const y = (clientY - this.canvas.clientHeight / 2) / scale;
     return Math.hypot(x - this.home.x, y - this.home.y) < this.home.radius;
-  }
-
-  /** A small triangle over other ships, in the color of their team. */
-  private drawTeamMark(x: number, y: number, ship: ShipState): void {
-    const { ctx } = this;
-    ctx.save();
-    ctx.translate(x, y - 46);
-    ctx.fillStyle = TEAMS[ship.side]!.color;
-    ctx.beginPath();
-    ctx.moveTo(0, 7);
-    ctx.lineTo(-7, -4);
-    ctx.lineTo(7, -4);
-    ctx.fill();
-    ctx.restore();
   }
 
   private wasJustHit(key: string, left: number, now: number): boolean {
@@ -203,23 +197,27 @@ export class Renderer {
     ctx.restore();
   }
 
-  /** An arrow at the edge of the view, pointing at a ship too far away to see. */
-  private drawPointer(x: number, y: number, ship: ShipState): void {
+  /** An arrow at the edge of the view, pointing at a ship too far away to see. Solid for opponents and hollow for teammates. */
+  private drawPointer(x: number, y: number, ship: ShipState, ownSide: number): void {
     const { ctx } = this;
     const fit = Math.min((this.view.width / 2 - 30) / Math.abs(x), (this.view.height / 2 - 30) / Math.abs(y));
     ctx.save();
     ctx.translate(x * fit, y * fit);
     ctx.rotate(Math.atan2(y, x));
-    ctx.fillStyle = COLORS[ship.color % COLORS.length]!.value;
-    ctx.strokeStyle = TEAMS[ship.side]!.color;
+    ctx.fillStyle = ctx.strokeStyle = TEAMS[ship.side]!.color;
     ctx.lineWidth = 2.5;
+    ctx.lineJoin = 'round';
     ctx.beginPath();
-    ctx.moveTo(12, 0);
-    ctx.lineTo(-8, 9);
-    ctx.lineTo(-8, -9);
+    ctx.moveTo(16, 0);
+    ctx.lineTo(-10, 12);
+    ctx.lineTo(-10, -12);
     ctx.closePath();
-    ctx.fill();
+    if (relationTo(ship.side, ownSide) === 'opponent') ctx.fill();
     ctx.stroke();
+    ctx.fillStyle = COLORS[ship.color % COLORS.length]!.value;
+    ctx.beginPath();
+    ctx.arc(-2, 0, 4, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
   }
 }

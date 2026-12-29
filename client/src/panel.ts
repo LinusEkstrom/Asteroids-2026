@@ -1,6 +1,7 @@
 import { percent } from './base.ts';
 import type { BaseCondition, ShipState } from './protocol.ts';
 import { COLORS } from './ships.ts';
+import { markIcon, relationTo } from './marks.ts';
 import { TEAMS } from './teams.ts';
 
 /** On the keys 1 to 5, as in server/Game/Weapon.cs. */
@@ -137,10 +138,12 @@ export class Panel {
       if (members.length === 0) return [];
       const head = document.createElement('li');
       const total = document.createElement('b');
+      const relation = document.createElement('small');
       head.className = 'team';
       head.style.color = team.color;
+      relation.textContent = side === own.side ? 'your team' : 'opponents';
       total.textContent = String(members.reduce((sum, p) => sum + p.score, 0));
-      head.append(side === own.side ? `${team.name} (your team)` : team.name, total);
+      head.append(markIcon(relationTo(side, own.side)), team.name, relation, total);
       return [head, ...members.map((player) => {
       const row = document.createElement('li');
       const dot = document.createElement('i');

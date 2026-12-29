@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { StateBuffer } from '../src/interpolation.ts';
+import { relationTo } from '../src/marks.ts';
 import { whyNot } from '../src/panel.ts';
 import { priceOf, refusal } from '../src/shop.ts';
 import { news } from '../src/panel.ts';
@@ -143,4 +144,11 @@ test('saved pickups say what to press, and why they cannot be used', () => {
   assert.equal(whyNot('health', own), 'Your health is already full');
   assert.equal(whyNot('health', { ...own, health: 90 }), null);
   assert.equal(whyNot('shield', own), 'You have no shield saved');
+});
+
+test('every other ship is marked as a teammate or an opponent, whichever team we are on', () => {
+  assert.equal(relationTo(0, 0), 'teammate');
+  assert.equal(relationTo(1, 0), 'opponent');
+  assert.equal(relationTo(1, 1), 'teammate');
+  assert.equal(relationTo(0, 1), 'opponent');
 });
