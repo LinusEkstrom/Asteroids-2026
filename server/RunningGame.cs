@@ -123,10 +123,12 @@ public sealed class RunningGame
         lock (_lock) _world.SetHero(player.Ship, hero);
     }
 
-    public void UseSkill(Player player)
+    public void UseSkill(Player player, bool big)
     {
         lock (_lock)
-            if (!IsWaiting) _world.UseSkill(player.Ship);
+            if (IsWaiting) return;
+            else if (big) _world.UseBigSkill(player.Ship);
+            else _world.UseSkill(player.Ship);
     }
 
     public void SetName(Player player, string name)
@@ -213,7 +215,8 @@ public sealed class RunningGame
             Math.Round(s.Health, 1), s.MaxHealth, Math.Round(s.Shield, 1), Math.Round(s.RespawnIn, 2), Math.Round(s.ProtectedFor, 2),
             s.Score, s.Coins, s.Weapon, s.Ammunition,
             s.Side, s.InBase, s.CanShop, s.Owned, world.IsComputer(s),
-            Math.Round(s.DamageDone), s.Kills, s.Deaths, s.CanBuyStarters, s.Ready, s.SavedHealth, s.SavedShield, s.Hero, Math.Round(s.SkillReadyIn, 1), s.DashFor > 0, s.CanPickHero))],
+            Math.Round(s.DamageDone), s.Kills, s.Deaths, s.CanBuyStarters, s.Ready, s.SavedHealth, s.SavedShield, s.Hero, Math.Round(s.SkillReadyIn, 1), s.DashFor > 0, s.CanPickHero,
+            s.Experience, s.HeroLevel, Math.Round(s.BigReadyIn, 1), s.GhostFor > 0, s.UmbrellaFor > 0, Math.Round(s.Repairing, 1)))],
         [.. world.Shots.Select(s => new ShotState(s.Kind, s.Color, Math.Round(s.X, 2), Math.Round(s.Y, 2),
             Math.Round(s.VelocityX, 1), Math.Round(s.VelocityY, 1), Math.Round(s.Age, 3)))],
         [.. world.Beams.Select(b => new BeamState(b.Color, Math.Round(b.X, 2), Math.Round(b.Y, 2), Math.Round(b.Angle, 4), b.Length, Math.Round(b.Age, 3)))],
@@ -221,5 +224,6 @@ public sealed class RunningGame
             Math.Round(r.VelocityX, 1), Math.Round(r.VelocityY, 1), Math.Round(r.Age, 3), r.Health, r.ThrownBy is not null))],
         [.. world.Pickups.Select(p => new PickupState(p.Id, p.Kind, p.Value, Math.Round(p.X, 1), Math.Round(p.Y, 1),
             Math.Round(p.VelocityX, 1), Math.Round(p.VelocityY, 1), Math.Round(p.Age, 3)))],
-        [.. world.Crashes.Select(c => new CrashState(c.Id, Math.Round(c.X), Math.Round(c.Y), Math.Round(c.Strength, 2), c.Ships))]);
+        [.. world.Crashes.Select(c => new CrashState(c.Id, Math.Round(c.X), Math.Round(c.Y), Math.Round(c.Strength, 2), c.Ships))],
+        [.. world.Holes.Select(h => new HoleState(Math.Round(h.X), Math.Round(h.Y), Math.Round(h.Age, 2)))]);
 }

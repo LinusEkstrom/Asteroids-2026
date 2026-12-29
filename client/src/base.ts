@@ -192,56 +192,72 @@ function drawWorkers(ctx: CanvasRenderingContext2D, hides: boolean, now: number)
     ctx.translate(80, 0);
     ctx.rotate(Math.PI / 2); // Feet on the ring, and up is away from the station.
     ctx.scale(1.5, 1.5);
-    ctx.lineCap = 'round';
-    const step = works ? 1.8 : 1.8 + 2.2 * Math.sin(now / 70);
-    ctx.strokeStyle = '#20283c';
-    ctx.lineWidth = 6;
-    const body = () => {
-      ctx.beginPath();
-      ctx.moveTo(-step, 0);
-      ctx.lineTo(0, -5);
-      ctx.lineTo(step, 0);
-      ctx.moveTo(0, -5);
-      ctx.lineTo(0, -10);
-      ctx.stroke();
-    };
-    body();
-    ctx.strokeStyle = suit;
-    ctx.lineWidth = 3.6;
-    body();
-    ctx.fillStyle = suit;
-    circle(ctx, 0, -14.5, 4.8);
-    ctx.fill();
-    ctx.fillStyle = '#123055';
-    circle(ctx, 1.3, -14.5, 3);
-    ctx.fill();
-    // The arm swings a hammer, or welds.
-    const welds = i % 2 === 1;
-    const swing = works && !welds ? Math.abs(Math.sin(now / 110 + i)) * 1.5 : 0.2;
-    ctx.translate(0, -9);
-    ctx.rotate(works ? 0.9 - swing : 0.9);
-    ctx.strokeStyle = suit;
-    ctx.lineWidth = 2.6;
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(7, 0);
-    ctx.stroke();
-    ctx.fillStyle = '#c7d0e2';
-    ctx.fillRect(6.5, -4, 2.8, welds ? 5 : 8);
-    if (works && (welds ? Math.sin(now / 37 + i) > -0.3 : swing < 0.25)) {
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.strokeStyle = welds ? '#bff0ff' : '#ffd27a';
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      for (let ray = 0; ray < 6; ray++) {
-        const way = ray + now / 45;
-        ctx.moveTo(9, 3);
-        ctx.lineTo(9 + Math.cos(way) * (5 + (ray % 3) * 2), 3 + Math.sin(way) * (5 + (ray % 2) * 3));
-      }
-      ctx.stroke();
-    }
+    drawWorker(ctx, suit, i, works, now);
     ctx.restore();
   });
+}
+
+/** Two workers who mend a ship, at (0, 0) of ctx and not turned with the ship. */
+export function drawShipWorkers(ctx: CanvasRenderingContext2D, reach: number, now: number): void {
+  for (const [i, side] of [-1, 1].entries()) {
+    ctx.save();
+    ctx.translate(side * reach, 9);
+    ctx.scale(-side * 1.15, 1.15);
+    drawWorker(ctx, i === 0 ? '#ff9238' : '#ffe03d', i, true, now);
+    ctx.restore();
+  }
+}
+
+/** One worker, standing at (0, 0) of ctx. Even ones hammer and odd ones weld. */
+function drawWorker(ctx: CanvasRenderingContext2D, suit: string, i: number, works: boolean, now: number): void {
+  ctx.lineCap = 'round';
+  const step = works ? 1.8 : 1.8 + 2.2 * Math.sin(now / 70);
+  ctx.strokeStyle = '#20283c';
+  ctx.lineWidth = 6;
+  const body = () => {
+    ctx.beginPath();
+    ctx.moveTo(-step, 0);
+    ctx.lineTo(0, -5);
+    ctx.lineTo(step, 0);
+    ctx.moveTo(0, -5);
+    ctx.lineTo(0, -10);
+    ctx.stroke();
+  };
+  body();
+  ctx.strokeStyle = suit;
+  ctx.lineWidth = 3.6;
+  body();
+  ctx.fillStyle = suit;
+  circle(ctx, 0, -14.5, 4.8);
+  ctx.fill();
+  ctx.fillStyle = '#123055';
+  circle(ctx, 1.3, -14.5, 3);
+  ctx.fill();
+  // The arm swings a hammer, or welds.
+  const welds = i % 2 === 1;
+  const swing = works && !welds ? Math.abs(Math.sin(now / 110 + i)) * 1.5 : 0.2;
+  ctx.translate(0, -9);
+  ctx.rotate(works ? 0.9 - swing : 0.9);
+  ctx.strokeStyle = suit;
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(7, 0);
+  ctx.stroke();
+  ctx.fillStyle = '#c7d0e2';
+  ctx.fillRect(6.5, -4, 2.8, welds ? 5 : 8);
+  if (works && (welds ? Math.sin(now / 37 + i) > -0.3 : swing < 0.25)) {
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = welds ? '#bff0ff' : '#ffd27a';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    for (let ray = 0; ray < 6; ray++) {
+      const way = ray + now / 45;
+      ctx.moveTo(9, 3);
+      ctx.lineTo(9 + Math.cos(way) * (5 + (ray % 3) * 2), 3 + Math.sin(way) * (5 + (ray % 2) * 3));
+    }
+    ctx.stroke();
+  }
 }
 
 /** The gun stands on the ring of the station and turns to whoever it fires at. Each step looks stronger. */

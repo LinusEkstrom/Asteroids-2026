@@ -191,7 +191,7 @@ public class MatchTests
             return HomeBase.FirstShield - home.Shield;
         }
         var hurt = new[] { HurtBy(0), HurtBy(2) };
-        Assert.True(hurt[0] > hurt[1] && hurt[1] > 0, string.Join(" ", hurt));
+        Assert.Equal((90, 30), (hurt[0], hurt[1])); // 9% and 3% of the first shield.
     }
 
     [Fact]

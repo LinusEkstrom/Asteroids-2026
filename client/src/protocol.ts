@@ -15,7 +15,9 @@ export interface BaseState { side: number; x: number; y: number; radius: number 
 /** startsIn is how many seconds the waiting room is still open, or null when the game has started, and host the ship of the player who can start it.
  * computers goes from 0, easy, to 2, hard, or is null when free places stay empty. */
 export interface RoomState { startsIn: number | null; host: number; teamSize: number; computers: number | null }
-export interface State { type: 'state'; tick: number; wave: number; /** In seconds. */ nextWaveIn: number; match: MatchState; /** In the order of teams. */ bases: BaseCondition[]; room: RoomState; ships: ShipState[]; shots: ShotState[]; beams: BeamState[]; rocks: RockState[]; pickups: PickupState[]; /** The last ones, each for a moment. */ crashes: CrashState[] }
+export interface State { type: 'state'; tick: number; wave: number; /** In seconds. */ nextWaveIn: number; match: MatchState; /** In the order of teams. */ bases: BaseCondition[]; room: RoomState; ships: ShipState[]; shots: ShotState[]; beams: BeamState[]; rocks: RockState[]; pickups: PickupState[]; /** The last ones, each for a moment. */ crashes: CrashState[]; /** Black holes. */ holes: HoleState[] }
+/** age is in seconds. */
+export interface HoleState { x: number; y: number; age: number }
 /** Two things that ran into each other. strength goes from 0 to 1, and ships are the ids of those in it. */
 export interface CrashState { id: number; x: number; y: number; strength: number; ships: number[] }
 export interface MatchState {
@@ -75,6 +77,14 @@ export interface ShipState {
   dashing: boolean;
   /** Until it leaves the base for the first time. */
   canPickHero: boolean;
+  /** Earned in this match. heroLevel goes from 1 to 6. */
+  experience: number; heroLevel: number;
+  /** Seconds until the big skill can be used again. */
+  bigReadyIn: number;
+  /** While Vega is on a ghost lap, and while Bulk holds his umbrella. */
+  ghost: boolean; umbrella: boolean;
+  /** Health that is paid for and still to come, while it stays in the base. */
+  repairing: number;
 }
 export interface Input { left: boolean; right: boolean; thrust: boolean; brake: boolean; fire: boolean }
 /** Sent as { type: 'settings' }. null leaves the choice to the server, which also refuses a color that is taken. */

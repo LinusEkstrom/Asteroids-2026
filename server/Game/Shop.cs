@@ -10,7 +10,7 @@ public static class Shop
 
     public const double ShieldSold = 50;
 
-    /// <summary>What one coin repairs. You pay for the health that you get back.</summary>
+    /// <summary>What one coin repairs. It takes a while, and what isn't used is paid back.</summary>
     public const double HealthPerCoin = 4;
 
     /// <summary>In coins, in the order of ShopItem. A repair costs at least this, and more the worse the damage. A gun costs more for each step, see GunClass.</summary>
@@ -29,7 +29,7 @@ public static class Shop
         // A ship that you own is yours to change back to for free. The Scout is everyone's first ship.
         if (item is ShopItem.Fighter or ShopItem.Cruiser && ship.Owns(LevelOf(item))) return false;
         if (item == ShopItem.Shield && ship.Shield >= Ship.MaxShield) return false;
-        if (item == ShopItem.Repair && ship.Health >= ship.MaxHealth) return false;
+        if (item == ShopItem.Repair && (ship.Health >= ship.MaxHealth || ship.Repairing > 0)) return false;
 
         if (item is ShopItem.StarterHeavy or ShopItem.StarterLaser or ShopItem.StarterShield && !ship.CanBuyStarters) return false;
         if (item == ShopItem.StarterShield && ship.Shield >= Ship.MaxShield) return false;
@@ -50,7 +50,7 @@ public static class Shop
             case ShopItem.LongLaser: ship.AddAmmunition(Weapon.LongLaser); break;
             case ShopItem.ClusterBomb: ship.AddAmmunition(Weapon.ClusterBomb); break;
             case ShopItem.Shield: ship.AddShield(ShieldSold); break;
-            case ShopItem.Repair: ship.Heal(price * HealthPerCoin); break;
+            case ShopItem.Repair: ship.StartRepair(price); break;
             case ShopItem.BaseShield: home!.StartShield(); break;
             case ShopItem.BaseHealing: home!.StartHealing(); break;
             case ShopItem.BaseGun: home!.Gun.Upgrade(); break;

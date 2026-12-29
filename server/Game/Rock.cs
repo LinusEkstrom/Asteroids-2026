@@ -50,14 +50,20 @@ public sealed class Rock(int id, int size, double x, double y, double velocityX,
     public Ship? ThrownBy { get; private set; }
     private double _thrownFor;
 
-    public void Throw(Ship by, double velocityX, double velocityY)
+    /// <summary>What it takes from whoever it hits then.</summary>
+    public double ThrownDamage { get; private set; }
+    /// <summary>From a rock shower. It is gone after the flight, and leaves nothing.</summary>
+    public bool Passing { get; init; }
+
+    public void Throw(Ship by, double velocityX, double velocityY, double damage = HeroClass.ThrowDamage)
     {
+        ThrownDamage = damage;
         (ThrownBy, _thrownFor) = (by, HeroClass.ThrowSeconds);
         (VelocityX, VelocityY) = (velocityX, velocityY);
     }
 
     /// <summary>Slows down to an ordinary drift.</summary>
-    private void Calm()
+    public void Calm()
     {
         ThrownBy = null;
         var speed = Math.Sqrt(VelocityX * VelocityX + VelocityY * VelocityY);
@@ -78,7 +84,11 @@ public sealed class Rock(int id, int size, double x, double y, double velocityX,
         X = WrapMath.Wrap(X + VelocityX * seconds, worldWidth);
         Y = WrapMath.Wrap(Y + VelocityY * seconds, worldHeight);
         Age += seconds;
-        if (ThrownBy is not null && (_thrownFor -= seconds) <= 0) Calm();
+        if (ThrownBy is not null && (_thrownFor -= seconds) <= 0)
+        {
+            Calm();
+            if (Passing) Health = 0;
+        }
     }
 
     /// <summary>The two smaller rocks that fly apart when this one breaks. A tiny rock leaves nothing.</summary>

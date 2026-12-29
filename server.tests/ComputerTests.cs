@@ -134,7 +134,7 @@ public class ComputerTests(ITestOutputHelper output)
                 world.Step(Tick);
                 var dx = WrapMath.Delta(pair[0].X, pair[1].X, world.Width);
                 var dy = WrapMath.Delta(pair[0].Y, pair[1].Y, world.Height);
-                var near = pair.All(s => s.Alive) && dx * dx + dy * dy < 300 * 300;
+                var near = pair.All(s => s is { Alive: true, InBase: false }) && dx * dx + dy * dy < 300 * 300;
                 bool ShootsAt(Ship ship, double x, double y) =>
                     ship.Input.Fire && Math.Abs(WrapMath.Delta(ship.Angle, Math.Atan2(y, x), 2 * Math.PI)) < 0.5;
                 quiet = near && !ShootsAt(pair[0], dx, dy) && !ShootsAt(pair[1], -dx, -dy) ? quiet + Tick : 0;

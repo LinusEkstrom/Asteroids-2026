@@ -50,7 +50,7 @@ public sealed class Shot(Ship? owner, int side, int color, double x, double y, d
         foreach (var target in targets)
         {
             // Shots pass through teammates, and through the ship that fired them.
-            if (!target.Solid || target is Ship ship && ship.Side == Side) continue;
+            if (!target.Solid || target is Ship ship && ship.Side == Side || target is Umbrella u && u.Owner.Side == Side) continue;
             // Check the whole path of this tick, because a fast shot could otherwise jump past its target.
             var along = Collisions.FirstTouch(
                 WrapMath.Delta(X, target.X, worldWidth), WrapMath.Delta(Y, target.Y, worldHeight),
@@ -62,7 +62,7 @@ public sealed class Shot(Ship? owner, int side, int color, double x, double y, d
         X = WrapMath.Wrap(X + moveX * first, worldWidth);
         Y = WrapMath.Wrap(Y + moveY * first, worldHeight);
         Age += seconds;
-        hit?.TakeDamage(damage ?? Class.Damage, Owner);
+        hit?.TakeDamage(damage ?? Class.Damage * (Owner?.Power ?? 1), Owner);
         return hit is null && Age < Class.Lifetime;
     }
 

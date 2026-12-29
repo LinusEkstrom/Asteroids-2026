@@ -71,6 +71,7 @@ public sealed class World(double width, double height, Random? random = null, Ma
         _beams.Clear();
         _rocks.Clear();
         _pickups.Clear();
+        _holes.Clear();
         (Wave, _untilWave) = (0, WaveDelay);
         foreach (var home in Bases) home.Reset();
         foreach (var ship in _ships) ship.Reset(rules.StartCoins);
@@ -82,6 +83,7 @@ public sealed class World(double width, double height, Random? random = null, Ma
         (Phase, _phaseTime, Winner) = (MatchPhase.Results, 0, winner);
         _shots.Clear();
         _beams.Clear();
+        _holes.Clear();
         foreach (var home in Bases) home.Vulnerable = false;
         foreach (var ship in _ships) ship.Ready = false;
     }
@@ -185,6 +187,109 @@ public sealed class World(double width, double height, Random? random = null, Ma
         return true;
     }
 
+    private readonly List<BlackHole> _holes = [];
+    public IReadOnlyList<BlackHole> Holes => _holes;
+
+    /// <summary>Uses the hero's big skill. Returns false when it isn't ready, or not learned yet.</summary>
+    public bool UseBigSkill(Ship ship)
+    {
+        if (Phase != MatchPhase.Playing || !ship.Alive || ship.InBase || ship.BigReadyIn > 0 || ship.HeroLevel < HeroLevels.BigSkill) return false;
+        var (dirX, dirY) = (Math.Cos(ship.Angle), Math.Sin(ship.Angle));
+        switch (ship.Hero)
+        {
+            case Hero.Vega: ship.GhostFor = HeroClass.GhostSeconds; break;
+            case Hero.Bulk: ship.UmbrellaFor = HeroClass.UmbrellaSeconds; break;
+            case Hero.Magda:
+                _holes.Add(new BlackHole(ship.Side, WrapMath.Wrap(ship.X + dirX * HeroClass.HoleAhead, Width), WrapMath.Wrap(ship.Y + dirY * HeroClass.HoleAhead, Height)));
+                break;
+            default: ThrowShower(ship); break;
+        }
+        ship.SkillUsed(big: true);
+        return true;
+    }
+
+    private void ThrowShower(Ship ship)
+    {
+        for (var i = 0; i < HeroClass.ShowerRocks; i++)
+        {
+            var share = (i + 0.5) / HeroClass.ShowerRocks * 2 - 1; // From one side to the other.
+            var angle = ship.Angle + share * HeroClass.ShowerSpread;
+            var (dirX, dirY) = (Math.Cos(angle), Math.Sin(angle));
+            // Not all in a line, so that it looks like rain.
+            var away = ship.Radius + 26 + i * 5 % 8 * 11;
+            var speed = HeroClass.ThrowSpeed * (0.8 + i * 3 % 8 * 0.04);
+            var rock = new Rock(_nextRockId++, 2, WrapMath.Wrap(ship.X + dirX * away, Width), WrapMath.Wrap(ship.Y + dirY * away, Height), 0, 0) { Passing = true };
+            rock.Throw(ship, ship.VelocityX + dirX * speed, ship.VelocityY + dirY * speed, HeroClass.ShowerDamage);
+            _rocks.Add(rock);
+        }
+    }
+
+    /// <summary>Drags rocks and opponents towards the middle of each black hole.</summary>
+    private void PullIntoHoles(double seconds)
+    {
+        const double pull = 950, ships = 640; // units per second, per second
+        foreach (var hole in _holes)
+        {
+            hole.Age += seconds;
+            foreach (var rock in _rocks.Where(r => r.Alive && r.ThrownBy is null))
+            {
+                var (dx, dy) = (WrapMath.Delta(rock.X, hole.X, Width), WrapMath.Delta(rock.Y, hole.Y, Height));
+                var distance = Math.Sqrt(dx * dx + dy * dy);
+                if (distance > HeroClass.HoleRange || distance < 1) continue;
+                if (hole.Age >= HeroClass.HoleSeconds) rock.Calm();
+                // Slower near the middle, so that they gather there instead of flying through.
+                var (wantX, wantY) = (dx / distance * Math.Min(380, distance * 3), dy / distance * Math.Min(380, distance * 3));
+                var (needX, needY) = (wantX - rock.VelocityX, wantY - rock.VelocityY);
+                var need = Math.Max(1, Math.Sqrt(needX * needX + needY * needY));
+                var step = Math.Min(need, pull * seconds);
+                rock.VelocityX += needX / need * step;
+                rock.VelocityY += needY / need * step;
+            }
+            foreach (var ship in _ships.Where(s => s.Solid && s.Side != hole.Side))
+            {
+                var (dx, dy) = (WrapMath.Delta(ship.X, hole.X, Width), WrapMath.Delta(ship.Y, hole.Y, Height));
+                var distance = Math.Sqrt(dx * dx + dy * dy);
+                if (distance > HeroClass.HoleRange || distance < 1) continue;
+                var force = ships * Math.Min(1, distance / 60);
+                ship.VelocityX += dx / distance * force * seconds;
+                ship.VelocityY += dy / distance * force * seconds;
+            }
+        }
+        _holes.RemoveAll(hole => hole.Age >= HeroClass.HoleSeconds);
+    }
+
+    /// <summary>Rocks bounce off an umbrella, and thrown ones from the other team break against it.</summary>
+    private void KeepOff(Umbrella umbrella, Rock rock)
+    {
+        if (!umbrella.Solid || !rock.Alive || rock.ThrownBy?.Side == umbrella.Owner.Side) return;
+        var (dx, dy) = (WrapMath.Delta(umbrella.X, rock.X, Width), WrapMath.Delta(umbrella.Y, rock.Y, Height));
+        var distance = Math.Sqrt(dx * dx + dy * dy);
+        var least = umbrella.Radius + rock.Radius;
+        if (distance >= least) return;
+        if (rock.ThrownBy is not null)
+        {
+            rock.TakeDamage(double.MaxValue);
+            return;
+        }
+        var (nx, ny) = distance > 0 ? (dx / distance, dy / distance) : (1.0, 0.0);
+        rock.X = WrapMath.Wrap(umbrella.X + nx * least, Width);
+        rock.Y = WrapMath.Wrap(umbrella.Y + ny * least, Height);
+        var inwards = -(rock.VelocityX * nx + rock.VelocityY * ny);
+        if (inwards <= 0) return;
+        rock.VelocityX += 1.8 * inwards * nx;
+        rock.VelocityY += 1.8 * inwards * ny;
+    }
+
+    private IEnumerable<Umbrella> Umbrellas => _ships.Where(s => s.UmbrellaFor > 0 && s.Alive).Select(s => new Umbrella(s));
+
+    /// <summary>Gives experience to a ship, and half as much to teammates nearby.</summary>
+    private void Teach(Ship ship, int experience)
+    {
+        ship.Learn(experience);
+        foreach (var friend in _ships.Where(s => s != ship && s.Side == ship.Side && s.Alive && Room(s, ship.X, ship.Y) < HeroLevels.ShareRange))
+            friend.Learn((int)Math.Ceiling(experience / 2.0));
+    }
+
     /// <summary>Uses the hero's skill. Returns false, and starts no wait, when it isn't ready or would do nothing.</summary>
     public bool UseSkill(Ship ship)
     {
@@ -237,7 +342,7 @@ public sealed class World(double width, double height, Random? random = null, Ma
     {
         if (!rock.Alive || _ships.Find(s => s.Side != thrower.Side && s.Solid && Room(s, rock.X, rock.Y) < rock.Radius) is not { } hit) return;
         Crashed(hit, rock, HeroClass.ThrowSpeed);
-        hit.TakeDamage(HeroClass.ThrowDamage, thrower);
+        hit.TakeDamage(rock.ThrownDamage, thrower);
         rock.TakeDamage(double.MaxValue, thrower);
     }
 
@@ -385,6 +490,7 @@ public sealed class World(double width, double height, Random? random = null, Ma
                     if (Phase == MatchPhase.Opening) home.KeepIn(ship, Width, Height);
                 }
                 ship.InBase = Bases.Any(home => home.Shelters(ship, Width, Height));
+                ship.StepRepair(seconds);
                 if (!ship.InBase) ship.CanBuyStarters = ship.CanPickHero = false;
                 if (wasProtected && ship.Solid && Targets().Any(t => t != ship && t.Solid && Room(t, ship.X, ship.Y) < ship.Radius))
                     ship.ExtendProtection(seconds);
@@ -400,18 +506,21 @@ public sealed class World(double width, double height, Random? random = null, Ma
         for (var j = i + 1; j < _ships.Count; j++)
             Crashed(_ships[i], _ships[j], Collisions.Bounce(_ships[i], _ships[j], Width, Height));
 
+        PullIntoHoles(seconds);
+        var umbrellas = Umbrellas.ToList();
         foreach (var rock in _rocks)
         {
             rock.Step(seconds, Width, Height);
+            foreach (var umbrella in umbrellas) KeepOff(umbrella, rock);
             foreach (var home in Bases)
             {
                 var speed = home.KeepOut(rock, Width, Height);
-                Crashed(home, rock, speed);
+                Crashed(home, rock, speed > 0 ? Math.Max(speed, Crash.LeastSpeed) : 0); // Even slow rocks do damage, so they show too.
                 if (speed <= 0 || rules is null) continue;
                 if (rock.ThrownBy is not { } by) home.TakeRock(rock.Class.ShipDamage * (OnlySide is null ? rules.RockDamage : rules.RockDamageAlone));
                 else if (by.Side != home.Side)
                 {
-                    home.TakeDamage(HeroClass.ThrowDamage, by);
+                    home.TakeDamage(rock.ThrownDamage, by);
                     rock.TakeDamage(double.MaxValue, by);
                 }
             }
@@ -432,6 +541,8 @@ public sealed class World(double width, double height, Random? random = null, Ma
         foreach (var ship in _ships.Where(s => s.JustDestroyed))
         {
             ship.JustDestroyed = false;
+            if (ship.KilledBy is { } killer) Teach(killer, HeroLevels.ForShip);
+            ship.KilledBy = null;
             DropCoins(ship);
         }
         if (random is not null && Phase == MatchPhase.Playing) UpdateRocks(random, seconds);
@@ -460,7 +571,7 @@ public sealed class World(double width, double height, Random? random = null, Ma
         foreach (var beam in _beams) beam.Age += seconds;
         _beams.RemoveAll(beam => beam.Age >= Beam.Lifetime);
 
-        ITarget[] targets = [.. Targets(), .. Bases];
+        ITarget[] targets = [.. Umbrellas, .. Targets(), .. Bases];
         var gone = _shots.Where(shot => !shot.Step(seconds, targets, Width, Height)).ToHashSet();
         _shots.RemoveAll(gone.Contains);
         foreach (var shot in gone) _shots.AddRange(shot.Burst());
@@ -485,9 +596,9 @@ public sealed class World(double width, double height, Random? random = null, Ma
             WrapMath.Delta(x, home.X, Width), WrapMath.Delta(y, home.Y, Height),
             dirX * weapon.BeamLength, dirY * weapon.BeamLength, home.Radius) ?? 1, home)).MinBy(touch => touch.Along);
         var length = weapon.BeamLength * stop;
-        if (stop < 1) wall.TakeDamage(weapon.BeamDamage, ship);
+        if (stop < 1) wall.TakeDamage(weapon.BeamDamage * ship.Power, ship);
         _beams.Add(new Beam(ship.Color, x, y, ship.Angle, length));
-        HitAlong(x, y, dirX * length, dirY * length, weapon.BeamDamage, ship.Side, ship);
+        HitAlong(x, y, dirX * length, dirY * length, weapon.BeamDamage * ship.Power, ship.Side, ship);
     }
 
     /// <summary>The gun of a base fires by itself at opponents and rocks that come close. Opponents come first, unless a rock is about to hit the base.</summary>
@@ -531,11 +642,13 @@ public sealed class World(double width, double height, Random? random = null, Ma
     {
         foreach (var target in Targets())
         {
-            if (!target.Solid || target is Ship other && other.Side == side) continue;
+            if (!target.Solid || target is Ship other && (other.Side == side || UnderUmbrella(other))) continue;
             if (Collisions.FirstTouch(WrapMath.Delta(x, target.X, Width), WrapMath.Delta(y, target.Y, Height), alongX, alongY, target.Radius + 2) is not null)
                 target.TakeDamage(damage, by);
         }
     }
+
+    private bool UnderUmbrella(Ship ship) => Umbrellas.Any(u => u.Owner.Side == ship.Side && Room(ship, u.X, u.Y) < u.Radius);
 
     private void MovePickups(double seconds)
     {
@@ -576,10 +689,14 @@ public sealed class World(double width, double height, Random? random = null, Ma
 
         var broken = _rocks.Where(r => !r.Alive).ToList();
         _rocks.RemoveAll(r => !r.Alive);
-        foreach (var rock in broken)
+        foreach (var rock in broken.Where(r => !r.Passing))
         {
             _rocks.AddRange(rock.Split(() => _nextRockId++, random, Width, Height));
-            if (rock.BrokenBy is { } ship) ship.Score += rock.Class.Points;
+            if (rock.BrokenBy is { } ship)
+            {
+                ship.Score += rock.Class.Points;
+                Teach(ship, HeroLevels.ForRock[rock.Size]);
+            }
             foreach (var (kind, value) in Pickup.Drops(rock.Class, random, Wave))
             {
                 var angle = random.NextDouble() * 2 * Math.PI;

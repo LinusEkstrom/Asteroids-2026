@@ -27,7 +27,7 @@ public sealed record GunState(int Level, double Angle, double Range, int? NextPr
 public sealed record RoomState(double? StartsIn, int Host, int TeamSize, Difficulty? Computers);
 
 public sealed record StateMessage(long Tick, int Wave, double NextWaveIn, MatchState Match, IReadOnlyList<BaseCondition> Bases, RoomState Room, IReadOnlyList<ShipState> Ships,
-    IReadOnlyList<ShotState> Shots, IReadOnlyList<BeamState> Beams, IReadOnlyList<RockState> Rocks, IReadOnlyList<PickupState> Pickups, IReadOnlyList<CrashState> Crashes)
+    IReadOnlyList<ShotState> Shots, IReadOnlyList<BeamState> Beams, IReadOnlyList<RockState> Rocks, IReadOnlyList<PickupState> Pickups, IReadOnlyList<CrashState> Crashes, IReadOnlyList<HoleState> Holes)
 {
     public string Type => "state";
 }
@@ -37,7 +37,7 @@ public sealed record ShipState(int Id, string Name, int Color, int Level, double
     int Score, int Coins, Weapon Weapon, IReadOnlyList<int> Ammunition,
     int Side, bool InBase, bool CanShop, IEnumerable<int> Owned, bool Computer,
     double Damage, int Kills, int Deaths, bool CanBuyStarters, bool Ready, IReadOnlyList<int> SavedHealth, IReadOnlyList<int> SavedShield,
-    Hero Hero, double SkillReadyIn, bool Dashing, bool CanPickHero);
+    Hero Hero, double SkillReadyIn, bool Dashing, bool CanPickHero, int Experience, int HeroLevel, double BigReadyIn, bool Ghost, bool Umbrella, double Repairing);
 
 /// <summary>Vx and Vy are units per second, and Age is in seconds.</summary>
 public sealed record ShotState(ShotKind Kind, int Color, double X, double Y, double Vx, double Vy, double Age);
@@ -47,6 +47,9 @@ public sealed record BeamState(int Color, double X, double Y, double Angle, doub
 /// <summary>Value is what a coin is worth, or how much shield or health the pickup gives.</summary>
 public sealed record PickupState(int Id, PickupKind Kind, int Value, double X, double Y, double Vx, double Vy, double Age);
 
+/// <summary>A black hole.</summary>
+public sealed record HoleState(double X, double Y, double Age);
+
 /// <summary>Strength goes from 0 to 1, and Ships are the ids of those in it.</summary>
 public sealed record CrashState(int Id, double X, double Y, double Strength, IReadOnlyList<int> Ships);
 
@@ -55,7 +58,7 @@ public sealed record RockState(int Id, int Size, double X, double Y, double Vx, 
 
 /// <summary>From the browser. Type "input" holds the pressed controls, "settings" the wanted color,
 /// "name" the wanted nickname, "weapon" the wanted weapon, "team" the team to change to, "buy" something to buy in the base, "ship" the level of an owned ship to change to,
-/// "hero" the wanted hero, "skill" uses its skill, "use" a saved pickup, with its kind as the item, "ready" skips the rest of the results,
+/// "hero" the wanted hero, "skill" uses its skill, or the big one when the item is 1, "use" a saved pickup, with its kind as the item, "ready" skips the rest of the results,
 /// "start" ends the waiting, and "computers" sets how good computer ships are, or turns them off when there is no difficulty.</summary>
 public sealed record ClientMessage(string? Type, bool Left, bool Right, bool Thrust, bool Brake, bool Fire, int? Color, int? Level, int? Weapon, int? Item, int? Team, int? Difficulty, int? Hero, string? Name);
 

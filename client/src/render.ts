@@ -1,5 +1,5 @@
-import { drawBase, drawGunRange, drawHomePointer } from './base.ts';
-import { drawBeam, drawShot, Explosions } from './effects.ts';
+import { drawBase, drawGunRange, drawHomePointer, drawShipWorkers } from './base.ts';
+import { drawBeam, drawHole, drawShot, drawUmbrella, Explosions } from './effects.ts';
 import type { Scene } from './interpolation.ts';
 import { drawMark, relationTo } from './marks.ts';
 import { drawPickup } from './pickups.ts';
@@ -47,6 +47,10 @@ export class Renderer {
   /** When each base last lost shield or health, what it had left, and whether it is gone. */
   private readonly baseHits = TEAMS.map(() => ({ left: 0, at: -Infinity, gone: true }));
 
+  /** The newest crash before this picture, and in it. */
+  private lastCrash = -1;
+  private newestCrash = -1;
+
   constructor(canvas: HTMLCanvasElement, world: { width: number; height: number; bases: BaseState[] }) {
     this.canvas = canvas;
     this.world = world;
@@ -54,7 +58,7 @@ export class Renderer {
     this.space = new Space(world);
   }
 
-  draw({ ships, shots, beams, rocks, pickups }: Scene, ownId: number, now: number, { match, bases, crashes }: Pick<State, 'match' | 'bases' | 'crashes'>): void {
+  draw({ ships, shots, beams, rocks, pickups }: Scene, ownId: number, now: number, { match, bases, crashes, holes }: Pick<State, 'match' | 'bases' | 'crashes' | 'holes'>): void {
     const own = ships.find((s) => s.id === ownId);
     if (!own) return;
     const { ctx, canvas, world } = this;
@@ -72,6 +76,8 @@ export class Renderer {
     // From here on, (0, 0) is the middle of the screen and one unit is one world unit.
     const view = this.view = viewFor(width, height);
     const scale = width / view.width;
+    this.lastCrash = this.newestCrash;
+    this.newestCrash = Math.max(this.newestCrash, ...crashes.map((c) => c.id));
     this.explosions.watchCrashes(crashes, ownId, now);
     const [shakeX, shakeY] = this.explosions.shake(now);
     ctx.setTransform(scale, 0, 0, scale, width / 2 + shakeX * scale, height / 2 + shakeY * scale);
@@ -85,6 +91,12 @@ export class Renderer {
       const condition = bases[base.side]!;
       const memory = this.baseHits[base.side]!;
       const left = condition.health + condition.shield;
+      // Rocks that have just hit it. The crash and the damage arrive together.
+      const hits = crashes.filter((c) => c.id > this.lastCrash && c.ships.length === 0).map((c) => [delta(base.x, c.x, world.width), delta(base.y, c.y, world.height)] as const)
+        .filter(([dx, dy]) => Math.hypot(dx, dy) < base.radius + 70);
+      const share = 100 / (condition.shield > 0 ? condition.startShield : condition.maxHealth);
+      const safe = match.baseSafeFor > 0 || noteFor(match, base.side) !== '';
+      if (match.phase === 1) for (const [dx, dy] of hits) this.explosions.watchBaseHit(base, safe ? null : ((memory.left - left) * share) / hits.length, dx, dy, now);
       if (left < memory.left) memory.at = now;
       memory.left = left;
       if (condition.health <= 0 && !memory.gone) this.explosions.destroyBase(base.x, base.y, now, TEAMS[base.side]!.color);
@@ -100,6 +112,12 @@ export class Renderer {
       ctx.save();
       ctx.translate(x, y);
       drawBase(ctx, base, { own: base.side === own.side, condition, hit: now - memory.at < 120, note: noteFor(match, base.side) }, now);
+      ctx.restore();
+    }
+    for (const hole of holes) {
+      ctx.save();
+      ctx.translate(...place(hole.x, hole.y));
+      drawHole(ctx, hole.age, now);
       ctx.restore();
     }
     this.explosions.watchRocks(rocks, now);
@@ -138,8 +156,15 @@ export class Renderer {
     for (const ship of ships) {
       this.explosions.watch(ship, now);
       this.explosions.watchSkill(ship, now);
+      if (ship.hero === 0 || ship.hero === 3) this.explosions.watchBigSkill(ship, now);
       if (ship.health <= 0) continue;
       const [x, y] = place(ship.x, ship.y);
+      if (ship.umbrella) {
+        ctx.save();
+        ctx.translate(x, y);
+        drawUmbrella(ctx, now);
+        ctx.restore();
+      }
       if (Math.abs(x) > view.width / 2 || Math.abs(y) > view.height / 2) {
         this.drawPointer(x, y, ship, own.side);
         continue;
@@ -153,10 +178,16 @@ export class Renderer {
       const shieldUp = this.wasJustHit(`shield up ${ship.id}`, -ship.shield, now);
       drawShip(ctx, { ...ship, hit, shieldHit, shieldUp }, now);
       ctx.restore();
+      if (ship.repairing > 0) {
+        ctx.save();
+        ctx.translate(x, y);
+        drawShipWorkers(ctx, (MARK_REACH[ship.level] ?? MARK_REACH[0]!) - 12, now);
+        ctx.restore();
+      }
       if (ship.id === ownId) continue;
       ctx.save();
       ctx.translate(x, y);
-      drawMark(ctx, relationTo(ship.side, own.side), ship.side, MARK_REACH[ship.level] ?? MARK_REACH[0]!, ship.name);
+      drawMark(ctx, relationTo(ship.side, own.side), ship.side, MARK_REACH[ship.level] ?? MARK_REACH[0]!, ship.name, ship.heroLevel);
       ctx.restore();
     }
     this.explosions.draw(ctx, now, place);

@@ -66,6 +66,7 @@ public sealed class ComputerPilot(Ship ship, Random random)
             _mayFire = random.NextDouble() < skill.Trigger;
             UseSaved();
             if (Ship.SkillReadyIn <= 0 && !Ship.InBase && random.NextDouble() < skill.Hero && SkillHelps(world)) world.UseSkill(Ship);
+            if (skill.Weapons && Ship.BigReadyIn <= 0 && Ship.HeroLevel >= HeroLevels.BigSkill && !Ship.InBase && random.NextDouble() < skill.Hero && BigSkillHelps(world)) world.UseBigSkill(Ship);
         }
         if (_untilNewTarget <= 0)
         {
@@ -86,6 +87,22 @@ public sealed class ComputerPilot(Ship ship, Random random)
         var hurt = Ship.MaxHealth - Ship.Health;
         if (Ship.SavedHealth.Count > 0 && (hurt >= Ship.SavedHealth[0] || Ship.Health < Ship.MaxHealth * 0.4)) Ship.UseSaved(PickupKind.Repair);
         if (Ship.SavedShield.Count > 0 && Game.Ship.MaxShield - Ship.Shield >= Ship.SavedShield[0]) Ship.UseSaved(PickupKind.Shield);
+    }
+
+    /// <summary>The same for the big skill. Easy ones don't use it.</summary>
+    private bool BigSkillHelps(World world)
+    {
+        var opponent = world.Ships.Where(s => s.Side != Ship.Side && s.Solid).MinBy(s => Distance(world, s.X, s.Y));
+        var away = opponent is null ? double.MaxValue : Distance(world, opponent.X, opponent.Y);
+        var home = world.Bases[1 - Ship.Side];
+        var raids = home.Vulnerable && Distance(world, home.X, home.Y) < 620;
+        return Ship.Hero switch
+        {
+            Hero.Vega => Ship.Health < Ship.MaxHealth * 0.35 && (away < 500 || raids),
+            Hero.Bulk => raids || away < 450 && Ship.Health < Ship.MaxHealth * 0.7,
+            Hero.Magda => away is > 200 and < 600 && Hits(world, opponent!),
+            _ => away < 500 && Hits(world, opponent!) || raids && Hits(world, home),
+        };
     }
 
     /// <summary>Whether this is a good moment for the skill of its hero.</summary>
@@ -111,6 +128,7 @@ public sealed class ComputerPilot(Ship ship, Random random)
 
     private ShipInput Decide(World world, PilotSkill skill)
     {
+        if (Ship.Repairing > 0 && Ship.InBase) return new ShipInput(false, false, false, Brake: true); // Waits until it is done.
         if (WantsToShop(world, skill))
         {
             if (Ship.CanShop) GoShopping(world, skill);

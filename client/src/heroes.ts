@@ -2,9 +2,13 @@ import type { PickupState, ShipState, State } from './protocol.ts';
 import { ROCK_RADIUS } from './rocks.ts';
 import { delta } from './wrap.ts';
 
+export interface SkillInfo { name: string; what: string; /** Seconds until it is ready again. */ pause: number }
+
 export interface HeroInfo {
   name: string; about: string; line: string;
-  skill: { name: string; what: string; /** Seconds until it is ready again. */ pause: number };
+  skill: SkillInfo;
+  /** On F, from level 3. */
+  big: SkillInfo;
   /** Colors of the engine flame, from the hot end to the tip. */
   flame: [string, string];
   face: string;
@@ -15,6 +19,7 @@ export const HEROES: HeroInfo[] = [
   {
     name: 'Vega Vroom', about: 'A retired racer who times everything, even trips to the shop.', line: 'Eleven seconds to buy a shield. Slow!',
     skill: { name: 'Dash', what: 'A burst of speed the way you point.', pause: 8 },
+    big: { name: 'Ghost lap', what: "Nothing can hit you for 2 seconds, but you can't fire.", pause: 45 },
     flame: ['120, 240, 255', '255, 70, 190'],
     // A racing helmet with a stripe, goggles pushed up, and a grin.
     face: `<path d="M12 62c1-10 9-14 20-14s19 4 20 14z" fill="#d8345f"/><path d="M28 44h8v9l-4 3-4-3z" fill="#8a5236"/>
@@ -28,6 +33,7 @@ export const HEROES: HeroInfo[] = [
   {
     name: 'Uncle Bulk', about: 'A kind cargo captain who worries that nobody has eaten.', line: 'Take a shield, dear. And a sandwich.',
     skill: { name: 'Pack a shield', what: '25 shield for you and teammates nearby.', pause: 20 },
+    big: { name: 'Umbrella', what: 'Stops shots and rocks around you for 4 seconds.', pause: 60 },
     flame: ['255, 230, 150', '255, 120, 30'],
     // A captain's cap, round cheeks and a big white moustache.
     face: `<path d="M4 62c2-12 13-16 28-16s26 4 28 16z" fill="#2f5d8c"/><path d="M27 48h10l-5 9z" fill="#ffd45e"/>
@@ -39,6 +45,7 @@ export const HEROES: HeroInfo[] = [
   {
     name: 'Magda Magnet', about: 'An inventor who collects everything and denies it.', line: 'I am not hoarding. They followed me home.',
     skill: { name: 'Come here', what: 'Pulls in all coins and pickups nearby.', pause: 12 },
+    big: { name: 'Black hole', what: 'Drags in rocks and opponents in front of you.', pause: 50 },
     flame: ['230, 180, 255', '130, 60, 255'],
     // Wild purple hair with a magnet and a coin stuck in it, and round glasses.
     face: `<path d="M10 62c2-10 10-14 22-14s20 4 22 14z" fill="#e8edf7"/><path d="M27 48l5 8 5-8z" fill="#4fc79a"/>
@@ -51,6 +58,7 @@ export const HEROES: HeroInfo[] = [
   {
     name: 'Flint Pebble', about: 'A miner who names every rock, and apologizes before throwing it.', line: 'Sorry, Barbara. Off you go!',
     skill: { name: 'Rock throw', what: 'Hurls the nearest rock forward. 60 damage.', pause: 10 },
+    big: { name: 'Rock shower', what: 'Eight rocks in a fan, 25 damage each.', pause: 50 },
     flame: ['255, 245, 170', '90, 220, 90'],
     // A miner's helmet with a lamp, thick eyebrows and a square, dusty chin.
     face: `<path d="M6 62c2-11 11-15 26-15s24 4 26 15z" fill="#7a5a3a"/><path d="M18 48l4 14M46 48l-4 14" stroke="#e7a13a" stroke-width="4"/>
@@ -60,6 +68,24 @@ export const HEROES: HeroInfo[] = [
 <path d="M27 47q5-3 10 0" stroke="#3b2418" stroke-width="2" fill="none" stroke-linecap="round"/>`,
   },
 ];
+
+/** Experience needed for each level, as in HeroLevels in server/Game/Hero.cs. */
+export const LEVEL_NEEDS = [0, 100, 400, 800, 1400, 2200];
+/** The level that brings the big skill, and the one that makes both ready sooner. */
+export const BIG_SKILL_LEVEL = 3;
+const QUICK_LEVEL = 5;
+
+/** Seconds until a skill is ready again, at the level of the ship. */
+export function pauseOf(skill: SkillInfo, own: Pick<ShipState, 'heroLevel'>): number {
+  return own.heroLevel >= QUICK_LEVEL ? skill.pause * 0.8 : skill.pause;
+}
+
+/** What a new level brings. */
+export function levelNews({ heroLevel, hero }: Pick<ShipState, 'heroLevel' | 'hero'>): string {
+  const what = heroLevel === BIG_SKILL_LEVEL ? `Press F for ${HEROES[hero]!.big.name}` : heroLevel === QUICK_LEVEL ? 'Your skills are ready sooner'
+    : heroLevel === LEVEL_NEEDS.length ? 'More health and damage, and golden edges' : 'More health and damage';
+  return `Level ${heroLevel}! ${what}`;
+}
 
 /** The face of a hero, as large as its style says. */
 export function portrait(hero: number): SVGElement {
@@ -77,12 +103,15 @@ const PACK_RANGE = 450;
 const MAX_SHIELD = 100;
 
 /** Why the skill can't be used now, or null when it can. The server decides, but doesn't tell why. */
-export function whyNoSkill(own: ShipState, { match, ships, pickups, rocks }: Pick<State, 'match' | 'ships' | 'pickups' | 'rocks'>, world: { width: number; height: number }): string | null {
-  const { name } = HEROES[own.hero]!.skill;
+export function whyNoSkill(own: ShipState, { match, ships, pickups, rocks }: Pick<State, 'match' | 'ships' | 'pickups' | 'rocks'>, world: { width: number; height: number }, big = false): string | null {
+  const { name } = HEROES[own.hero]![big ? 'big' : 'skill'];
+  const wait = big ? own.bigReadyIn : own.skillReadyIn;
   if (own.health <= 0) return 'Your ship is destroyed';
   if (match.phase === 0) return 'The match has not started yet';
   if (own.inBase) return 'Skills only work outside your base';
-  if (own.skillReadyIn > 0) return `${name} is ready in ${Math.ceil(own.skillReadyIn)}`;
+  if (big && own.heroLevel < BIG_SKILL_LEVEL) return `${name} comes at level ${BIG_SKILL_LEVEL}`;
+  if (wait > 0) return `${name} is ready in ${Math.ceil(wait)}`;
+  if (big) return null;
   const away = (thing: { x: number; y: number }) => Math.hypot(delta(own.x, thing.x, world.width), delta(own.y, thing.y, world.height));
   const useful = (p: PickupState) => p.age < 20 && away(p) < PULL_RANGE + 30;
   if (own.hero === 1 && !ships.some((s) => s.side === own.side && s.health > 0 && s.shield < MAX_SHIELD && away(s) < PACK_RANGE + 30)) return 'Everyone nearby has a full shield';
@@ -116,19 +145,22 @@ export class HeroPicker {
     if (hero === this.shown) return;
     this.shown = hero;
     this.buttons.forEach((button, i) => button.setAttribute('aria-pressed', String(i === hero)));
-    const { about, line, skill } = HEROES[hero]!;
+    const { about, line, skill, big } = HEROES[hero]!;
     const quote = document.createElement('q');
-    const what = document.createElement('span');
-    const key = document.createElement('kbd');
-    const name = document.createElement('b');
     quote.textContent = line;
-    key.textContent = 'R';
-    name.textContent = skill.name;
-    what.append(key, name, ` ${skill.what} Ready again after ${skill.pause} s.`);
+    const lines = [{ letter: 'R', ...skill }, { letter: 'F', ...big }].map(({ letter, name, what, pause }) => {
+      const row = document.createElement('span');
+      const key = document.createElement('kbd');
+      const title = document.createElement('b');
+      key.textContent = letter;
+      title.textContent = name;
+      row.append(key, title, ` ${what} ${letter === 'F' ? `From level ${BIG_SKILL_LEVEL}, every` : 'Every'} ${pause} s.`);
+      return row;
+    });
     const who = document.createElement('span');
     who.className = 'who';
     who.append(about, ' ', quote);
-    this.about.replaceChildren(who, what);
+    this.about.replaceChildren(who, ...lines);
   }
 }
 

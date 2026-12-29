@@ -1,4 +1,4 @@
-import { HEROES, portrait } from './heroes.ts';
+import { BIG_SKILL_LEVEL, HEROES, LEVEL_NEEDS, levelNews, pauseOf, portrait } from './heroes.ts';
 import { percent } from './base.ts';
 import type { BaseCondition, ShipState } from './protocol.ts';
 import { COLORS, nameOf } from './ships.ts';
@@ -42,8 +42,9 @@ export function news(before: ShipState, now: ShipState): string | null {
   }
   if (now.shield > before.shield) return `+${Math.round(now.shield - before.shield)} shield`;
   const coins = now.coins - before.coins;
+  if (before.repairing > 0 && now.repairing === 0) return now.inBase ? 'Repairs are done' : `Left before the repair was done. ${coins} ${coins === 1 ? 'coin' : 'coins'} back`;
   if (coins > 0) return coins === 1 ? '+1 coin' : `+${coins} coins`;
-  if (now.maxHealth === before.maxHealth && now.health > before.health) return `+${Math.round(now.health - before.health)} health`;
+  if (before.repairing === 0 && now.repairing === 0 && now.maxHealth === before.maxHealth && now.health > before.health) return `+${Math.round(now.health - before.health)} health`;
   return null;
 }
 
@@ -54,19 +55,24 @@ export class Panel {
   private readonly newsLine = document.querySelector<HTMLElement>('#news')!;
   private readonly weapons: { button: HTMLButtonElement; left: HTMLElement }[];
   private readonly saved: Record<SavedKind, { button: HTMLButtonElement; list: HTMLElement }>;
-  private readonly skill: { button: HTMLButtonElement; name: HTMLElement; left: HTMLElement; bar: HTMLElement };
+  private readonly skills: { button: HTMLButtonElement; name: HTMLElement; left: HTMLElement; bar: HTMLElement }[];
+  private readonly heroLevel = document.createElement('small');
+  private readonly experience = document.createElement('u');
   private hero = -1;
   private before: ShipState | null = null;
   private newsTimer = 0;
   private shown = '';
 
-  constructor(selectWeapon: (weapon: number) => void, useSaved: (kind: SavedKind) => void, useSkill: () => void) {
-    const button = document.createElement('button');
-    const [name, left, bar] = ['span', 'b', 'i'].map((tag) => document.createElement(tag)) as [HTMLElement, HTMLElement, HTMLElement];
-    button.type = 'button';
-    button.append(name, left, bar);
-    button.onclick = () => { button.blur(); useSkill(); };
-    this.skill = { button, name, left, bar };
+  constructor(selectWeapon: (weapon: number) => void, useSaved: (kind: SavedKind) => void, useSkill: (big: boolean) => void) {
+    this.skills = [false, true].map((big) => {
+      const button = document.createElement('button');
+      const [name, left, bar] = ['span', 'b', 'i'].map((tag) => document.createElement(tag)) as [HTMLElement, HTMLElement, HTMLElement];
+      button.type = 'button';
+      button.append(name, left, bar);
+      button.onclick = () => { button.blur(); useSkill(big); };
+      return { button, name, left, bar };
+    });
+    this.experience.append(document.createElement('i'));
     const savedButton = (kind: SavedKind) => {
       const button = document.createElement('button');
       const list = document.createElement('b');
@@ -112,7 +118,7 @@ export class Panel {
   }
 
   update(ships: ShipState[], own: ShipState, wave: number, home: BaseCondition): void {
-    const text = this.before && news(this.before, own);
+    const text = this.before && (own.heroLevel > this.before.heroLevel ? levelNews(own) : news(this.before, own));
     this.before = own;
     if (text) this.say(text);
 
@@ -139,7 +145,7 @@ export class Panel {
     showBar('#base-shield', home.shield, home.startShield, home.shieldComing > 0 ? ' +' : '');
     showBar('#base-health', home.health, home.maxHealth, home.healing > 0 ? ' +' : '');
     document.querySelector('#base-gun b')!.textContent = GUNS[home.gun.level - 1]!.name;
-    fill('#panel-game', [['Score', score], ['Wave', wave], ['Players', ships.length]]);
+    fill('#panel-game', [['Score', score], ['Players', ships.length]]);
     this.weapons.forEach(({ button, left }, i) => {
       left.textContent = i === 0 ? '∞' : String(ammunition[i]);
       button.disabled = i > 0 && ammunition[i] === 0;
@@ -172,23 +178,31 @@ export class Panel {
     }));
   }
 
-  /** The hero, and how long until its skill is ready. */
+  /** The hero with its level, and how long until its skills are ready. */
   private showHero(own: ShipState): void {
-    const { button, name, left, bar } = this.skill;
-    const { skill, name: heroName } = HEROES[own.hero]!;
+    const hero = HEROES[own.hero]!;
     if (this.hero !== own.hero) {
       this.hero = own.hero;
       const who = document.createElement('strong');
-      who.textContent = heroName;
-      document.querySelector('#panel-hero')!.replaceChildren(portrait(own.hero), who, button);
-      name.textContent = `R  ${skill.name}`;
-      button.title = skill.what;
+      who.append(hero.name, this.heroLevel);
+      document.querySelector('#panel-hero')!.replaceChildren(portrait(own.hero), who, this.experience, ...this.skills.map((s) => s.button));
     }
-    const wait = Math.ceil(own.skillReadyIn);
-    left.textContent = wait > 0 ? String(wait) : '';
-    button.setAttribute('aria-label', `${skill.name}, ${wait > 0 ? `ready in ${wait}` : 'ready'} (R)`);
-    button.classList.toggle('ready', wait === 0);
-    bar.style.width = `${100 * (1 - Math.min(1, own.skillReadyIn / skill.pause))}%`;
+    const [from, to] = [LEVEL_NEEDS[own.heroLevel - 1]!, LEVEL_NEEDS[own.heroLevel]];
+    this.heroLevel.textContent = `Lv ${own.heroLevel}`;
+    this.experience.title = to === undefined ? 'The highest level' : `${own.experience} of ${to} experience`;
+    (this.experience.firstElementChild as HTMLElement).style.width = `${to === undefined ? 100 : 100 * (own.experience - from) / (to - from)}%`;
+    this.skills.forEach(({ button, name, left, bar }, i) => {
+      const [key, skill, readyIn] = i === 0 ? ['R', hero.skill, own.skillReadyIn] as const : ['F', hero.big, own.bigReadyIn] as const;
+      const learned = i === 0 || own.heroLevel >= BIG_SKILL_LEVEL;
+      const wait = Math.ceil(readyIn);
+      name.textContent = `${key}  ${skill.name}`;
+      left.textContent = !learned ? `Lv ${BIG_SKILL_LEVEL}` : wait > 0 ? String(wait) : '';
+      button.title = skill.what;
+      button.setAttribute('aria-label', `${skill.name}, ${!learned ? `from level ${BIG_SKILL_LEVEL}` : wait > 0 ? `ready in ${wait}` : 'ready'} (${key})`);
+      button.classList.toggle('ready', learned && wait === 0);
+      button.classList.toggle('locked', !learned);
+      bar.style.width = learned ? `${100 * (1 - Math.min(1, readyIn / pauseOf(skill, own)))}%` : '0';
+    });
   }
 
   private setSmall(small: boolean): void {

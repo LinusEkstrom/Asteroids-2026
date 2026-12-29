@@ -159,16 +159,16 @@ function useSaved(kind: SavedKind): void {
   } else send({ type: 'use', item: SAVED_KINDS[kind].item });
 }
 
-/** Uses the hero's skill, or says why not. */
-function useSkill(): void {
+/** Uses the hero's skill, or the big one, or says why not. */
+function useSkill(big: boolean): void {
   const state = game?.state;
   const own = state?.ships.find((s) => s.id === game?.id);
   if (!own || state!.match.phase === 2 || room.isOpen) return;
-  const no = whyNoSkill(own, state!, game!.world);
+  const no = whyNoSkill(own, state!, game!.world, big);
   if (no) {
     panel.say(no);
     sound.play('refused');
-  } else send({ type: 'skill' });
+  } else send({ type: 'skill', item: big ? 1 : 0 });
 }
 
 function sendHero(hero: number): void {
@@ -215,7 +215,7 @@ listenToKeyboard((changed) => {
   if (letter === 'P') panel.toggle();
   else if (letter === 'Q') useSaved('health');
   else if (letter === 'E') useSaved('shield');
-  else if (letter === 'R') useSkill();
+  else if (letter === 'R' || letter === 'F') useSkill(letter === 'F');
   else if (letter === 'M') {
     sound.change({ muted: !sound.settings.muted });
     settingsPanel.showSound();

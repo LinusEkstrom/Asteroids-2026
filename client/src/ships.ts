@@ -55,18 +55,20 @@ const DETAIL = 4;
 const pictures = new Map<string, HTMLCanvasElement>();
 
 /** A picture of a ship pointing right. White is used for the flash when it is hit. */
-function picture(level: number, color: string, hero: number): HTMLCanvasElement {
-  const key = `${level} ${color} ${hero}`;
+function picture(level: number, color: string, hero: number, golden: boolean): HTMLCanvasElement {
+  const key = `${level} ${color} ${hero} ${golden}`;
   let image = pictures.get(key);
   if (!image) {
-    image = paintShip(DESIGNS[level] ?? DESIGNS[0]!, color, hero);
+    image = paintShip(DESIGNS[level] ?? DESIGNS[0]!, color, hero, golden);
     pictures.set(key, image);
   }
   return image;
 }
 
-export interface ShipLook { level: number; color: number; thrust: boolean; brake: boolean; shield: number; hit: boolean; /** Whether the shield has just lost or gained something. */ shieldHit: boolean; shieldUp: boolean; protectedFor: number; hero: number; dashing: boolean }
+export interface ShipLook { level: number; color: number; thrust: boolean; brake: boolean; shield: number; hit: boolean; /** Whether the shield has just lost or gained something. */ shieldHit: boolean; shieldUp: boolean; protectedFor: number; hero: number; dashing: boolean; heroLevel: number; ghost: boolean }
 
+/** The highest level has golden edges. */
+const GOLDEN_LEVEL = 6;
 /** Seconds, as in server/Game/Ship.cs. */
 const PROTECTED_SECONDS = 3;
 
@@ -87,6 +89,8 @@ export function drawShip(ctx: CanvasRenderingContext2D, look: ShipLook, now: num
     ctx.globalAlpha = Math.sin(now / 80) > 0 ? 1 : 0.35;
   }
 
+  if (look.ghost) ctx.globalAlpha = 0.28 + 0.1 * Math.sin(now / 60);
+
   ctx.globalCompositeOperation = 'lighter';
   if (look.thrust || look.dashing) {
     // Vega's is the longest and Bulk's the widest.
@@ -100,7 +104,7 @@ export function drawShip(ctx: CanvasRenderingContext2D, look: ShipLook, now: num
   }
   ctx.globalCompositeOperation = 'source-over';
 
-  ctx.drawImage(picture(look.level, look.hit ? '#ffffff' : color, look.hero), -REACH, -REACH, REACH * 2, REACH * 2);
+  ctx.drawImage(picture(look.level, look.hit ? '#ffffff' : color, look.hero, look.heroLevel >= GOLDEN_LEVEL), -REACH, -REACH, REACH * 2, REACH * 2);
 
   if (look.shield > 0 || look.shieldHit) {
     // The more shield there is, the brighter its edge. It lights up when something hits it, and once more when it breaks.
@@ -136,7 +140,7 @@ function flame(ctx: CanvasRenderingContext2D, x: number, y: number, direction: 1
   ctx.fill();
 }
 
-function paintShip(design: Design, color: string, hero: number): HTMLCanvasElement {
+function paintShip(design: Design, color: string, hero: number, golden: boolean): HTMLCanvasElement {
   const pixels = REACH * 2 * DETAIL;
   return paint(pixels, pixels, (ctx) => {
     ctx.scale(DETAIL, DETAIL);
@@ -170,9 +174,10 @@ function paintShip(design: Design, color: string, hero: number): HTMLCanvasEleme
     metal.addColorStop(0, '#8b98b3');
     metal.addColorStop(0.5, '#4b566d');
     metal.addColorStop(1, '#2b3347');
-    ctx.shadowColor = color;
+    const edge = golden ? '#ffd23d' : color;
+    ctx.shadowColor = edge;
     ctx.shadowBlur = 5 * DETAIL;
-    both(design.wings, metal, color, 1.1);
+    both(design.wings, metal, edge, golden ? 1.8 : 1.1);
     ctx.shadowBlur = 0;
     for (const part of design.trim) both(part, color, 'rgba(0, 0, 0, 0.35)', 0.5);
 
@@ -187,8 +192,8 @@ function paintShip(design: Design, color: string, hero: number): HTMLCanvasEleme
     ctx.closePath();
     ctx.fillStyle = hull;
     ctx.fill();
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 1.1;
+    ctx.strokeStyle = edge;
+    ctx.lineWidth = golden ? 1.8 : 1.1;
     ctx.stroke();
 
     // A stripe in the ship's color along the back.

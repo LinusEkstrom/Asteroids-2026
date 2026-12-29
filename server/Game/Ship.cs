@@ -50,9 +50,40 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
     public double DashFor { get; private set; }
     private double _topSpeed = MaxSpeed;
 
+    /// <summary>The same for the big skill.</summary>
+    public double BigReadyIn { get; private set; }
+    /// <summary>Seconds left of a ghost lap, and of an umbrella.</summary>
+    public double GhostFor { get; set; }
+    public double UmbrellaFor { get; set; }
+
+    /// <summary>Earned in this match, and separate from the score.</summary>
+    public int Experience { get; private set; }
+    public int HeroLevel => HeroLevels.Of(Experience);
+
+    /// <summary>A new level can mean more health. A damaged ship stays equally damaged.</summary>
+    public void Learn(int experience)
+    {
+        var share = Health / MaxHealth;
+        Experience += experience;
+        Health = share * MaxHealth;
+    }
+
     /// <summary>Starts the wait for the next time.</summary>
-    public void SkillUsed() => SkillReadyIn = HeroClass.Of(Hero).SkillPause;
-    public void Rest(double seconds) => SkillReadyIn = Math.Max(0, SkillReadyIn - seconds);
+    public void SkillUsed(bool big = false)
+    {
+        var pause = HeroLevel >= HeroLevels.Quick ? HeroLevels.QuickPause : 1;
+        if (big) BigReadyIn = HeroClass.Of(Hero).BigPause * pause;
+        else SkillReadyIn = HeroClass.Of(Hero).SkillPause * pause;
+    }
+
+    /// <summary>Time passes for the skills.</summary>
+    public void Rest(double seconds)
+    {
+        SkillReadyIn = Math.Max(0, SkillReadyIn - seconds);
+        BigReadyIn = Math.Max(0, BigReadyIn - seconds);
+        GhostFor = Math.Max(0, GhostFor - seconds);
+        UmbrellaFor = Math.Max(0, UmbrellaFor - seconds);
+    }
 
     public void Dash()
     {
@@ -62,7 +93,9 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
 
     public int Level { get; private set; }
     public ShipClass Class => ShipClass.Levels[Level];
-    public double MaxHealth => Class.Health;
+    public double MaxHealth => Class.Health + Math.Round(Class.Health * HeroLevels.Boost * (HeroLevel / 2), 1);
+    /// <summary>What its shots and beams do, compared to a ship at level 1.</summary>
+    public double Power => 1 + HeroLevels.Boost * (HeroLevel / 2);
     public double Radius => Class.Radius;
 
     /// <summary>The controls held down now. A quick tap on fire is remembered until the next tick.</summary>
@@ -123,12 +156,14 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
     {
         Array.Clear(_ammunition);
         LoseSaved();
+        Repairing = 0;
+        Experience = 0;
         _owned.Clear();
         _owned.Add(0);
         SetLevel(0);
         (Weapon, Input, _wantsToFire, _reload) = (Weapon.Basic, default, false, 0);
         (Health, Shield, RespawnIn, ProtectedFor, JustDestroyed) = (MaxHealth, 0, 0, 0, false);
-        (SkillReadyIn, DashFor) = (0, 0);
+        (SkillReadyIn, BigReadyIn, DashFor, GhostFor, UmbrellaFor) = (0, 0, 0, 0, 0);
         (Score, Coins, DamageDone, Kills, Deaths, Ready, CanBuyStarters, CanPickHero) = (0, coins, 0, 0, 0, false, true, true);
     }
 
@@ -149,6 +184,41 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
     public void AddShield(double amount) => Shield = Math.Min(MaxShield, Shield + amount);
     public void Heal(double amount) => Health = Math.Min(MaxHealth, Health + amount);
     public void Repair() => Health = MaxHealth;
+
+    public const double RepairPerSecond = 20;
+
+    /// <summary>Health that is paid for and still to come, as long as it stays in the base.</summary>
+    public double Repairing { get; private set; }
+    private double _repaired;
+    private int _repairPrice;
+
+    /// <summary>Starts a repair that has just been paid.</summary>
+    public void StartRepair(int price) =>
+        (Repairing, _repaired, _repairPrice) = (Math.Min(MissingHealth, price * Shop.HealthPerCoin), 0, price);
+
+    /// <summary>Goes on with the repair. It ends when the ship leaves the base.</summary>
+    public void StepRepair(double seconds)
+    {
+        if (Repairing <= 0) return;
+        if (!Alive || !InBase)
+        {
+            StopRepair();
+            return;
+        }
+        var step = Math.Min(Math.Min(Repairing, MissingHealth), RepairPerSecond * seconds);
+        Health += step;
+        _repaired += step;
+        Repairing -= step;
+        if (MissingHealth < 1e-9) Health = MaxHealth;
+        if (Repairing < 1e-9 || Health >= MaxHealth) StopRepair();
+    }
+
+    /// <summary>Gives back the coins for what wasn't repaired.</summary>
+    public void StopRepair()
+    {
+        if (Repairing > 1e-9) Coins += _repairPrice - (int)Math.Ceiling(_repaired / Shop.HealthPerCoin - 1e-9);
+        Repairing = 0;
+    }
 
     public const int MaxSaved = 3; // of each kind
 
@@ -221,6 +291,7 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
     public void SetLevel(int level)
     {
         if (level < 0 || level >= ShipClass.Levels.Length) return;
+        StopRepair();
         var share = Health / MaxHealth;
         Level = level;
         Health = share * MaxHealth;
@@ -228,7 +299,7 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
 
     public void TakeDamage(double amount, Ship? by = null)
     {
-        if (!Alive || ProtectedFor > 0) return;
+        if (!Alive || ProtectedFor > 0 || GhostFor > 0) return;
 
         if (by is not null && by.Side != Side) by.DamageDone += Math.Min(amount, Shield + Health);
         var absorbed = Math.Min(Shield, amount);
@@ -238,7 +309,7 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
 
         RespawnIn = RespawnSeconds;
         Shield = 0;
-        DashFor = 0;
+        DashFor = UmbrellaFor = 0;
         VelocityX = VelocityY = 0;
         JustDestroyed = true;
         Deaths++;
@@ -249,12 +320,16 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
         if (by is null || by == this) return;
         by.Score += Points;
         by.Kills++;
+        KilledBy = by;
     }
+
+    /// <summary>Who destroyed it the last time, if it was a ship.</summary>
+    public Ship? KilledBy { get; set; }
 
     /// <summary>Set until the world has dealt with it.</summary>
     public bool JustDestroyed { get; set; }
 
-    public bool Solid => Alive && ProtectedFor <= 0 && !InBase;
+    public bool Solid => Alive && ProtectedFor <= 0 && GhostFor <= 0 && !InBase;
 
     /// <summary>Safe inside the home base of its own side.</summary>
     public bool InBase { get; set; }
@@ -285,7 +360,7 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
     public Weapon? TryFire(double seconds)
     {
         _reload = Math.Max(0, _reload - seconds);
-        var fires = Alive && !InBase && _reload < 1e-9 && (_wantsToFire || Input.Fire);
+        var fires = Alive && !InBase && GhostFor <= 0 && _reload < 1e-9 && (_wantsToFire || Input.Fire);
         if (fires || !Alive || InBase) _wantsToFire = false;
         if (!fires) return null;
 

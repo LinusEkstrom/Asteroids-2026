@@ -18,14 +18,18 @@ Computer ships take the places that no player has: easy, moderate, hard or none 
 
 A new game waits 30 seconds for others before its first match. It is in the list on the start screen meanwhile, and "Find a game" there joins one that waits. Whoever made the game can start it at once with "Start now". It also starts at once when players have all places. To wait for longer, set for example `"Match": { "Waiting": 60 }` in `server/appsettings.json`.
 
-You also pick a hero, in the waiting room or in the shop before you leave your base for the first time. Any hero can fly any ship. R uses the hero's skill, but not inside your base:
+You also pick a hero, in the waiting room or in the shop before you leave your base for the first time. Any hero can fly any ship. R uses the hero's skill, and F the big skill that comes at level 3. Neither works inside your base:
 
-- **Vega Vroom** dashes: a burst of speed for a second, every 8 seconds.
-- **Uncle Bulk** gives 25 shield to himself and teammates nearby, every 20 seconds.
-- **Magda Magnet** pulls in all coins and pickups nearby, every 12 seconds.
-- **Flint Pebble** hurls the nearest rock forward for 60 damage, every 10 seconds.
+| Hero | R | F |
+| --- | --- | --- |
+| **Vega Vroom** | Dash: a burst of speed, every 8 s | Ghost lap: nothing can hit her for 2 s, but she can't fire, every 45 s |
+| **Uncle Bulk** | 25 shield for himself and teammates nearby, every 20 s | Umbrella: stops the other team's shots, and rocks, around him for 4 s, every 60 s |
+| **Magda Magnet** | Pulls in all coins and pickups nearby, every 12 s | Black hole: drags in rocks and opponents for 3 s, every 50 s |
+| **Flint Pebble** | Hurls the nearest rock forward for 60 damage, every 10 s | Rock shower: eight rocks in a fan, 25 damage each, every 50 s |
 
-Each team has a home base in its half of the world. The house at the edge of your screen points to yours. You start there, and come back there when you are destroyed. Nothing can hurt you inside it, but you can't fire from there. Your ship slows down by itself inside it, unless you thrust. Press B, or click the base, to buy weapons, a shield, repairs or a bigger ship. Bought ships are kept when you are destroyed.
+Breaking rocks and destroying ships gives experience, and teammates nearby get half as much. There are six levels in each match. Levels 2, 4 and 6 give 5% more health and damage each, level 3 the big skill, and at level 5 both skills are ready 20% sooner. Levels are kept when you are destroyed and start over with the next match.
+
+Each team has a home base in its half of the world. The house at the edge of your screen points to yours. You start there, and come back there when you are destroyed. Nothing can hurt you inside it, but you can't fire from there. Your ship slows down by itself inside it, unless you thrust. A repair takes a while, 20 health a second, and you can shop meanwhile. If you leave early, you get coins back for the rest. Press B, or click the base, to buy weapons, a shield, repairs or a bigger ship. Bought ships are kept when you are destroyed.
 
 ## Play
 

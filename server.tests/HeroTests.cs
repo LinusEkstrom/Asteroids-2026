@@ -165,4 +165,106 @@ public class HeroTests
         world.RemoveShip(stays);
         Assert.Empty(world.Ships);
     }
+
+    private void PrepareBig(Hero hero)
+    {
+        _own.Hero = hero;
+        Assert.False(_world.UseBigSkill(_own)); // Not learned yet.
+        _own.Learn(400);
+    }
+
+    [Fact]
+    public void Experience_brings_levels_with_more_health_and_damage()
+    {
+        _own.TakeDamage(50);
+        _own.Learn(99);
+        Assert.Equal((1, 100), (_own.HeroLevel, _own.MaxHealth));
+        _own.Learn(1);
+        Assert.Equal((2, 105, 52.5), (_own.HeroLevel, _own.MaxHealth, _own.Health));
+        Assert.Equal(1.05, _own.Power, 6);
+        _own.Learn(1300);
+        Assert.Equal((5, 110), (_own.HeroLevel, _own.MaxHealth));
+        _own.Hero = Hero.Vega;
+        Assert.True(_world.UseSkill(_own));
+        Assert.Equal(6.4, _own.SkillReadyIn, 6);
+        _own.Learn(800);
+        Assert.Equal((6, 115), (_own.HeroLevel, _own.MaxHealth));
+
+        _own.TakeDamage(1000);
+        Assert.Equal(6, _own.HeroLevel); // Kept when destroyed, but not for the next match.
+        _own.Reset(0);
+        Assert.Equal((1, 0, 100), (_own.HeroLevel, _own.Experience, _own.Health));
+    }
+
+    [Fact]
+    public void Destroying_a_ship_teaches_the_whole_team_nearby()
+    {
+        _opponent.TakeDamage(1000, _own);
+        _world.Step(Tick);
+        Assert.Equal((100, 50, 0), (_own.Experience, _friend.Experience, _opponent.Experience));
+    }
+
+    [Fact]
+    public void Nothing_hits_Vega_on_her_ghost_lap_and_she_can_not_fire()
+    {
+        PrepareBig(Hero.Vega);
+        Assert.True(_world.UseBigSkill(_own));
+        _own.TakeDamage(50);
+        _own.Input = new ShipInput(false, false, false, Fire: true);
+        Run(1.5);
+        Assert.Equal(_own.MaxHealth, _own.Health);
+        Assert.Empty(_world.Shots);
+        Run(0.6);
+        Assert.NotEmpty(_world.Shots);
+        Assert.InRange(_own.BigReadyIn, 42, 44);
+    }
+
+    [Fact]
+    public void Shots_and_rocks_stop_at_the_umbrella()
+    {
+        PrepareBig(Hero.Bulk);
+        (_friend.X, _friend.Y) = (1400, 300);
+        _opponent.Angle = Math.PI;
+        _opponent.Input = new ShipInput(false, false, false, Fire: true);
+        var rock = new Rock(1, 1, 1300, 600, 0, -200);
+        _world.AddRock(rock);
+        Assert.True(_world.UseBigSkill(_own));
+        Run(3);
+        Assert.Equal((_own.MaxHealth, 100), (_own.Health, _friend.Health));
+        Assert.True(rock.VelocityY > 0);
+        Run(3);
+        Assert.True(_friend.Health < 100);
+    }
+
+    [Fact]
+    public void The_black_hole_gathers_rocks_and_opponents()
+    {
+        PrepareBig(Hero.Magda);
+        (_opponent.X, _opponent.Y) = (1900, 300);
+        (_friend.X, _friend.Y) = (1630, 600);
+        var rock = new Rock(1, 2, 1630, 0, 0, 0);
+        _world.AddRock(rock);
+        Assert.True(_world.UseBigSkill(_own));
+        Run(1);
+        Assert.True(_opponent.VelocityX < -100);
+        Assert.True(rock.VelocityY > 50);
+        Assert.Equal((0, 0), (_friend.VelocityX, _friend.VelocityY));
+        Run(2.1);
+        Assert.Empty(_world.Holes);
+        Run(0.1);
+        Assert.True(Math.Abs(rock.VelocityY) <= rock.Class.MaxSpeed + 1);
+    }
+
+    [Fact]
+    public void A_rock_shower_hurts_what_is_in_front_and_leaves_nothing()
+    {
+        PrepareBig(Hero.Flint);
+        (_opponent.X, _opponent.Y) = (1450, 300);
+        Assert.True(_world.UseBigSkill(_own));
+        Assert.Equal(8, _world.Rocks.Count);
+        Run(2);
+        Assert.True(_opponent.Health <= 75);
+        Assert.Equal(100, _friend.Health);
+        Assert.All(_world.Rocks, r => Assert.False(r.Alive));
+    }
 }

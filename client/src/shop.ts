@@ -7,7 +7,7 @@ export const ITEMS: { name: string; what: string; level?: number; part?: 'base' 
   { name: 'Long laser', what: '10 beams' },
   { name: 'Cluster bomb', what: '3 bombs' },
   { name: 'Shield', what: '+50 shield' },
-  { name: 'Repair', what: '4 per coin' },
+  { name: 'Repair', what: '20 a second' },
   { name: 'Fighter', what: '150 health', level: 1 },
   { name: 'Cruiser', what: '200 health', level: 2 },
   { name: 'Base shield', what: '+50% in 30 s', part: 'base' },
@@ -28,6 +28,8 @@ export const GUNS = [
 const FIRST_KEY = 2;
 const MAX_SHIELD = 100;
 const HEALTH_PER_COIN = 4;
+/** As in server/Game/Ship.cs. */
+const REPAIR_PER_SECOND = 20;
 
 /** Coins that something costs now. You pay for the health that a repair gives back, or for as much as you can afford. */
 export function priceOf(item: number, own: ShipState, prices: number[], home: BaseCondition | null = null): number {
@@ -49,6 +51,7 @@ export function refusal(item: number, own: ShipState, price: number, home: BaseC
   }
   if (level !== undefined && own.owned.includes(level)) return own.level === level ? 'Flying it' : null;
   if ((name === 'Shield' || name === 'Small shield') && own.shield >= MAX_SHIELD) return 'Full';
+  if (name === 'Repair' && own.repairing > 0) return `Ready in ${Math.ceil(own.repairing / REPAIR_PER_SECOND)} s`;
   if (name === 'Repair' && own.health >= own.maxHealth) return 'Not damaged';
   return own.coins < price ? 'Too few coins' : null;
 }
@@ -157,7 +160,7 @@ export class Shop {
 
   private show(): void {
     const own = this.own!;
-    const content = JSON.stringify([own.coins, own.shield, own.health, own.level, own.owned, own.canShop, own.canBuyStarters, own.canPickHero, this.home && [this.home.shield + this.home.shieldComing >= this.home.maxShield, this.home.health < this.home.maxHealth, this.home.healing > 0, this.home.gun.level]]);
+    const content = JSON.stringify([own.coins, own.shield, own.health, own.repairing, own.level, own.owned, own.canShop, own.canBuyStarters, own.canPickHero, this.home && [this.home.shield + this.home.shieldComing >= this.home.maxShield, this.home.health < this.home.maxHealth, this.home.healing > 0, this.home.gun.level]]);
     if (content === this.shown) return;
     this.shown = content;
     this.coins.textContent = own.canShop ? `You have ${own.coins} coins` : 'Slow down to buy';
@@ -177,6 +180,10 @@ export class Shop {
       const { level } = ITEMS[i]!;
       const owned = level !== undefined && own.owned.includes(level);
       button.disabled = !own.canShop || no !== null;
+      // The bar behind a repair shows how far it has come.
+      const repairs = ITEMS[i]!.name === 'Repair' && own.repairing > 0;
+      button.classList.toggle('working', repairs);
+      button.style.setProperty('--done', repairs ? `${100 * own.health / (own.health + own.repairing)}%` : '0%');
       button.title = no ?? '';
       price.textContent = owned ? (no ?? 'Yours') : no && no !== 'Too few coins' ? no : cost === 1 ? '1 coin' : `${cost} coins`;
     });

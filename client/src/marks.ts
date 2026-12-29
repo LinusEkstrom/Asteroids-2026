@@ -11,7 +11,7 @@ export function relationTo(side: number, ownSide: number): Relation {
  * Shows whether another ship is on our team, with a small shape and a nickname or word as well as the color of its team:
  * a triangle over teammates and a diamond over opponents. Faint, so that it doesn't draw attention from the ship.
  */
-export function drawMark(ctx: CanvasRenderingContext2D, relation: Relation, side: number, reach: number, name = ''): void {
+export function drawMark(ctx: CanvasRenderingContext2D, relation: Relation, side: number, reach: number, name = '', level = 1): void {
   ctx.save();
   ctx.globalAlpha = 0.75;
   ctx.fillStyle = TEAMS[side]!.color;
@@ -32,7 +32,7 @@ export function drawMark(ctx: CanvasRenderingContext2D, relation: Relation, side
   ctx.textAlign = 'center';
   ctx.shadowColor = '#000';
   ctx.shadowBlur = 4;
-  ctx.fillText(name || (relation === 'teammate' ? 'Teammate' : 'Opponent'), 0, 2 * reach + 17);
+  ctx.fillText((name || (relation === 'teammate' ? 'Teammate' : 'Opponent')) + (level > 1 ? ` · level ${level}` : ''), 0, 2 * reach + 17);
   ctx.restore();
 }
 

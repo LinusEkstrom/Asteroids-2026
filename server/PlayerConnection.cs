@@ -57,7 +57,7 @@ public static class PlayerConnection
             else if (message is { Type: "hero", Hero: { } hero })
                 game.SetHero(player, (Hero)hero);
             else if (message?.Type == "skill")
-                game.UseSkill(player);
+                game.UseSkill(player, big: message.Item == 1);
             else if (message is { Type: "team", Team: { } team })
                 game.ChangeTeam(player, team);
             else if (message?.Type == "computers")

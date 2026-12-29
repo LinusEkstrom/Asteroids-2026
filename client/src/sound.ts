@@ -25,6 +25,8 @@ const HEARING = 1500;
 /** One for each hero. */
 const SKILL_SOUNDS: { name: SoundName; rate: number }[] = [{ name: 'laser', rate: 0.55 }, { name: 'shieldUp', rate: 0.75 }, { name: 'shieldDown', rate: 1.5 }, { name: 'strongShot', rate: 0.5 }];
 
+const BIG_SKILL_SOUNDS: { name: SoundName; rate: number }[] = [{ name: 'shieldDown', rate: 0.6 }, { name: 'shieldUp', rate: 0.5 }, { name: 'clusterBomb', rate: 0.5 }, { name: 'strongShot', rate: 0.38 }];
+
 /** Something to play. Things that happen to other ships and rocks have a distance, from your own ship. */
 export interface Heard { name: SoundName; rate?: number; /** From 0 to 1. */ volume?: number; dx?: number; dy?: number }
 
@@ -67,6 +69,8 @@ export function listen(before: State, now: State, ownId: number, world: { width:
   for (const ship of now.ships) {
     const last = before.ships.find((s) => s.id === ship.id);
     if (last && ship.health > 0 && ship.skillReadyIn > last.skillReadyIn + 1) heard.push({ ...SKILL_SOUNDS[ship.hero]!, ...at(ship) });
+    if (last && ship.health > 0 && ship.bigReadyIn > last.bigReadyIn + 1) heard.push({ ...BIG_SKILL_SOUNDS[ship.hero]!, ...at(ship) });
+    if (last && ship.heroLevel > last.heroLevel && ship === own) heard.push({ name: 'powerUp', rate: 0.8 });
     if (!last) {
       if (ship.computer) heard.push({ name: 'computerJoins' });
     } else if (last.health > 0 && ship.health <= 0) heard.push({ name: 'shipExplode', ...at(ship) });
@@ -104,7 +108,7 @@ function listenToOwn(before: ShipState, own: ShipState): Heard[] {
   // Changing to another ship changes the health too, and that isn't damage.
   if (own.level === before.level && own.health < before.health) heard.push({ name: 'hit' });
   const saved = (ship: ShipState) => ship.savedHealth.length + ship.savedShield.length;
-  const found = saved(own) > saved(before) || own.ammunition.some((left, i) => left > before.ammunition[i]!) || (own.level === before.level && own.health > before.health);
+  const found = saved(own) > saved(before) || own.ammunition.some((left, i) => left > before.ammunition[i]!) || (own.level === before.level && own.health > before.health && before.repairing === 0 && own.repairing === 0) || (before.repairing > 0 && own.repairing === 0);
   if (found && coins >= 0) heard.push({ name: 'powerUp' });
   if (own.inBase && !before.inBase) heard.push({ name: 'enterBase' });
   return heard;

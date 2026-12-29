@@ -100,6 +100,69 @@ export function drawShot(ctx: CanvasRenderingContext2D, shot: ShotState): void {
   ctx.restore();
 }
 
+/** Seconds and world units, as in HeroClass in server/Game/Hero.cs. */
+const HOLE_SECONDS = 3;
+const HOLE_RANGE = 480;
+const UMBRELLA_RADIUS = 170;
+
+/** Magda's black hole at (0, 0) of ctx: a dark middle, with light that spirals into it. */
+export function drawHole(ctx: CanvasRenderingContext2D, age: number, now: number): void {
+  const size = Math.min(1, age / 0.25, Math.max(0, HOLE_SECONDS - age) / 0.3);
+  const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, HOLE_RANGE * size + 1);
+  glow.addColorStop(0, 'rgba(150, 70, 255, 0.45)');
+  glow.addColorStop(0.25, 'rgba(110, 50, 220, 0.2)');
+  glow.addColorStop(1, 'rgba(80, 30, 180, 0)');
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(0, 0, HOLE_RANGE * size + 1, 0, 2 * Math.PI);
+  ctx.fill();
+  ctx.lineCap = 'round';
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 42; i++) {
+    // Each streak starts far out, and is faster and closer to the middle as it goes.
+    const t = (now / 1100 + i * 0.381966) % 1;
+    const far = size * (46 + (HOLE_RANGE - 60) * (1 - t) ** 1.7);
+    const angle = i * 2.4 + 5 * t * t;
+    ctx.globalAlpha = 0.75 * Math.sin(Math.PI * t) * size;
+    ctx.strokeStyle = i % 3 === 0 ? '#ffffff' : '#c58cff';
+    ctx.lineWidth = 1.5 + 2 * t;
+    ctx.beginPath();
+    ctx.arc(0, 0, far, angle, angle + 0.12 + 0.35 * t);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.shadowColor = '#c58cff';
+  ctx.shadowBlur = 30;
+  ctx.fillStyle = '#05020c';
+  ctx.strokeStyle = '#e4c8ff';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(0, 0, 40 * size, 0, 2 * Math.PI);
+  ctx.fill();
+  ctx.stroke();
+}
+
+/** Bulk's umbrella around (0, 0) of ctx, seen from above: eight panels between ribs, with a scalloped edge. */
+export function drawUmbrella(ctx: CanvasRenderingContext2D, now: number): void {
+  const panels = 8;
+  const step = (2 * Math.PI) / panels;
+  ctx.rotate(now / 2600);
+  for (let i = 0; i < panels; i++) {
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 212, 94, 0.17)' : 'rgba(255, 255, 255, 0.09)';
+    ctx.strokeStyle = 'rgba(255, 224, 140, 0.9)';
+    ctx.lineWidth = 3;
+    const [a, b] = [i * step, (i + 1) * step];
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(Math.cos(a) * UMBRELLA_RADIUS, Math.sin(a) * UMBRELLA_RADIUS);
+    ctx.quadraticCurveTo(Math.cos(a + step / 2) * UMBRELLA_RADIUS * 0.94, Math.sin(a + step / 2) * UMBRELLA_RADIUS * 0.94, Math.cos(b) * UMBRELLA_RADIUS, Math.sin(b) * UMBRELLA_RADIUS);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+}
+
 /** What a skill looks like when it is used, for each hero: how far the ring reaches and its color. Magda's closes in. */
 const SKILL_RINGS = [
   { reach: 110, color: '#78f0ff', inward: false }, { reach: 450, color: '#ffd45e', inward: false },
@@ -108,6 +171,7 @@ const SKILL_RINGS = [
 const RING_MS = 650;
 const SPARK_MS = 480;
 const SHAKE_MS = 320;
+const NOTE_MS = 1300;
 
 /** Notices when a ship or a rock is destroyed and plays an explosion there. */
 export class Explosions {
@@ -121,6 +185,14 @@ export class Explosions {
   watchSkill(ship: ShipState, now: number): void {
     if (ship.health > 0 && ship.skillReadyIn > (this.waits.get(ship.id) ?? Infinity) + 1) this.rings.push({ x: ship.x, y: ship.y, start: now, hero: ship.hero });
     this.waits.set(ship.id, ship.skillReadyIn);
+  }
+
+  private readonly bigWaits = new Map<number, number>();
+
+  /** The same for the big skill, for heroes where little else shows it. */
+  watchBigSkill(ship: ShipState, now: number): void {
+    if (ship.health > 0 && ship.bigReadyIn > (this.bigWaits.get(ship.id) ?? Infinity) + 1) this.rings.push({ x: ship.x, y: ship.y, start: now, hero: ship.hero });
+    this.bigWaits.set(ship.id, ship.bigReadyIn);
   }
 
   private drawRings(ctx: CanvasRenderingContext2D, now: number, place: (x: number, y: number) => [number, number]): void {
@@ -149,6 +221,32 @@ export class Explosions {
       const rays = Array.from({ length: 9 + Math.round(22 * strength) }, () => ({ angle: Math.random() * 2 * Math.PI, reach: (35 + Math.random() * 90) * (0.55 + strength) }));
       this.sparks.push({ x, y, start: now, strength, rays });
       if (ships.includes(ownId)) this.shakes.push({ start: now, strength });
+    }
+  }
+
+  private notes: { x: number; y: number; start: number; text: string; color: string }[] = [];
+
+  /** Says, where something hits a base, how much it lost. lost is null while bases are safe. */
+  watchBaseHit(base: { x: number; y: number }, lost: number | null, dx: number, dy: number, now: number): void {
+    if (lost !== null && lost < 0.05) return;
+    const far = Math.hypot(dx, dy) || 1;
+    const text = lost === null ? 'Safe' : `−${lost < 1 ? lost.toFixed(1) : Math.round(lost * 10) / 10}%`;
+    this.notes.push({ x: base.x + dx * (1 + 34 / far), y: base.y + dy * (1 + 34 / far), start: now, text, color: lost === null ? '#9ff0d0' : '#ff8f7a' });
+  }
+
+  private drawNotes(ctx: CanvasRenderingContext2D, now: number, place: (x: number, y: number) => [number, number]): void {
+    this.notes = this.notes.filter((n) => now - n.start < NOTE_MS);
+    ctx.font = '700 20px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    for (const { x, y, start, text, color } of this.notes) {
+      const t = (now - start) / NOTE_MS;
+      const [px, py] = place(x, y);
+      ctx.globalAlpha = Math.min(1, 2 * (1 - t));
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#050812';
+      ctx.strokeText(text, px, py - 26 * t);
+      ctx.fillStyle = color;
+      ctx.fillText(text, px, py - 26 * t);
     }
   }
 
@@ -258,6 +356,8 @@ export class Explosions {
         ctx.fill();
       }
     }
+    ctx.globalCompositeOperation = 'source-over';
+    this.drawNotes(ctx, now, place);
     ctx.restore();
   }
 }

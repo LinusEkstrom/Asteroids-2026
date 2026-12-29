@@ -21,7 +21,7 @@ public sealed record MatchRules
     public double Results { get; init; } = 20;
 
     /// <summary>What a rock does to a base that it hits: this many times what it does to a ship.</summary>
-    public double RockDamage { get; init; } = 0.5;
+    public double RockDamage { get; init; } = 1.5;
     /// <summary>The same when everyone is in one team, and rocks are the only danger.</summary>
     public double RockDamageAlone { get; init; } = 3;
 }
