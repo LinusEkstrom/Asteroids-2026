@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Asteroids</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M16 3 26 28 16 23 6 28Z' fill='none' stroke='%237fdbff' stroke-width='3'/></svg>" />
-    <script type="module" crossorigin src="/assets/index-Dg6b9LMC.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-BlXeegZC.css">
+    <script type="module" crossorigin src="/assets/index-DO3bX2P0.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-beOISXwu.css">
   </head>
   <body>
     <canvas id="game"></canvas>
@@ -18,14 +18,17 @@
         <dl id="panel-game"></dl>
         <h2>Weapons</h2>
         <div id="panel-weapons"></div>
-        <h2>Players</h2>
+        <h2>Teams</h2>
         <ol id="panel-players"></ol>
       </div>
     </section>
     <p id="news" role="status"></p>
     <p id="notice" role="status"></p>
-    <button id="settings-button" type="button" aria-expanded="false" aria-controls="settings">Color</button>
-    <section id="settings" aria-label="Color" hidden>
+    <button id="settings-button" type="button" aria-expanded="false" aria-controls="settings">Team and color</button>
+    <section id="settings" aria-label="Team and color" hidden>
+      <h2>Team</h2>
+      <div id="teams"></div>
+      <h2>Color</h2>
       <div id="colors"></div>
     </section>
     <section id="shop" aria-label="Shop" hidden>
@@ -34,6 +37,6 @@
       <div id="shop-coins"></div>
       <div id="shop-items"></div>
     </section>
-    <p id="help">Turn with ← → or A D. Thrust with ↑ or W. Brake with ↓ or S. Fire with space. Weapons 1 to 5. Panel P. Shop B in your base.</p>
+    <p id="help">Turn with ← → or A D. Thrust with ↑ or W. Brake with ↓ or S. Fire with space. Weapons 1 to 5. Panel P. Shop: stop in your base and press B.</p>
   </body>
 </html>

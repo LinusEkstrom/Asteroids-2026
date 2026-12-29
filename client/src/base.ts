@@ -1,11 +1,10 @@
 import type { BaseState } from './protocol.ts';
+import { TEAMS } from './teams.ts';
 
-const OWN = '#6ff0c0';
-const OTHER = '#ff9a7a';
 
 /** Draws a home base at (0, 0) of ctx: a station with a turning ring under a see-through dome. */
 export function drawBase(ctx: CanvasRenderingContext2D, base: BaseState, own: boolean, now: number): void {
-  const color = own ? OWN : OTHER;
+  const color = TEAMS[base.side]!.color;
   const { radius } = base;
 
   const dome = ctx.createRadialGradient(0, 0, radius * 0.3, 0, 0, radius);
@@ -55,25 +54,26 @@ export function drawBase(ctx: CanvasRenderingContext2D, base: BaseState, own: bo
   ctx.strokeStyle = color;
   ctx.lineWidth = 2.5;
   ctx.stroke();
-  drawHouse(ctx, own ? '#0e1a24' : '#2a1410', 0.8);
+  drawHouse(ctx, '#0e1a24', 0.8);
 
   ctx.fillStyle = color;
   ctx.font = '600 15px system-ui, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText(own ? 'Your base' : 'Other base', 0, radius + 22);
+  ctx.fillText(own ? 'Your base' : `Base of the ${TEAMS[base.side]!.name}`, 0, radius + 22);
 }
 
 /** A house at (0, 0) of ctx, to show the way home from the edge of the view. */
-export function drawHomePointer(ctx: CanvasRenderingContext2D, direction: number): void {
+export function drawHomePointer(ctx: CanvasRenderingContext2D, direction: number, side: number): void {
+  const { color } = TEAMS[side]!;
   ctx.fillStyle = '#0e1a24d0';
-  ctx.strokeStyle = OWN;
+  ctx.strokeStyle = color;
   ctx.lineWidth = 2;
   circle(ctx, 0, 0, 17);
   ctx.fill();
   ctx.stroke();
-  drawHouse(ctx, OWN, 0.75);
+  drawHouse(ctx, color, 0.75);
   ctx.rotate(direction);
-  ctx.fillStyle = OWN;
+  ctx.fillStyle = color;
   ctx.beginPath();
   ctx.moveTo(28, 0);
   ctx.lineTo(20, 6);

@@ -43,7 +43,8 @@ public sealed class Shot(Ship owner, double x, double y, double velocityX, doubl
         var first = 1.0;
         foreach (var target in targets)
         {
-            if (target == Owner || !target.Solid) continue;
+            // Shots pass through teammates, and through the ship that fired them.
+            if (!target.Solid || target is Ship ship && ship.Side == Owner.Side) continue;
             // Check the whole path of this tick, because a fast shot could otherwise jump past its target.
             var along = Collisions.FirstTouch(
                 WrapMath.Delta(X, target.X, worldWidth), WrapMath.Delta(Y, target.Y, worldHeight),

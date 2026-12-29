@@ -4,7 +4,7 @@ import { Panel } from './panel.ts';
 import type { Input, Settings, ShipState, State, Welcome } from './protocol.ts';
 import { Renderer } from './render.ts';
 import { Shop } from './shop.ts';
-import { savedSettings, SettingsPanel } from './settings.ts';
+import { savedSettings, savedTeam, SettingsPanel } from './settings.ts';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
 const status = document.querySelector<HTMLElement>('#status')!;
@@ -16,7 +16,8 @@ let input: Input = { left: false, right: false, thrust: false, brake: false, fir
 let game: { id: number; buffer: StateBuffer; renderer: Renderer } | null = null;
 
 function connect(): void {
-  const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+  const team = savedTeam();
+  const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws${team === null ? '' : `?team=${team}`}`);
   socket = ws;
 
   // The server was probably restarted, perhaps with new code, so fetch the page again.
@@ -57,7 +58,7 @@ function showNotice(own: ShipState): void {
   if (own.ghost) notice.textContent = `You start here in ${Math.max(1, Math.ceil(own.respawnIn))}…`;
   else if (own.health <= 0) notice.textContent = 'Your ship was destroyed';
   else if (own.protectedFor > 0) notice.textContent = `Nothing can hit you for ${Math.ceil(own.protectedFor)}…`;
-  else if (own.canShop && !shop.isOpen) notice.textContent = 'Press B to buy things';
+  else if (own.canShop && !shop.isOpen) notice.textContent = 'Press B or click your base to buy things';
   else if (own.inBase && !own.canShop) notice.textContent = 'Slow down to buy things';
   else notice.textContent = '';
 }
@@ -78,7 +79,7 @@ function sendSettings(settings: Settings): void {
   send({ type: 'settings', ...settings });
 }
 
-const settingsPanel = new SettingsPanel(sendSettings);
+const settingsPanel = new SettingsPanel(sendSettings, (team) => send({ type: 'team', team }));
 const panel = new Panel(selectWeapon);
 const shop = new Shop({
   buy: (item) => send({ type: 'buy', item }),
@@ -94,8 +95,15 @@ listenToKeyboard((changed) => {
   else if (number <= 5) selectWeapon(number - 1);
 }, (letter) => {
   if (letter === 'P') panel.toggle();
-  else shop.toggle();
+  else openShop();
 });
+
+function openShop(): void {
+  if (!shop.toggle()) panel.say('Fly to your base and stop inside it to shop');
+}
+
+canvas.onclick = (e) => { if (game?.renderer.isHome(e.clientX, e.clientY)) openShop(); };
+canvas.onmousemove = (e) => { canvas.style.cursor = game?.renderer.isHome(e.clientX, e.clientY) ? 'pointer' : ''; };
 
 function frame(now: number): void {
   if (game) game.renderer.draw(game.buffer.at(now), game.id, now);

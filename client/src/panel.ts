@@ -1,5 +1,6 @@
 import type { ShipState } from './protocol.ts';
 import { COLORS } from './ships.ts';
+import { TEAMS } from './teams.ts';
 
 /** On the keys 1 to 5, as in server/Game/Weapon.cs. */
 const WEAPONS = ['Basic gun', 'Heavy shots', 'Short laser', 'Long laser', 'Cluster bomb'];
@@ -45,6 +46,13 @@ export class Panel {
     this.setSmall(small);
   }
 
+  /** Shows a short message for a moment. */
+  say(text: string): void {
+    this.newsLine.textContent = text;
+    clearTimeout(this.newsTimer);
+    this.newsTimer = window.setTimeout(() => { this.newsLine.textContent = ''; }, NEWS_MS);
+  }
+
   toggle(): void {
     const small = !this.root.classList.contains('small');
     this.setSmall(small);
@@ -59,14 +67,10 @@ export class Panel {
   update(ships: ShipState[], own: ShipState, wave: number): void {
     const text = this.before && news(this.before, own);
     this.before = own;
-    if (text) {
-      this.newsLine.textContent = text;
-      clearTimeout(this.newsTimer);
-      this.newsTimer = window.setTimeout(() => { this.newsLine.textContent = ''; }, NEWS_MS);
-    }
+    if (text) this.say(text);
 
     const players = ships
-      .map((s) => ({ id: s.id, color: s.color, score: s.score }))
+      .map((s) => ({ id: s.id, color: s.color, score: s.score, side: s.side }))
       .sort((a, b) => b.score - a.score || a.id - b.id);
     const { score, coins, weapon, ammunition, maxHealth } = own;
     const [health, shield] = [Math.ceil(own.health), Math.ceil(own.shield)];
@@ -84,7 +88,16 @@ export class Panel {
       button.disabled = i > 0 && ammunition[i] === 0;
       button.setAttribute('aria-pressed', String(i === weapon));
     });
-    document.querySelector('#panel-players')!.replaceChildren(...players.map((player) => {
+    document.querySelector('#panel-players')!.replaceChildren(...TEAMS.flatMap((team, side) => {
+      const members = players.filter((p) => p.side === side);
+      if (members.length === 0) return [];
+      const head = document.createElement('li');
+      const total = document.createElement('b');
+      head.className = 'team';
+      head.style.color = team.color;
+      total.textContent = String(members.reduce((sum, p) => sum + p.score, 0));
+      head.append(side === own.side ? `${team.name} (your team)` : team.name, total);
+      return [head, ...members.map((player) => {
       const row = document.createElement('li');
       const dot = document.createElement('i');
       const points = document.createElement('b');
@@ -94,6 +107,7 @@ export class Panel {
       row.classList.toggle('own', player.id === own.id);
       row.append(dot, player.id === own.id ? `${color.name} (you)` : color.name, points);
       return row;
+      })];
     }));
   }
 

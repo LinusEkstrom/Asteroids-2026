@@ -69,7 +69,7 @@ public class PowerUpTests
     [Fact]
     public void A_laser_goes_through_one_ship_into_the_next_and_across_the_edge()
     {
-        var third = _world.AddShip()!;
+        var third = _world.AddShip(wantedSide: 1)!;
         (_shooter.X, _shooter.Y) = (1000, 100);
         (_target.X, _target.Y) = (1000, 20);
         (third.X, third.Y) = (1000, 1650);

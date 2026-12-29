@@ -22,7 +22,7 @@ public sealed record ShipClass(double Health, double Radius, double Acceleration
     ];
 }
 
-public sealed class Ship(int id, int color) : ITarget
+public sealed class Ship(int id, int color, int side = 0) : ITarget
 {
     public const double TurnSpeed = 4.0;       // radians per second
     public const double Drag = 0.35;           // share of the speed lost per second, roughly
@@ -38,8 +38,8 @@ public sealed class Ship(int id, int color) : ITarget
     public const double MaxShield = 100;
 
     public int Id { get; } = id;
-    /// <summary>The half of the world where it starts and comes back: 0 is left and 1 is right.</summary>
-    public int Side { get; init; }
+    /// <summary>Its team, which is also the half of the world where it starts and comes back: 0 is left and 1 is right.</summary>
+    public int Side { get; private set; } = side;
     public int Color { get; set; } = color;
     public int Level { get; private set; }
     public ShipClass Class => ShipClass.Levels[Level];
@@ -125,6 +125,8 @@ public sealed class Ship(int id, int color) : ITarget
         if (Alive) return;
 
         RespawnIn = RespawnSeconds;
+        _healthOnReturn = null;
+        Shield = 0;
         VelocityX = VelocityY = 0;
         JustDestroyed = true;
         // The extra weapons are lost with the ship.
@@ -160,7 +162,31 @@ public sealed class Ship(int id, int color) : ITarget
         if (RespawnIn > 0) return;
 
         Ghost = false;
-        (Health, Shield, RespawnIn, ProtectedFor) = (MaxHealth, 0, 0, ProtectedSeconds);
+        (Health, RespawnIn, ProtectedFor) = ((_healthOnReturn ?? 1) * MaxHealth, 0, ProtectedSeconds);
+        _healthOnReturn = null;
+    }
+
+    /// <summary>What share of its health a ship that changed team still has. Null after being destroyed: then it is as good as new.</summary>
+    private double? _healthOnReturn;
+
+    /// <summary>Changes team. The ship waits as a ghost in the other half, and keeps what it has, damage included.</summary>
+    public void ChangeSide(int side)
+    {
+        if (side == Side || side is not (0 or 1)) return;
+        Side = side;
+        if (Alive)
+        {
+            _healthOnReturn = Health / MaxHealth;
+            Health = 0;
+            VelocityX = VelocityY = 0;
+            RespawnIn = GhostSeconds;
+        }
+        else if (Ghost)
+        {
+            // It was already waiting in the wrong half, so find a new place.
+            Ghost = false;
+            RespawnIn = GhostSeconds;
+        }
     }
 
     /// <summary>Keeps a ship protected a little longer, so that it never turns solid inside something.</summary>

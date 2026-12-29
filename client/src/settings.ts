@@ -1,7 +1,15 @@
 import type { Settings, ShipState } from './protocol.ts';
 import { COLORS } from './ships.ts';
+import { TEAMS } from './teams.ts';
 
 const STORAGE_KEY = 'asteroids.settings';
+/** Kept for each browser tab, so that two windows on one computer can be on different teams. */
+const TEAM_KEY = 'asteroids.team';
+
+/** The team that you picked earlier in this tab, or null when the server may choose. */
+export function savedTeam(): string | null {
+  return sessionStorage.getItem(TEAM_KEY);
+}
 
 /** What you picked earlier in this browser. A color left empty means that the server chooses. */
 export function savedSettings(): Settings {
@@ -13,12 +21,13 @@ export function savedSettings(): Settings {
   }
 }
 
-/** The panel for choosing a color. */
+/** The panel for choosing a color and a team. */
 export class SettingsPanel {
   private readonly colors: HTMLButtonElement[];
+  private readonly teams: HTMLButtonElement[];
   private shown = '';
 
-  constructor(onChange: (settings: Settings) => void) {
+  constructor(onChange: (settings: Settings) => void, onTeam: (team: number) => void) {
     const toggle = document.querySelector<HTMLButtonElement>('#settings-button')!;
     const panel = document.querySelector<HTMLElement>('#settings')!;
 
@@ -48,11 +57,19 @@ export class SettingsPanel {
       element.style.background = color.value;
       return element;
     });
+    this.teams = TEAMS.map((team, i) => {
+      const element = button('#teams', () => {
+        sessionStorage.setItem(TEAM_KEY, String(i));
+        onTeam(i);
+      });
+      element.style.color = team.color;
+      return element;
+    });
   }
 
-  /** Shows which color is yours and which colors other players have. */
+  /** Shows which color and team are yours, and what other players have. */
   update(ships: ShipState[], own: ShipState): void {
-    const state = JSON.stringify([own.color, ships.map((s) => s.color)]);
+    const state = JSON.stringify([own.color, own.side, ships.map((s) => [s.color, s.side])]);
     if (state === this.shown) return;
     this.shown = state;
 
@@ -63,6 +80,11 @@ export class SettingsPanel {
       button.title = label;
       button.setAttribute('aria-label', label);
       button.setAttribute('aria-pressed', String(i === own.color));
+    });
+    this.teams.forEach((button, i) => {
+      const count = ships.filter((s) => s.side === i).length;
+      button.textContent = `${TEAMS[i]!.name} (${count})`;
+      button.setAttribute('aria-pressed', String(i === own.side));
     });
   }
 }

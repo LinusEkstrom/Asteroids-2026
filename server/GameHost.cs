@@ -25,11 +25,11 @@ public sealed class GameHost(ILogger<GameHost> logger) : BackgroundService
     private readonly List<Player> _players = [];
 
     /// <summary>Adds a player, or returns null when the game is full.</summary>
-    public Player? Join()
+    public Player? Join(int? team)
     {
         lock (_lock)
         {
-            if (_world.AddShip() is not { } ship) return null;
+            if (_world.AddShip(team) is not { } ship) return null;
             var player = new Player(ship);
             player.Outbox.Writer.TryWrite(Json.Write(new WelcomeMessage(ship.Id, _world.Width, _world.Height, TickRate,
                 [.. _world.Bases.Select(b => new BaseState(b.Side, b.X, b.Y, b.Radius))], Shop.Prices)));
@@ -62,6 +62,11 @@ public sealed class GameHost(ILogger<GameHost> logger) : BackgroundService
     public void SetColor(Player player, int color)
     {
         lock (_lock) _world.TrySetColor(player.Ship, color);
+    }
+
+    public void ChangeTeam(Player player, int team)
+    {
+        lock (_lock) player.Ship.ChangeSide(team);
     }
 
     public void Buy(Player player, ShopItem item)

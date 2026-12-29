@@ -34,14 +34,14 @@ public sealed class World(double width, double height, Random? random = null)
     /// <summary>One in the middle of each half.</summary>
     public IReadOnlyList<HomeBase> Bases { get; } = [new(0, width / 4, height / 2), new(1, width * 3 / 4, height / 2)];
 
-    /// <summary>Adds a ship in the half of the world with the fewest ships, or returns null when the game is full.</summary>
-    public Ship? AddShip()
+    /// <summary>Adds a ship to the wanted team, or else to the one with the fewest ships, or returns null when the game is full.</summary>
+    public Ship? AddShip(int? wantedSide = null)
     {
         if (_ships.Count >= MaxShips) return null;
 
         var color = Enumerable.Range(0, MaxShips).First(c => _ships.All(s => s.Color != c));
-        var side = _ships.Count(s => s.Side == 0) <= _ships.Count(s => s.Side == 1) ? 0 : 1;
-        var ship = new Ship(_nextId++, color) { Side = side };
+        var side = wantedSide is 0 or 1 ? wantedSide.Value : _ships.Count(s => s.Side == 0) <= _ships.Count(s => s.Side == 1) ? 0 : 1;
+        var ship = new Ship(_nextId++, color, side);
         (ship.X, ship.Y) = StartingPlace(ship);
         _ships.Add(ship);
         return ship;
@@ -136,7 +136,7 @@ public sealed class World(double width, double height, Random? random = null)
         _beams.Add(new Beam(ship.Color, x, y, ship.Angle, length));
         foreach (var target in Targets())
         {
-            if (target == ship || !target.Solid) continue;
+            if (!target.Solid || target is Ship other && other.Side == ship.Side) continue;
             if (Collisions.FirstTouch(WrapMath.Delta(x, target.X, Width), WrapMath.Delta(y, target.Y, Height),
                     dirX * length, dirY * length, target.Radius + 2) is not null)
                 target.TakeDamage(weapon.BeamDamage, ship);

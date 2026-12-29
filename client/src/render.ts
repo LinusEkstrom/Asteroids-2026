@@ -6,6 +6,7 @@ import type { BaseState, ShipState } from './protocol.ts';
 import { drawRock, ROCK_RADIUS } from './rocks.ts';
 import { COLORS, drawShip } from './ships.ts';
 import { Space } from './space.ts';
+import { TEAMS } from './teams.ts';
 import { viewFor } from './view.ts';
 import { delta } from './wrap.ts';
 
@@ -16,6 +17,8 @@ export class Renderer {
   private readonly space: Space;
   /** The size of what we see, in world units. */
   private view = viewFor(16, 9);
+  /** Where our base, or the house that points to it, was last drawn. */
+  private home: { x: number; y: number; radius: number } | null = null;
   private readonly explosions = new Explosions();
   /** When each ship and rock last lost health or shield, and what it had left. */
   private readonly hits = new Map<string, { left: number; at: number }>();
@@ -103,19 +106,44 @@ export class Renderer {
       const hit = this.wasJustHit(`ship ${ship.id}`, ship.health / ship.maxHealth + ship.shield, now);
       drawShip(ctx, { ...ship, hit }, now);
       ctx.restore();
+      if (ship.id !== ownId) this.drawTeamMark(x, y, ship);
     }
     this.explosions.draw(ctx, now, place);
     const home = world.bases.find((b) => b.side === own.side);
     if (home) {
       const [x, y] = place(home.x, home.y);
       const fit = Math.min((view.width / 2 - 34) / Math.abs(x), (view.height / 2 - 34) / Math.abs(y));
+      this.home = fit < 1 ? { x: x * fit, y: y * fit, radius: 26 } : { x, y, radius: home.radius };
       if (fit < 1) {
         ctx.save();
         ctx.translate(x * fit, y * fit);
-        drawHomePointer(ctx, Math.atan2(y, x));
+        drawHomePointer(ctx, Math.atan2(y, x), own.side);
         ctx.restore();
       }
     }
+    ctx.restore();
+  }
+
+  /** Whether a point in the window is on our own base, or on the house that points to it. */
+  isHome(clientX: number, clientY: number): boolean {
+    if (!this.home) return false;
+    const scale = this.canvas.clientWidth / this.view.width;
+    const x = (clientX - this.canvas.clientWidth / 2) / scale;
+    const y = (clientY - this.canvas.clientHeight / 2) / scale;
+    return Math.hypot(x - this.home.x, y - this.home.y) < this.home.radius;
+  }
+
+  /** A small triangle over other ships, in the color of their team. */
+  private drawTeamMark(x: number, y: number, ship: ShipState): void {
+    const { ctx } = this;
+    ctx.save();
+    ctx.translate(x, y - 46);
+    ctx.fillStyle = TEAMS[ship.side]!.color;
+    ctx.beginPath();
+    ctx.moveTo(0, 7);
+    ctx.lineTo(-7, -4);
+    ctx.lineTo(7, -4);
+    ctx.fill();
     ctx.restore();
   }
 
@@ -135,11 +163,15 @@ export class Renderer {
     ctx.translate(x * fit, y * fit);
     ctx.rotate(Math.atan2(y, x));
     ctx.fillStyle = COLORS[ship.color % COLORS.length]!.value;
+    ctx.strokeStyle = TEAMS[ship.side]!.color;
+    ctx.lineWidth = 2.5;
     ctx.beginPath();
     ctx.moveTo(12, 0);
     ctx.lineTo(-8, 9);
     ctx.lineTo(-8, -9);
+    ctx.closePath();
     ctx.fill();
+    ctx.stroke();
     ctx.restore();
   }
 }

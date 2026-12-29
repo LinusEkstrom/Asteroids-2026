@@ -70,12 +70,14 @@ export class Shop {
     this.shown = '';
   }
 
-  toggle(): void {
+  /** Opens or closes the shop. Returns false when it can't open here. */
+  toggle(): boolean {
     if (this.isOpen) this.close();
     else if (this.own?.canShop) {
       this.root.hidden = false;
       this.show();
-    }
+    } else return false;
+    return true;
   }
 
   close(): void {

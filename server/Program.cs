@@ -31,7 +31,7 @@ app.Map("/ws", async (HttpContext context, GameHost game, IHostApplicationLifeti
     }
 
     using var socket = await context.WebSockets.AcceptWebSocketAsync();
-    await PlayerConnection.RunAsync(socket, game, lifetime.ApplicationStopping);
+    await PlayerConnection.RunAsync(socket, game, int.TryParse(context.Request.Query["team"], out var team) ? team : null, lifetime.ApplicationStopping);
 });
 
 app.Lifetime.ApplicationStarted.Register(() =>

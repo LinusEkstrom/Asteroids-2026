@@ -35,8 +35,8 @@ public sealed record PickupState(int Id, PickupKind Kind, int Value, double X, d
 public sealed record RockState(int Id, int Size, double X, double Y, double Vx, double Vy, double Age, double Health);
 
 /// <summary>From the browser. Type "input" holds the pressed controls, "settings" the wanted color,
-/// "weapon" the wanted weapon, "buy" something to buy in the base, and "ship" the level of an owned ship to change to.</summary>
-public sealed record ClientMessage(string? Type, bool Left, bool Right, bool Thrust, bool Brake, bool Fire, int? Color, int? Level, int? Weapon, int? Item);
+/// "weapon" the wanted weapon, "team" the team to change to, "buy" something to buy in the base, and "ship" the level of an owned ship to change to.</summary>
+public sealed record ClientMessage(string? Type, bool Left, bool Right, bool Thrust, bool Brake, bool Fire, int? Color, int? Level, int? Weapon, int? Item, int? Team);
 
 public static class Json
 {

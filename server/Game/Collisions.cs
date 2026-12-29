@@ -23,7 +23,7 @@ public static class Collisions
         return along <= 1 ? along : null;
     }
 
-    /// <summary>Makes two overlapping ships bounce apart and hurts both, more the harder they hit.</summary>
+    /// <summary>Makes two overlapping ships bounce apart. It hurts both, more the harder they hit, unless they are teammates.</summary>
     public static void Bounce(Ship a, Ship b, double worldWidth, double worldHeight)
     {
         if (!a.Solid || !b.Solid) return;
@@ -53,7 +53,7 @@ public static class Collisions
         b.VelocityX += push * nx;
         b.VelocityY += push * ny;
 
-        if (impact < HarmlessSpeed) return;
+        if (impact < HarmlessSpeed || a.Side == b.Side) return;
         a.TakeDamage(impact * DamagePerSpeed);
         b.TakeDamage(impact * DamagePerSpeed);
     }

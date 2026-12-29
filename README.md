@@ -12,7 +12,9 @@ A multiplayer Asteroids game for the browser with a C# server. So far: up to 8 s
 
 Other power-ups give you a shield or repair your ship. P or a click makes the stats panel smaller. 
 
-Each half of the world has a home base. The house at the edge of your screen points to yours. Nothing can hurt you inside it, but you can't fire from there. Slow down and press B to buy weapons, a shield, repairs or a bigger ship. Bought ships are kept when you are destroyed.
+There are two teams, the Comets and the Meteors. New players join the smaller one, and "Team and color" in the top right corner changes it. Teammates can't hurt each other, so put everyone in one team to play together against the rocks.
+
+Each team has a home base in its half of the world. The house at the edge of your screen points to yours. Nothing can hurt you inside it, but you can't fire from there. Slow down and press B, or click the base, to buy weapons, a shield, repairs or a bigger ship. Bought ships are kept when you are destroyed.
 
 ## Play
 
