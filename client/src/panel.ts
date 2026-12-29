@@ -12,10 +12,10 @@ export function news(before: ShipState, now: ShipState): string | null {
   if (before.health <= 0 || now.health <= 0) return null;
   const weapon = now.ammunition.findIndex((left, i) => left > before.ammunition[i]!);
   if (weapon > 0) return `${WEAPONS[weapon]}. Press ${weapon + 1} to use it`;
-  if (now.shield > before.shield) return 'Shield';
+  if (now.shield > before.shield) return `+${Math.round(now.shield - before.shield)} shield`;
   const coins = now.coins - before.coins;
   if (coins > 0) return coins === 1 ? '+1 coin' : `+${coins} coins`;
-  if (now.maxHealth === before.maxHealth && now.health > before.health) return 'Ship repaired';
+  if (now.maxHealth === before.maxHealth && now.health > before.health) return `+${Math.round(now.health - before.health)} health`;
   return null;
 }
 

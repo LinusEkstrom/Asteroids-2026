@@ -8,6 +8,8 @@ public static class Shop
     /// <summary>Ships must slow down to this before they can buy anything.</summary>
     public const double MaxSpeed = 60.0;
 
+    public const double ShieldSold = 50;
+
     /// <summary>In coins, in the order of ShopItem.</summary>
     public static readonly IReadOnlyList<int> Prices = [30, 50, 100, 80, 40, 25, 150, 400];
 
@@ -30,7 +32,7 @@ public static class Shop
             case ShopItem.ShortLaser: ship.AddAmmunition(Weapon.ShortLaser); break;
             case ShopItem.LongLaser: ship.AddAmmunition(Weapon.LongLaser); break;
             case ShopItem.ClusterBomb: ship.AddAmmunition(Weapon.ClusterBomb); break;
-            case ShopItem.Shield: ship.AddShield(); break;
+            case ShopItem.Shield: ship.AddShield(ShieldSold); break;
             case ShopItem.Repair: ship.Repair(); break;
             case ShopItem.Fighter or ShopItem.Cruiser:
                 ship.AddShip(LevelOf(item));

@@ -28,7 +28,7 @@ public sealed record ShotState(ShotKind Kind, int Color, double X, double Y, dou
 
 public sealed record BeamState(int Color, double X, double Y, double Angle, double Length, double Age);
 
-/// <summary>Value is what a coin is worth.</summary>
+/// <summary>Value is what a coin is worth, or how much shield or health the pickup gives.</summary>
 public sealed record PickupState(int Id, PickupKind Kind, int Value, double X, double Y, double Vx, double Vy, double Age);
 
 /// <summary>Size goes from 0, huge, to 3, tiny.</summary>

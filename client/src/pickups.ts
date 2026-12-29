@@ -14,12 +14,12 @@ const PICKUPS = [
   { color: '#5fe08a', sign: 'repair' },
 ];
 
-/** Draws a coin or power-up at (0, 0) of ctx. Weapons show the number of their key. */
+/** Draws a coin or power-up at (0, 0) of ctx. Weapons show the number of their key, and shields and repairs how much they give. */
 export function drawPickup(ctx: CanvasRenderingContext2D, pickup: PickupState, now: number): void {
   const left = LIFETIME - pickup.age;
   ctx.globalAlpha = left < 4 && Math.sin(now / 70) < 0 ? 0.25 : 1;
   if (pickup.kind === 0) drawCoin(ctx, pickup, now);
-  else drawPowerUp(ctx, PICKUPS[pickup.kind] ?? PICKUPS[0]!, now + pickup.id * 300);
+  else drawPowerUp(ctx, PICKUPS[pickup.kind] ?? PICKUPS[0]!, pickup.value, now + pickup.id * 300);
 }
 
 function glow(ctx: CanvasRenderingContext2D, color: string, radius: number): void {
@@ -49,8 +49,11 @@ function drawCoin(ctx: CanvasRenderingContext2D, { id, value }: PickupState, now
   ctx.stroke();
 }
 
-function drawPowerUp(ctx: CanvasRenderingContext2D, { color, sign }: { color: string; sign: string }, now: number): void {
-  glow(ctx, color, 38 + 5 * Math.sin(now / 250));
+function drawPowerUp(ctx: CanvasRenderingContext2D, { color, sign }: { color: string; sign: string }, value: number, now: number): void {
+  // Shields and repairs come in three sizes, so that you can see from afar which ones are worth a detour.
+  const size = value >= 100 ? 1.5 : value >= 50 ? 1.2 : value > 0 ? 0.95 : 1;
+  ctx.scale(size, size);
+  glow(ctx, color, (value >= 100 ? 46 : 38) + 5 * Math.sin(now / 250));
   ctx.fillStyle = '#111830e6';
   ctx.strokeStyle = color;
   ctx.lineWidth = 2.5;
@@ -60,6 +63,14 @@ function drawPowerUp(ctx: CanvasRenderingContext2D, { color, sign }: { color: st
   ctx.stroke();
 
   ctx.fillStyle = color;
+  if (value > 0) {
+    ctx.font = '800 11px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(value), 0, 9);
+    ctx.translate(0, -4);
+    ctx.scale(0.72, 0.72);
+  }
   ctx.beginPath();
   if (sign === 'shield') {
     ctx.moveTo(0, -9);

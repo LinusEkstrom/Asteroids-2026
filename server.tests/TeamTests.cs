@@ -61,9 +61,9 @@ public class TeamTests
         var ship = world.AddShip(0)!;
         var other = world.AddShip(1)!;
         ship.Coins = 80;
-        ship.AddShield();
+        ship.AddShield(50);
         ship.TakeDamage(80); // 50 goes to the shield.
-        ship.AddShield();
+        ship.AddShield(50);
         ship.AddAmmunition(Weapon.Heavy);
         world.ChangeSide(ship, 1);
         world.ChangeSide(ship, 7); // Doesn't exist.

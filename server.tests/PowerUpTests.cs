@@ -103,9 +103,9 @@ public class PowerUpTests
     public void Shield_and_repair_work_and_shields_do_not_grow_without_limit()
     {
         _shooter.TakeDamage(40);
-        Make(PickupKind.Repair).GiveTo(_shooter);
+        Make(PickupKind.Repair, 100).GiveTo(_shooter);
         Assert.Equal(100, _shooter.Health);
-        for (var i = 0; i < 5; i++) Make(PickupKind.Shield).GiveTo(_shooter);
+        for (var i = 0; i < 5; i++) Make(PickupKind.Shield, 50).GiveTo(_shooter);
         Assert.Equal(Ship.MaxShield, _shooter.Shield);
     }
 
@@ -169,5 +169,30 @@ public class PowerUpTests
             (25 * size.Coin25Chance + 10 * size.Coin10Chance + 5 * (1 - size.Coin25Chance - size.Coin10Chance))).Sum();
         Assert.InRange(coins, 40, 55);
         Assert.True(coins > Shop.Prices[(int)ShopItem.Repair]);
+    }
+
+    [Fact]
+    public void Shields_and_repairs_come_in_three_sizes_and_stop_at_the_maximum()
+    {
+        _shooter.TakeDamage(80);
+        Make(PickupKind.Repair, 25).GiveTo(_shooter);
+        Assert.Equal(45, _shooter.Health);
+        Make(PickupKind.Repair, 50).GiveTo(_shooter);
+        Assert.Equal(95, _shooter.Health);
+        Make(PickupKind.Repair, 100).GiveTo(_shooter);
+        Assert.Equal(100, _shooter.Health);
+
+        Make(PickupKind.Shield, 25).GiveTo(_shooter);
+        Make(PickupKind.Shield, 50).GiveTo(_shooter);
+        Assert.Equal(75, _shooter.Shield);
+        Make(PickupKind.Shield, 100).GiveTo(_shooter);
+        Assert.Equal(100, _shooter.Shield);
+
+        var random = new Random(1);
+        var amounts = Enumerable.Range(0, 20000).SelectMany(_ => Pickup.Drops(RockSize.All[0], random))
+            .Where(d => d.Kind is PickupKind.Shield or PickupKind.Repair).Select(d => d.Value).ToList();
+        Assert.Equal([25, 50, 100], amounts.Distinct().Order());
+        Assert.InRange(amounts.Count(a => a == 25) / (double)amounts.Count, 0.45, 0.55);
+        Assert.InRange(amounts.Count(a => a == 100) / (double)amounts.Count, 0.12, 0.18);
     }
 }

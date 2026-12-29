@@ -32,7 +32,6 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
     public const double ProtectedSeconds = 3.0;  // after it has left the base again
 
     public const int Points = 250;             // score for destroying a ship
-    public const double ShieldPerPowerUp = 50;
     public const double MaxShield = 100;
 
     public int Id { get; } = id;
@@ -88,7 +87,8 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
     }
 
     public void AddAmmunition(Weapon weapon) => _ammunition[(int)weapon] += WeaponClass.Of(weapon).Ammunition;
-    public void AddShield() => Shield = Math.Min(MaxShield, Shield + ShieldPerPowerUp);
+    public void AddShield(double amount) => Shield = Math.Min(MaxShield, Shield + amount);
+    public void Heal(double amount) => Health = Math.Min(MaxHealth, Health + amount);
     public void Repair() => Health = MaxHealth;
 
     public bool Alive => Health > 0;
