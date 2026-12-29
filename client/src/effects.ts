@@ -13,8 +13,8 @@ interface Explosion { x: number; y: number; start: number; size: number; glow: n
 
 const EXPLOSION_MS = 900;
 
-/** Size of a shot by its kind: basic, heavy, bomb and fragment. */
-const SHOT_SIZE = [1, 1.8, 1, 0.8];
+/** Size of a shot by its kind: basic, heavy, bomb, fragment and bomblet. */
+const SHOT_SIZE = [1, 1.8, 1, 0.8, 0.65];
 /** Seconds that a beam is seen, as in server/Game/Shot.cs. */
 const BEAM_LIFETIME = 0.2;
 
@@ -36,7 +36,9 @@ export function drawBeam(ctx: CanvasRenderingContext2D, beam: BeamState): void {
   }
 }
 
-function drawBomb(ctx: CanvasRenderingContext2D, color: string, age: number): void {
+function drawBomb(ctx: CanvasRenderingContext2D, color: string, age: number, size: number): void {
+  ctx.save();
+  ctx.scale(size, size);
   ctx.fillStyle = '#20263a';
   ctx.strokeStyle = color;
   ctx.lineWidth = 2.5;
@@ -49,7 +51,21 @@ function drawBomb(ctx: CanvasRenderingContext2D, color: string, age: number): vo
   ctx.beginPath();
   ctx.arc(0, 0, 3.5, 0, 2 * Math.PI);
   ctx.fill();
+  ctx.restore();
 }
+
+/** A flash where a bomb or bomblet has just split. */
+function drawSplit(ctx: CanvasRenderingContext2D, age: number): void {
+  if (age > SPLIT_SECONDS) return;
+  const left = 1 - age / SPLIT_SECONDS;
+  const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, 34);
+  glow.addColorStop(0, `rgba(255, 244, 210, ${0.8 * left})`);
+  glow.addColorStop(0.4, `rgba(255, 160, 60, ${0.45 * left})`);
+  glow.addColorStop(1, 'rgba(255, 90, 20, 0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(-34, -34, 68, 68);
+}
+const SPLIT_SECONDS = 0.16;
 
 /** A glowing ball with a tail of fire, so that it can't be mistaken for an ordinary shot. */
 function drawHeavyShot(ctx: CanvasRenderingContext2D, color: string, shot: ShotState): void {
@@ -80,7 +96,8 @@ function drawHeavyShot(ctx: CanvasRenderingContext2D, color: string, shot: ShotS
 /** Draws a shot at (0, 0) of ctx, as a streak of light unless it is a bomb. */
 export function drawShot(ctx: CanvasRenderingContext2D, shot: ShotState): void {
   const color = colorOf(shot.color);
-  if (shot.kind === 2) return drawBomb(ctx, color, shot.age);
+  if (shot.kind === 3 || shot.kind === 4) drawSplit(ctx, shot.age);
+  if (shot.kind === 2 || shot.kind === 4) return drawBomb(ctx, color, shot.age, SHOT_SIZE[shot.kind]!);
   if (shot.kind === 1) return drawHeavyShot(ctx, color, shot);
   const size = SHOT_SIZE[shot.kind] ?? 1;
   ctx.save();

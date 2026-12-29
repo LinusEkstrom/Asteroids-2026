@@ -51,7 +51,7 @@ export function listen(before: State, now: State, ownId: number, world: { width:
     else if (shot.kind === 2) heard.push({ name: 'strongShot', rate: 0.6, ...at(shot) });
     else if (!burst) {
       burst = true;
-      heard.push({ name: 'clusterBomb', ...at(shot) });
+      heard.push({ name: 'clusterBomb', rate: shot.kind === 4 ? 1.35 : 1, ...at(shot) });
     }
   }
   for (const beam of now.beams) if (beam.age <= since) heard.push({ name: 'laser', rate: beam.length > 300 ? 0.9 : 1.2, ...at(beam) });

@@ -8,7 +8,7 @@ A multiplayer Asteroids game for the browser with a C# server. On the start scre
 | 2 | Heavy shots, three times the damage | 40 shots |
 | 3 | Short laser, goes through everything in its way | 15 beams |
 | 4 | Long laser, reaches further and hurts more | 10 beams |
-| 5 | Cluster bomb, bursts into 12 fragments | 3 bombs |
+| 5 | Cluster bomb, splits into 5 bomblets and then 20 fragments that keep flying forward, 10 damage each | 3 bombs |
 
 Other power-ups give you 25, 50 or 100 shield or health, up to your ship's maximum. If it doesn't all fit, it is saved, up to three of each. Q uses saved health and E saved shield, and they are lost with the ship. The first waves only drop small ones and simple weapons, and later waves drop better ones. P or a click makes the stats panel smaller. 
 

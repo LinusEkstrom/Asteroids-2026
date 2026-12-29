@@ -205,7 +205,7 @@ public sealed class ComputerPilot(Ship ship, Random random)
         Ship.SelectWeapon(
             Has(Weapon.ShortLaser) && distance < 280 ? Weapon.ShortLaser
             : Has(Weapon.LongLaser) && distance < 650 ? Weapon.LongLaser
-            : Has(Weapon.ClusterBomb) && distance is > 250 and < 420 ? Weapon.ClusterBomb
+            : Has(Weapon.ClusterBomb) && distance is > 150 and < 550 ? Weapon.ClusterBomb
             : Has(Weapon.Heavy) ? Weapon.Heavy : Weapon.Basic);
     }
 

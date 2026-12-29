@@ -82,21 +82,41 @@ public class PowerUpTests
     }
 
     [Fact]
-    public void A_cluster_bomb_bursts_into_fragments_and_hurts_but_does_not_destroy_a_healthy_ship()
+    public void A_cluster_bomb_splits_twice_and_keeps_flying_forward()
     {
+        _target.X = 3000; // Out of the way.
         Make(PickupKind.ClusterBomb).GiveTo(_shooter);
         Tap(Weapon.ClusterBomb);
         Assert.Equal(ShotKind.Bomb, Assert.Single(_world.Shots).Kind);
         while (_world.Shots.Any(s => s.Kind == ShotKind.Bomb)) _world.Step(Tick);
-        Assert.Equal(12, _world.Shots.Count(s => s.Kind == ShotKind.Fragment));
-        Run(1);
+        Assert.Equal((5, 5), (_world.Shots.Count(s => s.Kind == ShotKind.Bomblet), _world.Shots.Count));
+        while (_world.Shots.Any(s => s.Kind == ShotKind.Bomblet)) _world.Step(Tick);
+        Assert.Equal((20, 20), (_world.Shots.Count(s => s.Kind == ShotKind.Fragment), _world.Shots.Count));
+        Assert.All(_world.Shots, s => Assert.True(s.VelocityX * Math.Cos(_shooter.Angle) + s.VelocityY * Math.Sin(_shooter.Angle) > 280)); // The way that it was fired.
+        for (var i = 0; i < 40; i++) _world.Step(Tick);
         Assert.Empty(_world.Shots);
+    }
 
-        (_target.X, _target.Y) = (1000, 700);
-        Tap(Weapon.ClusterBomb);
-        Run(1.5);
-        Assert.InRange(_target.Health, 10, 70);
-        Assert.Equal(100, _shooter.Health);
+    [Theory]
+    [InlineData(60)]
+    [InlineData(200)]
+    [InlineData(330)]
+    public void All_or_most_of_a_cluster_bomb_hits_a_base(double away)
+    {
+        var world = new World(3200, 1800, null, new MatchRules { Opening = 0, BaseSafe = 0 });
+        var ship = world.AddShip(0)!;
+        world.AddShip(1);
+        world.Step(Tick);
+        var home = world.Bases[1];
+        home.Vulnerable = true;
+        (ship.X, ship.Y, ship.Angle, ship.InBase) = (home.X - home.Radius - away, home.Y, 0, false);
+        ship.AddAmmunition(Weapon.ClusterBomb);
+        ship.SelectWeapon(Weapon.ClusterBomb);
+        ship.Input = new ShipInput(false, false, false, Fire: true);
+        world.Step(Tick);
+        ship.Input = default;
+        for (var i = 0; i < 90; i++) world.Step(Tick);
+        Assert.InRange(HomeBase.FirstShield - home.Shield, 160, 200);
     }
 
     [Fact]

@@ -1,7 +1,7 @@
 namespace Asteroids.Server.Game;
 
-/// <summary>A cluster bomb bursts into fragments.</summary>
-public enum ShotKind { Basic, Heavy, Bomb, Fragment }
+/// <summary>A cluster bomb splits into bomblets, and they split into fragments.</summary>
+public enum ShotKind { Basic, Heavy, Bomb, Fragment, Bomblet }
 
 /// <param name="Speed">Units per second, on top of the speed of whatever fired it.</param>
 /// <param name="Lifetime">Seconds until it burns out.</param>
@@ -11,8 +11,10 @@ public sealed record ShotClass(double Speed, double Lifetime, double Damage, dou
     [
         new(Speed: 750, Lifetime: 1.0, Damage: Shot.Damage, Radius: 4),
         new(Speed: 750, Lifetime: 1.0, Damage: 3 * Shot.Damage, Radius: 6),
-        new(Speed: 380, Lifetime: 1.1, Damage: 2 * Shot.Damage, Radius: 9),
-        new(Speed: 420, Lifetime: 0.6, Damage: Shot.Damage, Radius: 4),
+        // A bomb and its bomblets do no damage themselves. All of it is in the fragments.
+        new(Speed: 430, Lifetime: 0.4, Damage: 0, Radius: 9),
+        new(Speed: 430, Lifetime: 0.6, Damage: Shot.Damage, Radius: 4),
+        new(Speed: 430, Lifetime: 0.4, Damage: 0, Radius: 6),
     ];
 
     public static ShotClass Of(ShotKind kind) => All[(int)kind];
@@ -66,18 +68,30 @@ public sealed class Shot(Ship? owner, int side, int color, double x, double y, d
         return hit is null && Age < Class.Lifetime;
     }
 
-    /// <summary>What is left when it is gone: fragments in all directions from a bomb, and otherwise nothing.</summary>
+    /// <summary>
+    /// What is left when it is gone. A bomb splits into bomblets, and each of them into fragments, when the time is up or it hits something.
+    /// The pieces fan out but keep flying forward, so that they rain down on what was in front.
+    /// </summary>
     public IEnumerable<Shot> Burst()
     {
-        const int fragments = 12;
-        if (Kind != ShotKind.Bomb) yield break;
-        for (var i = 0; i < fragments; i++)
+        var (piece, count, spread) = Kind switch
         {
-            var angle = i * 2 * Math.PI / fragments;
-            var speed = ShotClass.Of(ShotKind.Fragment).Speed;
-            yield return new Shot(Owner, Side, Color, X, Y, Math.Cos(angle) * speed, Math.Sin(angle) * speed, ShotKind.Fragment);
+            ShotKind.Bomb => (ShotKind.Bomblet, Bomblets, 0.3),
+            ShotKind.Bomblet => (ShotKind.Fragment, Fragments, 0.24),
+            _ => (Kind, 0, 0),
+        };
+        var (angle, speed) = (Math.Atan2(VelocityY, VelocityX), Math.Sqrt(VelocityX * VelocityX + VelocityY * VelocityY));
+        for (var i = 0; i < count; i++)
+        {
+            var way = angle + spread * (2.0 * i / (count - 1) - 1);
+            // Fragments differ in speed, so that they come as a shower and not in a line.
+            var pace = piece == ShotKind.Fragment ? speed * (0.85 + 0.12 * (i * 3 % 4)) : speed;
+            yield return new Shot(Owner, Side, Color, X, Y, Math.Cos(way) * pace, Math.Sin(way) * pace, piece);
         }
     }
+
+    public const int Bomblets = 5;
+    public const int Fragments = 4; // from each bomblet
 }
 
 /// <summary>A laser beam. It hits everything in its way at once, and is only kept so that players see it.</summary>
