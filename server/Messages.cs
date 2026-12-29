@@ -6,7 +6,7 @@ namespace Asteroids.Server;
 // Everything sent over the WebSocket is JSON, with enums as numbers. client/src/protocol.ts describes the same messages.
 
 public sealed record WelcomeMessage(int Id, double Width, double Height, int TickRate, IReadOnlyList<BaseState> Bases, IReadOnlyList<int> Prices,
-    string Code, WorldSize Size, string? Address)
+    string Code, WorldSize Size, string? Address, string ScoreId, string? HostKey)
 {
     public string Type => "welcome";
 }
@@ -66,8 +66,9 @@ public sealed record StrikeState(double Angle, double Length, double Age);
 /// <summary>From the browser. Type "input" holds the pressed controls, "settings" the wanted color,
 /// "name" the wanted nickname, "weapon" the wanted weapon, "team" the team to change to, "buy" something to buy in the base, "ship" the level of an owned ship to change to,
 /// "hero" the wanted hero, "skill" uses its skill, or the big one when the item is 1, "use" a saved pickup, with its kind as the item, "ready" skips the rest of the results,
-/// "start" ends the waiting, and "computers" sets how good computer ships are, or turns them off when there is no difficulty.</summary>
-public sealed record ClientMessage(string? Type, bool Left, bool Right, bool Thrust, bool Brake, bool Fire, int? Color, int? Level, int? Weapon, int? Item, int? Team, int? Difficulty, int? Hero, string? Name);
+/// "start" ends the waiting, and "computers" sets how good computer ships are, or turns them off when there is no difficulty.
+/// "remove" takes the player with that ship out of the game. Only the first player can send the last three.</summary>
+public sealed record ClientMessage(string? Type, bool Left, bool Right, bool Thrust, bool Brake, bool Fire, int? Color, int? Level, int? Weapon, int? Item, int? Team, int? Difficulty, int? Hero, string? Name, int? Ship);
 
 public static class Json
 {

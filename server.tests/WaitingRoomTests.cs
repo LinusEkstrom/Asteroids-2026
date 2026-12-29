@@ -104,10 +104,52 @@ public class WaitingRoomTests
         Run(0.1);
         Assert.Equal("Ann +1 / Cleo +1", Teams(ann));
 
-        game.SetComputers(null);
+        game.SetComputers(cleo, null); // Only the first player can.
+        Run(0.1);
+        Assert.Equal("Ann +1 / Cleo +1", Teams(ann));
+        game.SetComputers(ann, null);
         Run(0.1);
         Assert.Equal("Ann +0 / Cleo +0", Teams(ann));
         Assert.Null(_lobby.List()[0].Computers);
+    }
+
+    [Fact]
+    public void The_first_player_can_remove_another_who_then_stays_out()
+    {
+        var (game, ann) = _lobby.Create(Two, "Ann")!.Value;
+        var (away, friend) = (new Visitor("1.2.3.4", false), new Visitor("5.6.7.8", false));
+        var bo = game.Join(null, "Bo", away)!;
+        var cleo = game.Join(null, "Cleo", friend)!;
+        game.Remove(cleo, bo.Ship.Id);
+        game.Remove(ann, ann.Ship.Id);
+        Assert.False(bo.Removed.Task.IsCompleted || ann.Removed.Task.IsCompleted);
+        game.Remove(ann, bo.Ship.Id);
+        Assert.True(bo.Removed.Task.IsCompleted);
+        Assert.True(game.HasRemoved(away));
+        Assert.False(game.HasRemoved(friend));
+
+        // Another window on Ann's own computer can come back, or Ann couldn't either.
+        var window = game.Join(null, "Window")!;
+        game.Remove(ann, window.Ship.Id);
+        Assert.True(window.Removed.Task.IsCompleted);
+        Assert.False(game.HasRemoved(Visitor.Here));
+    }
+
+    [Fact]
+    public void Whoever_made_the_game_is_first_again_after_reloading()
+    {
+        var (game, ann) = _lobby.Create(Two, "Ann")!.Value;
+        Assert.True(ann.Outbox.Reader.TryRead(out var welcome));
+        var key = JsonDocument.Parse(welcome).RootElement.GetProperty("hostKey").GetString();
+        var bo = game.Join(null, "Bo")!;
+        Assert.True(bo.Outbox.Reader.TryRead(out welcome));
+        Assert.Equal(JsonValueKind.Null, JsonDocument.Parse(welcome).RootElement.GetProperty("hostKey").ValueKind);
+        game.Leave(ann);
+        Assert.Equal("Bo", _lobby.List()[0].Host);
+        game.Join(null, "Cleo", hostKey: "guess");
+        Assert.Equal("Bo", _lobby.List()[0].Host);
+        game.Join(null, "Ann", hostKey: key);
+        Assert.Equal("Ann", _lobby.List()[0].Host);
     }
 
     [Fact]

@@ -5,7 +5,7 @@ import { Space } from './space.ts';
 import { viewFor } from './view.ts';
 
 /** size goes from 0, small, to 2, and computers from 0, none, and 1, easy, to 3. */
-export interface NewGame { size: number; teamSize: number; computers: number }
+export interface NewGame { size: number; teamSize: number; computers: number; /** 1 lets anyone find the game, and 0 only those with the link. */ listed: number }
 /** A new game, the code of one to join, or any game that waits for players. */
 export type Choice = NewGame | string | (NewGame & { find: 1 });
 
@@ -14,12 +14,12 @@ const STORAGE_KEY = 'asteroids.newGame';
 const MAX_TEAM = 4;
 const REFRESH_MS = 1000;
 
-/** Two easy ships in each team, unless you chose something else last time. */
+/** Two easy ships in each team and only for those with the link, unless you chose something else last time. */
 export function readChoice(saved: string | null): NewGame {
-  const choice: NewGame = { size: 0, teamSize: 2, computers: 1 };
+  const choice: NewGame = { size: 0, teamSize: 2, computers: 1, listed: 0 };
   try {
     const old = JSON.parse(saved ?? '{}');
-    for (const [key, least, most] of [['size', 0, 2], ['teamSize', 1, MAX_TEAM], ['computers', 0, 3]] as const) {
+    for (const [key, least, most] of [['size', 0, 2], ['teamSize', 1, MAX_TEAM], ['computers', 0, 3], ['listed', 0, 1]] as const) {
       if (Number.isInteger(old[key]) && old[key] >= least && old[key] <= most) choice[key] = old[key];
     }
   } catch { /* Nonsense was saved, so use the usual choice. */ }
@@ -52,7 +52,7 @@ export class StartScreen {
   constructor(choose: (choice: Choice) => void) {
     this.choose = choose;
     const updates = [this.addChoices('#start-size', SIZES, 'size'), 
-      this.addChoices('#start-team', ['1', '2', '3', '4'], 'teamSize', 1), this.addChoices('#start-computers', ['None', ...DIFFICULTIES], 'computers')];
+      this.addChoices('#start-team', ['1', '2', '3', '4'], 'teamSize', 1), this.addChoices('#start-computers', ['None', ...DIFFICULTIES], 'computers'), this.addChoices('#start-listed', ['With the link', 'Anyone'], 'listed')];
     this.update = () => {
       for (const update of updates) update();
     };
@@ -120,7 +120,7 @@ export class StartScreen {
       if (games?.length) this.games.replaceChildren(...games.map((game) => this.buttons.get(game.code) ?? this.addGame(game.code)));
       else {
         const text = document.createElement('small');
-        text.textContent = games ? 'Nobody is playing right now. Games show up here as soon as someone makes one.' : "Can't reach the server. Trying again…";
+        text.textContent = games ? 'No open games right now. If a friend sent you a link, open that instead.' : "Can't reach the server. Trying again…";
         this.games.replaceChildren(text);
       }
     }

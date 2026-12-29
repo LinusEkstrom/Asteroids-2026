@@ -16,19 +16,25 @@ builder.Services.AddSingleton(new ServerAddress(wifi && LocalNetwork.Addresses()
 // "HighScores" in appsettings.json can name another file.
 builder.Services.AddSingleton(services => new HighScores(builder.Configuration["HighScores"] ?? HighScores.DefaultFile, services.GetRequiredService<ILogger<HighScores>>()));
 builder.Services.AddSingleton<Lobby>();
+builder.Services.AddSingleton(new VisitorLimits());
 builder.Services.AddHostedService<GameLoop>();
 
 if (wifi) builder.WebHost.UseUrls("http://*:3000");
 
 var app = builder.Build();
-app.UseWebSockets();
+// A browser that stops answering, for example because its computer sleeps, loses its place.
+app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(15), KeepAliveTimeout = TimeSpan.FromSeconds(20) });
 app.UseDefaultFiles();
 app.UseStaticFiles();
+
+Visitor VisitorOf(HttpContext context) => Visitor.Of(context.Connection.RemoteIpAddress, context.Request.Headers);
+// Tests can shorten it.
+var idleLimit = builder.Configuration.GetValue<TimeSpan?>("IdleLimit") ?? PlayerConnection.IdleLimit;
 
 app.MapGet("/games", (HttpContext context, Lobby lobby) =>
 {
     context.Response.Headers.CacheControl = "no-store";
-    return Results.Json(lobby.List(), Json.Options);
+    return Results.Json(lobby.List(VisitorOf(context)), Json.Options);
 });
 
 app.MapGet("/highscores", (HttpContext context, HighScores scores) =>
@@ -38,7 +44,7 @@ app.MapGet("/highscores", (HttpContext context, HighScores scores) =>
 });
 
 // "?game=" joins a game, "?find=1" any game that waits for players, and otherwise a new one is made.
-app.Map("/ws", async (HttpContext context, Lobby lobby, IHostApplicationLifetime lifetime) =>
+app.Map("/ws", async (HttpContext context, Lobby lobby, VisitorLimits limits, IHostApplicationLifetime lifetime) =>
 {
     // Browsers let any website open a WebSocket to this computer, so only accept our own page.
     var sameSite = Uri.TryCreate(context.Request.Headers.Origin, UriKind.Absolute, out var origin)
@@ -49,6 +55,18 @@ app.Map("/ws", async (HttpContext context, Lobby lobby, IHostApplicationLifetime
         return;
     }
 
+    var visitor = VisitorOf(context);
+    if (!limits.TryEnter(visitor))
+    {
+        context.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+        return;
+    }
+    try { await Welcome(context, visitor, lobby, limits, lifetime.ApplicationStopping); }
+    finally { limits.Leave(visitor); }
+});
+
+async Task Welcome(HttpContext context, Visitor visitor, Lobby lobby, VisitorLimits limits, CancellationToken stopping)
+{
     using var socket = await context.WebSockets.AcceptWebSocketAsync();
     int? Number(string key) => int.TryParse(context.Request.Query[key], out var number) ? number : null;
     var name = Lobby.CleanName(context.Request.Query["name"]);
@@ -56,20 +74,32 @@ app.Map("/ws", async (HttpContext context, Lobby lobby, IHostApplicationLifetime
     (RunningGame Game, Player Player)? place = null;
     if (context.Request.Query["game"].ToString() is { Length: > 0 } code)
     {
-        if (lobby.Find(code) is not { } game) refusal = "gone";
-        else if (game.Join(Number("team"), name) is not { } player) refusal = "full";
+        if (!limits.MayTryCode(visitor)) refusal = "guessing";
+        else if (lobby.Find(code) is not { } game)
+        {
+            limits.GuessedWrong(visitor);
+            refusal = "gone";
+        }
+        else if (game.HasRemoved(visitor)) refusal = "removed";
+        else if (game.Join(Number("team"), name, visitor, context.Request.Query["host"]) is not { } player) refusal = "full";
         else place = (game, player);
     }
     else
     {
-        var options = GameOptions.From(Number("size"), Number("teamSize"), Number("computers"));
-        place = Number("find") == 1 ? lobby.FindOrCreate(options, name) : lobby.Create(options, name);
+        var options = GameOptions.From(Number("size"), Number("teamSize"), Number("computers"), Number("listed"));
+        place = Number("find") == 1 ? lobby.FindOrCreate(options, name, visitor) : lobby.Create(options, name, visitor);
         if (place is null) refusal = "busy";
     }
 
-    if (place is var (joined, me)) await PlayerConnection.RunAsync(socket, joined, me, lifetime.ApplicationStopping);
-    else await socket.CloseAsync(System.Net.WebSockets.WebSocketCloseStatus.PolicyViolation, refusal, lifetime.ApplicationStopping);
-});
+    if (place is var (joined, me)) await PlayerConnection.RunAsync(socket, joined, me, visitor.AtHome ? null : idleLimit, stopping);
+    else
+    {
+        using var soon = CancellationTokenSource.CreateLinkedTokenSource(stopping);
+        soon.CancelAfter(PlayerConnection.Goodbye);
+        try { await socket.CloseAsync(System.Net.WebSockets.WebSocketCloseStatus.PolicyViolation, refusal, soon.Token); }
+        catch (Exception e) when (e is OperationCanceledException or System.Net.WebSockets.WebSocketException) { }
+    }
+}
 
 app.Lifetime.ApplicationStarted.Register(() =>
 {

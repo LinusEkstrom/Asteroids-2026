@@ -24,6 +24,9 @@ let game: { id: number; world: Welcome; buffer: StateBuffer; renderer: Renderer;
 /** The game in the address of the page, or null for the start screen. */
 const codeInAddress = () => new URLSearchParams(location.search).get('game');
 
+/** Remembers in this tab that we made the game. */
+const HOST_KEY = 'asteroids.host';
+
 /** Joins the game in the address, makes a new one, or finds one that waits for players. */
 function connect(newGame: Exclude<Choice, string> | null = null): void {
   const wanted = new URLSearchParams({ name: savedName() });
@@ -32,6 +35,8 @@ function connect(newGame: Exclude<Choice, string> | null = null): void {
     wanted.set('game', codeInAddress()!);
     const team = savedTeam();
     if (team !== null) wanted.set('team', team);
+    const [code, key] = (sessionStorage.getItem(HOST_KEY) ?? '').split(':');
+    if (key && code === codeInAddress()) wanted.set('host', key);
   }
   status.textContent = 'Connecting…';
   const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?${wanted}`);
@@ -46,6 +51,7 @@ function connect(newGame: Exclude<Choice, string> | null = null): void {
       game = { id: message.id, world: message, buffer: new StateBuffer(message), renderer: new Renderer(canvas, message), state: null };
       // From now on the address is the link to this game, so reloading the page comes back to it.
       if (codeInAddress() !== message.code) history.pushState(null, '', `?game=${message.code}`);
+      if (message.hostKey) sessionStorage.setItem(HOST_KEY, `${message.code}:${message.hostKey}`);
       document.body.classList.add('playing');
       settingsPanel.showGame(message);
       shop.setPrices(message.prices);
@@ -70,7 +76,7 @@ function connect(newGame: Exclude<Choice, string> | null = null): void {
         settingsPanel.update(message, own);
         shop.update(own, message.match.baseSales ? home : null);
         room.update(message, own, game.world);
-        results.update(message.match, message.ships, own, message.wave, game.world.code);
+        results.update(message.match, message.ships, own, message.wave, game.world.scoreId);
         heroes.forEach((picker) => picker.show(own.hero));
         // Also for those who join later, so that they can choose a hero too.
         if ((message.match.phase === 0 || message.match.phase === 1 && !before && own.canPickHero) && message.room.startsIn === null && (isNewMatch || before!.room.startsIn !== null) && document.querySelector<HTMLElement>('#settings')!.hidden) shop.open();
@@ -95,7 +101,8 @@ function connect(newGame: Exclude<Choice, string> | null = null): void {
     notice.textContent = '';
     const refusal = REFUSALS[event.reason];
     if (refusal || newGame && !wasPlaying) {
-      history.replaceState(null, '', location.pathname);
+      // After a break, reloading the page brings you back.
+      if (event.reason !== 'idle') history.replaceState(null, '', location.pathname);
       showStart(refusal ?? "Can't reach the server. Is it running?");
       return;
     }
@@ -107,7 +114,12 @@ function connect(newGame: Exclude<Choice, string> | null = null): void {
 const REFUSALS: Record<string, string> = {
   gone: 'That game is over. Start a new one, or join another.',
   full: 'That game is full. Join another, or start a new one.',
-  busy: 'There are too many games already. Join one of them instead.',
+  busy: 'No more games can be made right now. Wait a minute, or join one instead.',
+  guessing: 'Too many links that lead nowhere. Wait a minute and try again.',
+  idle: 'You did nothing for 5 minutes, so you left the game. Reload the page to go back.',
+  removed: 'The first player has removed you from that game.',
+  fast: 'You were disconnected because your browser sent too much.',
+  nonsense: 'You were disconnected because your browser sent something strange.',
 };
 
 function showStart(message = ''): void {
@@ -208,6 +220,7 @@ const settingsPanel = new SettingsPanel({
   name: (name) => send({ type: 'name', name }),
   team: (team) => send({ type: 'team', team }),
   computers: (difficulty) => send({ type: 'computers', difficulty }),
+  remove: (ship) => send({ type: 'remove', ship }),
 }, sound);
 const panel = new Panel(selectWeapon, useSaved, useSkill);
 const room = new WaitingRoom({ start: () => send({ type: 'start' }), team: (team) => send({ type: 'team', team }) });

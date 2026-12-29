@@ -61,6 +61,31 @@ public class LobbyTests
     }
 
     [Fact]
+    public void Over_the_internet_only_open_games_are_listed_and_found()
+    {
+        var away = new Visitor("1.2.3.4", false);
+        var lobby = new Lobby(new MatchRules { Waiting = 10 }, new ServerAddress(null), new HighScores(null));
+        var closed = lobby.Create(Plain, "Ann")!.Value.Game;
+        Assert.Equal(Lobby.CodeLength, closed.Code.Length);
+        Assert.Single(lobby.List());
+        Assert.Empty(lobby.List(away));
+        var open = lobby.Create(Plain with { Listed = true }, "Bo")!.Value.Game;
+        Assert.Equal(open.Code, lobby.List(away).Single().Code);
+        Assert.Same(open, lobby.FindOrCreate(Plain, "Cleo", away)!.Value.Game);
+        Assert.Same(closed, lobby.Find(closed.Code)); // The link still works.
+    }
+
+    [Fact]
+    public void Someone_from_the_internet_cannot_take_all_games()
+    {
+        var away = new Visitor("1.2.3.4", false);
+        for (var i = 0; i < VisitorLimits.GamesAtOnce; i++) Assert.NotNull(_lobby.Create(Plain, "", away));
+        Assert.Null(_lobby.Create(Plain, "", away));
+        Assert.NotNull(_lobby.Create(Plain, "", new Visitor("5.6.7.8", false)));
+        Assert.NotNull(_lobby.Create(Plain, ""));
+    }
+
+    [Fact]
     public void A_full_game_takes_nobody_else()
     {
         var game = _lobby.Create(Plain with { TeamSize = 3, Computers = Difficulty.Easy }, "")!.Value.Game;

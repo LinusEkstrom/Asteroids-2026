@@ -11,44 +11,51 @@ public sealed record GameSummary(string Code, string Host, WorldSize Size, Diffi
 public sealed record ServerAddress(string? Address);
 
 /// <summary>All games on this server.</summary>
-public sealed class Lobby(MatchRules rules, ServerAddress server, HighScores scores)
+public sealed class Lobby(MatchRules rules, ServerAddress server, HighScores scores, VisitorLimits? limits = null)
 {
     public const int MaxGames = 10;
     public const int MaxNameLength = 16;
     /// <summary>An empty game stays for a while, so that its only player can reload the page.</summary>
     public const double KeepEmptySeconds = 60;
+    /// <summary>The code is the only key to a game that isn't listed, so it must be hard to guess.</summary>
+    public const int CodeLength = 7;
     private const string Letters = "BCDFGHJKLMNPQRSTVWXZ"; // Without vowels, so that they don't make words.
 
     private readonly Lock _lock = new();
     private readonly List<RunningGame> _games = [];
 
-    /// <summary>Starts a game with its first player, or returns null when there are too many games.</summary>
-    public (RunningGame Game, Player Player)? Create(GameOptions options, string name)
+    private readonly VisitorLimits _limits = limits ?? new();
+
+    /// <summary>Starts a game with its first player, or returns null when there are too many games, or too many by this visitor.</summary>
+    public (RunningGame Game, Player Player)? Create(GameOptions options, string name, Visitor? by = null)
     {
+        by ??= Visitor.Here;
         lock (_lock)
         {
+            if (!by.AtHome && _games.Count(g => g.Maker == by && g.EmptyFor == 0) >= VisitorLimits.GamesAtOnce || !_limits.TryMakeGame(by)) return null;
             // Games that nobody is in make room for new ones.
             if (_games.Count >= MaxGames && _games.Find(g => g.EmptyFor > 0) is { } empty) _games.Remove(empty);
             if (_games.Count >= MaxGames) return null;
             string code;
-            do code = new string(Random.Shared.GetItems<char>(Letters, 4));
+            do code = new string(System.Security.Cryptography.RandomNumberGenerator.GetItems<char>(Letters, CodeLength));
             while (_games.Exists(g => g.Code == code));
 
-            var game = new RunningGame(code, options, rules, server.Address, scores);
+            var game = new RunningGame(code, options, rules, server.Address, scores, by);
             _games.Add(game);
-            return (game, game.Join(0, name)!);
+            return (game, game.Join(0, name, by, game.HostKey)!);
         }
     }
 
-    /// <summary>Joins the game that waits with the most players, or makes a new one when none waits.</summary>
-    public (RunningGame Game, Player Player)? FindOrCreate(GameOptions options, string name)
+    /// <summary>Joins the game that waits with the most players, or makes a new one when none waits. Whoever does this wants others to come, so the new one is listed.</summary>
+    public (RunningGame Game, Player Player)? FindOrCreate(GameOptions options, string name, Visitor? by = null)
     {
+        by ??= Visitor.Here;
         lock (_lock)
         {
-            var waiting = _games.Select(g => (Game: g, About: g.Summarize())).Where(g => g.About is { StartsIn: not null, Players: > 0 }).OrderByDescending(g => g.About.Players);
+            var waiting = _games.Where(g => IsShownTo(g, by) && !g.HasRemoved(by)).Select(g => (Game: g, About: g.Summarize())).Where(g => g.About is { StartsIn: not null, Players: > 0 }).OrderByDescending(g => g.About.Players);
             foreach (var (game, _) in waiting)
-                if (game.Join(null, name) is { } player) return (game, player);
-            return Create(options, name);
+                if (game.Join(null, name, by) is { } player) return (game, player);
+            return Create(options with { Listed = true }, name, by);
         }
     }
 
@@ -57,10 +64,13 @@ public sealed class Lobby(MatchRules rules, ServerAddress server, HighScores sco
         lock (_lock) return _games.Find(g => g.Code.Equals(code, StringComparison.OrdinalIgnoreCase));
     }
 
-    /// <summary>The games that someone plays, the oldest first.</summary>
-    public IReadOnlyList<GameSummary> List()
+    /// <summary>At home every game is listed, and over the internet only those that anyone may join.</summary>
+    private static bool IsShownTo(RunningGame game, Visitor visitor) => game.IsListed || visitor.AtHome;
+
+    /// <summary>The games that someone plays and that this visitor may see, the oldest first.</summary>
+    public IReadOnlyList<GameSummary> List(Visitor? visitor = null)
     {
-        lock (_lock) return [.. _games.Select(g => g.Summarize()).Where(g => g.Players > 0)];
+        lock (_lock) return [.. _games.Where(g => IsShownTo(g, visitor ?? Visitor.Here)).Select(g => g.Summarize()).Where(g => g.Players > 0)];
     }
 
     /// <summary>Moves all games one tick on, and forgets those that have been empty for long.</summary>

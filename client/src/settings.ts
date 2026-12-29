@@ -1,5 +1,5 @@
 import type { Settings, ShipState, State } from './protocol.ts';
-import { COLORS } from './ships.ts';
+import { COLORS, nameOf } from './ships.ts';
 import { type Sound, TRACKS } from './sound.ts';
 import { TEAMS } from './teams.ts';
 
@@ -52,6 +52,8 @@ export interface SettingsActions {
   team: (team: number) => void;
   /** From 0, easy, or null for none. */
   computers: (difficulty: number | null) => void;
+  /** Takes the player with this ship out of the game. */
+  remove: (ship: number) => void;
 }
 
 /** "localhost" means something else on every computer, so others need the network address. */
@@ -86,9 +88,11 @@ export class SettingsPanel {
   private readonly name = document.querySelector<HTMLInputElement>('#name')!;
   private readonly link = document.querySelector<HTMLInputElement>('#link')!;
   private shown = '';
+  private readonly remove: (ship: number) => void;
 
   constructor(actions: SettingsActions, sound: Sound) {
     const { toggle } = this;
+    this.remove = actions.remove;
 
     const button = (parent: string, action: () => void) => {
       const element = document.createElement('button');
@@ -194,7 +198,7 @@ export class SettingsPanel {
 
   /** Shows which color and team are yours, and what other players have. */
   update({ ships, room }: State, own: ShipState): void {
-    const state = JSON.stringify([own.color, own.side, ships.map((s) => [s.color, s.side, s.computer]), room.teamSize, room.computers]);
+    const state = JSON.stringify([own.color, own.side, ships.map((s) => [s.id, s.name, s.color, s.side, s.computer]), room.teamSize, room.computers, room.host]);
     if (state === this.shown) return;
     this.shown = state;
 
@@ -212,6 +216,31 @@ export class SettingsPanel {
       button.disabled = i !== own.side && players >= room.teamSize;
       button.setAttribute('aria-pressed', String(i === own.side));
     });
-    this.difficulties.forEach((button, i) => button.setAttribute('aria-pressed', String(i === (room.computers ?? -1) + 1)));
+    const isHost = room.host === own.id;
+    this.difficulties.forEach((button, i) => {
+      button.setAttribute('aria-pressed', String(i === (room.computers ?? -1) + 1));
+      button.disabled = !isHost;
+      button.title = isHost ? '' : 'Only the first player can change this';
+    });
+    this.showOthers(isHost ? ships.filter((s) => !s.computer && s !== own) : [], own);
+  }
+
+  /** The players that we can remove from the game. It takes two clicks. */
+  private showOthers(others: ShipState[], own: ShipState): void {
+    document.querySelector<HTMLElement>('#others')!.hidden = others.length === 0;
+    document.querySelector('#others-list')!.replaceChildren(...others.map((ship) => {
+      const button = document.createElement('button');
+      const name = nameOf(ship, own.id);
+      let sure = false;
+      button.type = 'button';
+      button.textContent = `Remove ${name}`;
+      button.onclick = () => {
+        button.blur();
+        if (sure) this.remove(ship.id);
+        sure = true;
+        button.textContent = `Click again to remove ${name}`;
+      };
+      return button;
+    }));
   }
 }

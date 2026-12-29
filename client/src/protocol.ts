@@ -4,7 +4,11 @@ export interface Welcome { type: 'welcome'; id: number; width: number; height: n
   /** Names the game in links. size goes from 0, small, to 2, large. */
   code: string; size: number;
   /** Where others on the same network reach the server, or null when only this computer can. */
-  address: string | null }
+  address: string | null;
+  /** Names the game in the high scores. */
+  scoreId: string;
+  /** For whoever made the game, to be the first player again after reloading. */
+  hostKey: string | null }
 /** A line in the list of games, from /games. host is the nickname of the first player, and can be empty.
  * computers goes from 0, easy, to 2, hard, or is null without computer ships. startsIn is in seconds, or null when it has started. */
 export interface GameSummary { code: string; host: string; size: number; computers: number | null; players: number; maxPlayers: number; startsIn: number | null }
@@ -12,7 +16,7 @@ export interface GameSummary { code: string; host: string; size: number; compute
 export interface HighScore { name: string; color: number; score: number; kills: number; size: number; difficulty: number | null; when: string; game: string; match: number; ship: number }
 /** The home base of one side. */
 export interface BaseState { side: number; x: number; y: number; radius: number }
-/** startsIn is how many seconds the waiting room is still open, or null when the game has started, and host the ship of the player who can start it.
+/** startsIn is how many seconds the waiting room is still open, or null when the game has started, and host the ship of the first player, who can start it, change the computer ships and remove others.
  * computers goes from 0, easy, to 2, hard, or is null when free places stay empty. */
 export interface RoomState { startsIn: number | null; host: number; teamSize: number; computers: number | null }
 export interface State { type: 'state'; tick: number; wave: number; /** In seconds. */ nextWaveIn: number; match: MatchState; /** In the order of teams. */ bases: BaseCondition[]; room: RoomState; ships: ShipState[]; shots: ShotState[]; beams: BeamState[]; rocks: RockState[]; pickups: PickupState[]; /** The last ones, each for a moment. */ crashes: CrashState[]; /** Black holes. */ holes: HoleState[]; monsters: MonsterState[] }

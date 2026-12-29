@@ -79,6 +79,12 @@ The world has no edges: fly far enough in one direction and you come back to whe
 
 Anyone on that network can join, so only use it on a network you trust. If the other computer can't connect, check that both are on the same Wi-Fi (not a guest network), that Windows has your Wi-Fi set to Private network, and that Asteroids.Server is allowed for private networks in Windows Firewall.
 
+### Who can join, and limits
+
+A new game is only for those with the link, unless you choose "Anyone" when you make it. On your own computer and network, every game is listed. The first player can start the match early, change the computer ships and remove other players under "Game". Whoever is removed can't come back from the same address, unless it is also the first player's address. If the first player leaves, the next one takes over.
+
+Visitors from outside your network also have limits, so that nobody can take all the room: 2 new games a minute and 2 at once, 10 links a minute that lead nowhere, 100 connections for all of them together, and they leave the game after 5 minutes without doing anything. Everyone has at most 8 connections from one address and about 100 messages a second, and loses their place about 40 seconds after their browser stops answering. When a Cloudflare tunnel runs on the same computer as the server, the `CF-Connecting-IP` header tells visitors apart. Visitors through any other proxy count as one. The numbers are in `server/Visitors.cs` and `server/PlayerConnection.cs`.
+
 ## Change it
 
 | Folder | What is in it |

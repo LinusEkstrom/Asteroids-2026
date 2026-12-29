@@ -4,8 +4,11 @@ using Asteroids.Server.Game;
 namespace Asteroids.Server;
 
 /// <summary>One connected browser: its ship, and the messages waiting to be sent to it.</summary>
-public sealed class Player(Ship ship)
+public sealed class Player(Ship ship, Visitor visitor)
 {
+    public Visitor Visitor { get; } = visitor;
+    /// <summary>Is done when the first player has removed this one from the game.</summary>
+    public TaskCompletionSource Removed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public Ship Ship { get; } = ship;
     /// <summary>The last match whose score has been handed in for the high scores.</summary>
     public int ScoredMatch { get; set; }
@@ -18,12 +21,13 @@ public sealed class Player(Ship ship)
 /// <summary>What a player chooses for a new game.</summary>
 /// <param name="TeamSize">Places in each team.</param>
 /// <param name="Computers">How good the computer ships in the empty places are, or null to leave the places empty.</param>
-public sealed record GameOptions(WorldSize Size, int TeamSize, Difficulty? Computers)
+/// <param name="Listed">Whether strangers can find the game. Otherwise they need the link.</param>
+public sealed record GameOptions(WorldSize Size, int TeamSize, Difficulty? Computers, bool Listed = false)
 {
     /// <summary>Numbers come from the browser, so anything that doesn't exist becomes something that does. Computers is 0 for none, and then goes from 1, easy.</summary>
-    public static GameOptions From(int? size, int? teamSize, int? computers) => new(
+    public static GameOptions From(int? size, int? teamSize, int? computers, int? listed = null) => new(
         (WorldSize)Math.Clamp(size ?? 0, 0, 2), Math.Clamp(teamSize ?? 2, 1, World.MaxShips / 2),
-        Math.Clamp(computers ?? 1, 0, 3) is > 0 and var level ? (Difficulty)(level - 1) : null);
+        Math.Clamp(computers ?? 1, 0, 3) is > 0 and var level ? (Difficulty)(level - 1) : null, listed == 1);
 }
 
 /// <summary>A game that people play right now. It is the only place that touches its world.</summary>
@@ -42,17 +46,28 @@ public sealed class RunningGame
 
     /// <param name="code">Names the game in links.</param>
     /// <param name="address">Where others on the network reach the server, or null when they can't.</param>
-    public RunningGame(string code, GameOptions options, MatchRules rules, string? address, HighScores scores)
+    public RunningGame(string code, GameOptions options, MatchRules rules, string? address, HighScores scores, Visitor? maker = null)
     {
+        Maker = maker ?? Visitor.Here;
         (Code, _options, _address, _scores, _untilStart) = (code, options, address, scores, rules.Waiting);
         var (width, height) = WorldSizes.Of(options.Size);
         _world = new World(width, height, new Random(), rules);
-        SetComputers(options.Computers);
+        FillPlaces(options.Computers);
     }
 
     private readonly string? _address;
     private readonly HighScores _scores;
     public string Code { get; }
+    public Visitor Maker { get; }
+    public bool IsListed => _options.Listed;
+    /// <summary>Whoever made the game gets this, and is the first player again after reloading the page.</summary>
+    public string HostKey { get; } = Guid.NewGuid().ToString("N");
+    /// <summary>Names the game in the high scores. Everyone can see those, and the code would let them in.</summary>
+    public string ScoreId { get; } = Guid.NewGuid().ToString("N")[..8];
+    private readonly HashSet<string> _removed = [];
+
+    /// <summary>Whether the first player has removed someone with this address.</summary>
+    public bool HasRemoved(Visitor visitor) { lock (_lock) return _removed.Contains(visitor.Key); }
     /// <summary>Whether players gather for the first match. The world stands still until then.</summary>
     private bool IsWaiting => _untilStart > 0;
     private int Places => 2 * _world.TeamSize;
@@ -61,16 +76,17 @@ public sealed class RunningGame
     public double EmptyFor { get { lock (_lock) return _emptyFor; } }
 
     /// <summary>Adds a player, or returns null when the game is full.</summary>
-    public Player? Join(int? team, string name)
+    public Player? Join(int? team, string name, Visitor? visitor = null, string? hostKey = null)
     {
         lock (_lock)
         {
             if (_world.AddShip(team) is not { } ship) return null;
             ship.Name = name;
-            var player = new Player(ship);
+            var player = new Player(ship, visitor ?? Visitor.Here);
+            var isHost = hostKey == HostKey;
             player.Outbox.Writer.TryWrite(Json.Write(new WelcomeMessage(ship.Id, _world.Width, _world.Height, TickRate,
-                [.. _world.Bases.Select(b => new BaseState(b.Side, b.X, b.Y, b.Radius))], Shop.Prices, Code, _options.Size, _address)));
-            _players.Add(player);
+                [.. _world.Bases.Select(b => new BaseState(b.Side, b.X, b.Y, b.Radius))], Shop.Prices, Code, _options.Size, _address, ScoreId, isHost ? HostKey : null)));
+            _players.Insert(isHost ? 0 : _players.Count, player);
             _emptyFor = 0;
             if (_players.Count == Places) _untilStart = 0; // Nobody else can come.
             return player;
@@ -93,7 +109,7 @@ public sealed class RunningGame
         if (player.ScoredMatch == _world.MatchNumber) return;
         player.ScoredMatch = _world.MatchNumber;
         var ship = player.Ship;
-        _scores.Add(new(ship.Name, ship.Color, ship.Score, ship.Kills, _options.Size, _world.FillsPlaces ? _world.Difficulty : null, DateTime.UtcNow, Code, _world.MatchNumber, ship.Id));
+        _scores.Add(new(ship.Name, ship.Color, ship.Score, ship.Kills, _options.Size, _world.FillsPlaces ? _world.Difficulty : null, DateTime.UtcNow, ScoreId, _world.MatchNumber, ship.Id));
     }
 
     public GameSummary Summarize()
@@ -141,21 +157,38 @@ public sealed class RunningGame
         lock (_lock) _world.ChangeSide(player.Ship, team);
     }
 
-    /// <summary>Sets how good the computer ships in the empty places are, or null for none. Everyone shares the game, so any player can change this.</summary>
-    public void SetComputers(Difficulty? difficulty)
+    /// <summary>Sets how good the computer ships in the empty places are, or null for none. Only the first player can.</summary>
+    public void SetComputers(Player player, Difficulty? difficulty)
+    {
+        lock (_lock)
+            if (IsHost(player)) FillPlaces(difficulty);
+    }
+
+    private void FillPlaces(Difficulty? difficulty)
+    {
+        if (difficulty is { } wanted) _world.SetDifficulty(wanted);
+        _world.SetTeams(_options.TeamSize, fillPlaces: difficulty is not null);
+    }
+
+    /// <summary>The player who has been here the longest, and that is normally who made the game.</summary>
+    private bool IsHost(Player player) => _players.FirstOrDefault() == player;
+
+    /// <summary>Removes a player who spoils the game. Only the first player can. The one who is removed can't come back, unless both share an address.</summary>
+    public void Remove(Player by, int ship)
     {
         lock (_lock)
         {
-            if (difficulty is { } wanted) _world.SetDifficulty(wanted);
-            _world.SetTeams(_options.TeamSize, fillPlaces: difficulty is not null);
+            if (!IsHost(by) || _players.Find(p => p.Ship.Id == ship) is not { } player || player == by) return;
+            if (player.Visitor.Key != by.Visitor.Key) _removed.Add(player.Visitor.Key);
+            player.Removed.TrySetResult();
         }
     }
 
-    /// <summary>Ends the wait for others. Only the player who has been here the longest can, and that is normally who made the game.</summary>
+    /// <summary>Ends the wait for others. Only the first player can.</summary>
     public void StartNow(Player player)
     {
         lock (_lock)
-            if (_players.FirstOrDefault() == player) _untilStart = 0;
+            if (IsHost(player)) _untilStart = 0;
     }
 
     public void Buy(Player player, ShopItem item)

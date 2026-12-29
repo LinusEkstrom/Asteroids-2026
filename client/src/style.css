@@ -59,6 +59,9 @@ button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 #teams button, #difficulty button, #tracks button, #mute { flex: 1; padding: 8px 0; font-weight: 600; background: rgba(255, 255, 255, 0.05); border: 1px solid transparent; border-radius: 8px; }
 #teams button[aria-pressed='true'], #difficulty button[aria-pressed='true'], #tracks button[aria-pressed='true'], #mute[aria-pressed='true'] { border-color: currentColor; }
 #panel-players li.team { margin-top: 6px; font-weight: 600; }
+#others-list button { width: 100%; margin-bottom: 6px; padding: 8px 0; color: inherit; font-weight: 600; background: rgba(255, 255, 255, 0.05); border: 1px solid transparent; border-radius: 8px; }
+#others-list button:hover { border-color: #ff8f7a; }
+#difficulty button:disabled { opacity: 0.55; cursor: default; }
 #settings { max-height: calc(100vh - 90px); overflow-y: auto; }
 #sound { display: grid; grid-template-columns: 60px 1fr; align-items: center; gap: 6px 10px; margin-bottom: 10px; }
 #sound input { width: 100%; margin: 0; accent-color: #6ff0c0; }

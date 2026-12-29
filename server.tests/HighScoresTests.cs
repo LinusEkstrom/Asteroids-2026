@@ -53,6 +53,6 @@ public sealed class HighScoresTests : IDisposable
         Advance(1.2); // The match ends.
         game.Leave(ann); // During the results.
         Assert.Equal([("Ann", 500), ("Bo", 300)], scores.List().Select(s => (s.Name, s.Score)));
-        Assert.Equal((WorldSize.Medium, (Difficulty?)Difficulty.Hard, game.Code, 1), (scores.List()[0].Size, scores.List()[0].Difficulty, scores.List()[0].Game, scores.List()[0].Match));
+        Assert.Equal((WorldSize.Medium, (Difficulty?)Difficulty.Hard, game.ScoreId, 1), (scores.List()[0].Size, scores.List()[0].Difficulty, scores.List()[0].Game, scores.List()[0].Match));
     }
 }

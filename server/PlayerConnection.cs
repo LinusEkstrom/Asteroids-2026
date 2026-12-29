@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net.WebSockets;
 using System.Text.Json;
 using Asteroids.Server.Game;
@@ -9,21 +10,69 @@ public static class PlayerConnection
 {
     private const int MaxMessageBytes = 1024;
 
-    public static async Task RunAsync(WebSocket socket, RunningGame game, Player player, CancellationToken stopping)
+    /// <summary>A player from the internet who does nothing for this long makes room for others.</summary>
+    public static readonly TimeSpan IdleLimit = TimeSpan.FromMinutes(5);
+    /// <summary>How long to wait for a browser when saying goodbye.</summary>
+    public static readonly TimeSpan Goodbye = TimeSpan.FromSeconds(2);
+
+    /// <param name="idleLimit">Null lets a player do nothing for as long as they like.</param>
+    public static async Task RunAsync(WebSocket socket, RunningGame game, Player player, TimeSpan? idleLimit, CancellationToken stopping)
     {
         using var ended = CancellationTokenSource.CreateLinkedTokenSource(stopping);
         var sending = SendAsync(socket, player, ended.Token);
-        var receiving = ReceiveAsync(socket, player, game, ended.Token);
+        var activity = new Activity();
+        var receiving = ReceiveAsync(socket, player, game, activity, ended.Token);
+        var idle = WaitUntilIdleAsync(activity, idleLimit, ended.Token);
         try
         {
-            await Task.WhenAny(sending, receiving);
+            var first = await Task.WhenAny(sending, receiving, idle, player.Removed.Task);
+            var reason = first == player.Removed.Task ? "removed" : first == idle ? "idle" : first == receiving && receiving.IsCompletedSuccessfully ? await receiving : null;
+            activity.Over = true;
+            game.Leave(player);
+            if (reason is not null) await CloseAsync(socket, player, sending, receiving, reason);
         }
         finally
         {
-            game.Leave(player);
             ended.Cancel();
-            await Task.WhenAll(Quietly(sending), Quietly(receiving));
+            await Task.WhenAll(Quietly(sending), Quietly(receiving), Quietly(idle));
         }
+    }
+
+    /// <summary>Says why the connection ends, so that the page doesn't just connect again.</summary>
+    private static async Task CloseAsync(WebSocket socket, Player player, Task sending, Task receiving, string reason)
+    {
+        // Two sends at once aren't allowed, so the last states go first.
+        player.Outbox.Writer.TryComplete();
+        await Task.WhenAny(sending, Task.Delay(Goodbye));
+        if (!sending.IsCompletedSuccessfully) return;
+        using var soon = new CancellationTokenSource(Goodbye);
+        await Quietly(socket.CloseOutputAsync(WebSocketCloseStatus.PolicyViolation, reason, soon.Token));
+        // The reason can get lost if the connection is cut before the browser has read it, so wait for the answer.
+        await Task.WhenAny(receiving, Task.Delay(Goodbye));
+        if (receiving.IsCompleted) await Quietly(DrainAsync(socket, soon.Token));
+    }
+
+    private static async Task DrainAsync(WebSocket socket, CancellationToken token)
+    {
+        var ignored = new byte[MaxMessageBytes];
+        while (socket.State == WebSocketState.CloseSent && (await socket.ReceiveAsync(ignored.AsMemory(), token)).MessageType != WebSocketMessageType.Close) { }
+    }
+
+    private sealed class Activity
+    {
+        public long Last = Stopwatch.GetTimestamp();
+        /// <summary>The player has left the game, and somebody else can have the ship now.</summary>
+        public volatile bool Over;
+    }
+
+    private static async Task WaitUntilIdleAsync(Activity activity, TimeSpan? limit, CancellationToken token)
+    {
+        if (limit is not { } most)
+        {
+            await Task.Delay(Timeout.Infinite, token);
+            return;
+        }
+        while (most - Stopwatch.GetElapsedTime(Volatile.Read(ref activity.Last)) is { Ticks: > 0 } left) await Task.Delay(left + TimeSpan.FromMilliseconds(20), token);
     }
 
     private static async Task SendAsync(WebSocket socket, Player player, CancellationToken token)
@@ -32,8 +81,10 @@ public static class PlayerConnection
             await socket.SendAsync(message, WebSocketMessageType.Text, endOfMessage: true, token);
     }
 
-    private static async Task ReceiveAsync(WebSocket socket, Player player, RunningGame game, CancellationToken token)
+    /// <summary>Handles messages until the browser leaves. Returns why to disconnect it, or null when it left by itself.</summary>
+    private static async Task<string?> ReceiveAsync(WebSocket socket, Player player, RunningGame game, Activity activity, CancellationToken token)
     {
+        var limit = new MessageLimit();
         var buffer = new byte[MaxMessageBytes];
         while (true)
         {
@@ -41,12 +92,15 @@ public static class PlayerConnection
             ValueWebSocketReceiveResult part;
             do
             {
-                if (length == buffer.Length) return; // Far larger than any real message: disconnect.
+                if (length == buffer.Length) return "nonsense"; // Far larger than any real message: disconnect.
                 part = await socket.ReceiveAsync(buffer.AsMemory(length), token);
-                if (part.MessageType == WebSocketMessageType.Close) return;
+                if (!limit.Allows()) return "fast"; // Parts count too, because they can be empty.
+                if (part.MessageType == WebSocketMessageType.Close) return null;
                 length += part.Count;
             } while (!part.EndOfMessage);
 
+            if (activity.Over) continue;
+            Volatile.Write(ref activity.Last, Stopwatch.GetTimestamp());
             var message = JsonSerializer.Deserialize<ClientMessage>(buffer.AsSpan(0, length), Json.Options);
             if (message?.Type == "input")
                 game.SetInput(player, new ShipInput(message.Left, message.Right, message.Thrust, message.Brake, message.Fire));
@@ -61,7 +115,9 @@ public static class PlayerConnection
             else if (message is { Type: "team", Team: { } team })
                 game.ChangeTeam(player, team);
             else if (message?.Type == "computers")
-                game.SetComputers(message.Difficulty is { } wanted ? (Difficulty)Math.Clamp(wanted, 0, 2) : null);
+                game.SetComputers(player, message.Difficulty is { } wanted ? (Difficulty)Math.Clamp(wanted, 0, 2) : null);
+            else if (message is { Type: "remove", Ship: { } ship })
+                game.Remove(player, ship);
             else if (message?.Type == "start")
                 game.StartNow(player);
             else if (message is { Type: "buy", Item: { } item })

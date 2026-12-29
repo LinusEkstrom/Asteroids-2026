@@ -180,10 +180,10 @@ test('every other ship is marked as a teammate or an opponent, whichever team we
 });
 
 test('the last choices for a new game come back, but never nonsense', () => {
-  const usual = { size: 0, teamSize: 2, computers: 1 };
+  const usual = { size: 0, teamSize: 2, computers: 1, listed: 0 };
   assert.deepEqual(readChoice(null), usual);
   assert.deepEqual(readChoice('oops'), usual);
-  assert.deepEqual(readChoice('{"size":2,"teamSize":0,"computers":3}'), { size: 2, teamSize: 2, computers: 3 });
+  assert.deepEqual(readChoice('{"size":2,"teamSize":0,"computers":3,"listed":1}'), { size: 2, teamSize: 2, computers: 3, listed: 1 });
   assert.deepEqual(readChoice('{"size":1,"difficulty":2,"opponents":5}'), { ...usual, size: 1 }); // From an older version.
 });
 
