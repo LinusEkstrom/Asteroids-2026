@@ -64,7 +64,7 @@ public sealed class Shot(Ship? owner, int side, int color, double x, double y, d
         X = WrapMath.Wrap(X + moveX * first, worldWidth);
         Y = WrapMath.Wrap(Y + moveY * first, worldHeight);
         Age += seconds;
-        hit?.TakeDamage(damage ?? Class.Damage * (Owner?.Power ?? 1), Owner);
+        hit?.TakeDamage(damage ?? Class.Damage * (Owner?.PowerAgainst(hit) ?? 1), Owner);
         return hit is null && Age < Class.Lifetime;
     }
 

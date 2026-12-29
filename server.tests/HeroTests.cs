@@ -58,7 +58,7 @@ public class HeroTests
         Assert.InRange(_own.VelocityX, 900, HeroClass.DashSpeed);
         Assert.False(_world.UseSkill(_own));
         Run(1.1);
-        Assert.InRange(_own.VelocityX, 0, Ship.MaxSpeed + 1);
+        Assert.InRange(_own.VelocityX, 0, Ship.MaxSpeed * 1.1 + 1);
         Run(6.5);
         Assert.True(_world.UseSkill(_own));
     }
@@ -93,7 +93,7 @@ public class HeroTests
         Assert.True(_world.UseSkill(_own));
         Run(1);
         Assert.Empty(_world.Pickups);
-        Assert.Equal(50, _own.Coins);
+        Assert.Equal(60, _own.Coins); // Half of 100, and 20% more for Magda.
     }
 
     [Fact]
@@ -187,6 +187,7 @@ public class HeroTests
         _own.Hero = Hero.Vega;
         Assert.True(_world.UseSkill(_own));
         Assert.Equal(6.4, _own.SkillReadyIn, 6);
+        _own.Hero = Hero.Bulk;
         _own.Learn(800);
         Assert.Equal((6, 115), (_own.HeroLevel, _own.MaxHealth));
 
@@ -266,5 +267,45 @@ public class HeroTests
         Assert.True(_opponent.Health <= 75);
         Assert.Equal(100, _friend.Health);
         Assert.All(_world.Rocks, r => Assert.False(r.Alive));
+    }
+
+    [Fact]
+    public void Vega_is_quick_and_fragile_and_Bulk_is_slow()
+    {
+        (_own.Hero, _friend.Hero, _opponent.Hero) = (Hero.Vega, Hero.Bulk, Hero.Flint);
+        foreach (var ship in new[] { _own, _friend, _opponent }) ship.Input = new ShipInput(false, false, Thrust: true);
+        _friend.Angle = _opponent.Angle = 0;
+        Run(0.5);
+        Assert.Equal(1.15, _own.VelocityX / _opponent.VelocityX, 6);
+        Assert.Equal(0.85, _friend.VelocityX / _opponent.VelocityX, 6);
+        Assert.Equal((85, 85), (_own.Health, _own.MaxHealth));
+        Run(6);
+        Assert.InRange(_own.VelocityX, Ship.MaxSpeed + 10, Ship.MaxSpeed * 1.1 + 1);
+    }
+
+    [Theory]
+    [InlineData(Hero.Vega, false, 1, 1)]
+    [InlineData(Hero.Bulk, false, 1, 1)]
+    [InlineData(Hero.Bulk, true, 1.5, 1.15)]
+    [InlineData(Hero.Magda, true, 1, 0.9)]
+    [InlineData(Hero.Flint, false, 1.25, 0.85)]
+    public void Each_role_is_good_at_something_else(Hero hero, bool nearHome, double rocks, double opponents)
+    {
+        (_own.Hero, _own.NearHome) = (hero, nearHome);
+        Assert.Equal(rocks, _own.PowerAgainst(new Rock(1, 0, 0, 0, 0, 0)), 6);
+        Assert.Equal(opponents, _own.PowerAgainst(_opponent), 6);
+        Assert.Equal(opponents, _own.PowerAgainst(_world.Bases[1]), 6);
+    }
+
+    [Fact]
+    public void Home_is_as_far_as_the_gun_of_the_base_reaches()
+    {
+        var home = _world.Bases[0];
+        (_own.X, _own.Y) = (home.X + 580, home.Y);
+        _world.Step(Tick);
+        Assert.True(_own.NearHome);
+        _own.X += 80;
+        _world.Step(Tick);
+        Assert.False(_own.NearHome);
     }
 }

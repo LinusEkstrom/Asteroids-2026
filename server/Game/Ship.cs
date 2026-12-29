@@ -43,7 +43,33 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
     /// <summary>The player's nickname, or empty.</summary>
     public string Name { get; set; } = "";
     /// <summary>See World.SetHero.</summary>
-    public Hero Hero { get; set; }
+    public Hero Hero
+    {
+        get;
+        set
+        {
+            // Some are tougher than others. A damaged ship stays equally damaged.
+            var share = Health / MaxHealth;
+            field = value;
+            Health = share * MaxHealth;
+        }
+    }
+
+    /// <summary>Whether it is within reach of the gun of its own base, where a defender is at its best.</summary>
+    public bool NearHome { get; set; }
+
+    /// <summary>What a shot or beam does to a target, depending on the level and role of the hero.</summary>
+    public double PowerAgainst(ITarget target)
+    {
+        var hero = HeroClass.Of(Hero);
+        return Power * target switch
+        {
+            Rock => hero.Rocks * (NearHome ? hero.HomeRocks : 1),
+            MonsterPart => hero.Monsters,
+            Ship or HomeBase => hero.Opponents * (NearHome ? hero.HomeOpponents : 1),
+            _ => 1,
+        };
+    }
     /// <summary>Seconds until the skill can be used again.</summary>
     public double SkillReadyIn { get; private set; }
     /// <summary>Seconds left of a dash.</summary>
@@ -93,7 +119,7 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
 
     public int Level { get; private set; }
     public ShipClass Class => ShipClass.Levels[Level];
-    public double MaxHealth => Class.Health + Math.Round(Class.Health * HeroLevels.Boost * (HeroLevel / 2), 1);
+    public double MaxHealth => Math.Round(Class.Health * HeroClass.Of(Hero).Health * (1 + HeroLevels.Boost * (HeroLevel / 2)), 1);
     /// <summary>What its shots and beams do, compared to a ship at level 1.</summary>
     public double Power => 1 + HeroLevels.Boost * (HeroLevel / 2);
     public double Radius => Class.Radius;
@@ -120,7 +146,7 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
     /// <summary>Radians. 0 points right and, because y grows downwards, -π/2 points up.</summary>
     public double Angle { get; set; } = -Math.PI / 2;
 
-    public double Health { get; private set; } = ShipClass.Levels[0].Health;
+    public double Health { get; private set; } = ShipClass.Levels[0].Health * HeroClass.Of(default).Health;
 
     /// <summary>Takes damage before the ship does. Comes from power-ups.</summary>
     public double Shield { get; set; }
@@ -380,8 +406,9 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
 
         if (Input.Thrust)
         {
-            VelocityX += Math.Cos(Angle) * Class.Acceleration * seconds;
-            VelocityY += Math.Sin(Angle) * Class.Acceleration * seconds;
+            var acceleration = Class.Acceleration * HeroClass.Of(Hero).Acceleration;
+            VelocityX += Math.Cos(Angle) * acceleration * seconds;
+            VelocityY += Math.Sin(Angle) * acceleration * seconds;
         }
 
         // A dash can be steered. After it, the ship comes down to its ordinary top speed within half a second.
@@ -392,7 +419,7 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
             VelocityX += Math.Cos(Angle) * push * seconds;
             VelocityY += Math.Sin(Angle) * push * seconds;
         }
-        _topSpeed = DashFor > 0 ? HeroClass.DashSpeed : Math.Max(MaxSpeed, _topSpeed - 900 * seconds);
+        _topSpeed = DashFor > 0 ? HeroClass.DashSpeed : Math.Max(MaxSpeed * HeroClass.Of(Hero).TopSpeed, _topSpeed - 900 * seconds);
 
         var scale = Math.Exp(-Drag * seconds);
         var speed = Math.Sqrt(VelocityX * VelocityX + VelocityY * VelocityY) * scale;

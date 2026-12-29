@@ -82,7 +82,7 @@ public class RockTests
     [Fact]
     public void A_ship_that_hits_a_rock_bounces_off_and_both_are_hurt_once()
     {
-        var ship = new Ship(1, 0) { X = 440, Y = 500, VelocityX = 300 };
+        var ship = new Ship(1, 0) { Hero = Hero.Bulk, X = 440, Y = 500, VelocityX = 300 };
         var rock = new Rock(1, 0, 510, 500, 0, 0);
         for (var i = 0; i < 30; i++)
         {

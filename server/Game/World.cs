@@ -496,6 +496,7 @@ public sealed class World(double width, double height, Random? random = null, Ma
                     if (Phase == MatchPhase.Opening) home.KeepIn(ship, Width, Height);
                 }
                 ship.InBase = Bases.Any(home => home.Shelters(ship, Width, Height));
+                ship.NearHome = Bases[ship.Side] is var own && Room(ship, own.X, own.Y) < own.Gun.Class.Range;
                 ship.StepRepair(seconds);
                 if (!ship.InBase) ship.CanBuyStarters = ship.CanPickHero = false;
                 if (wasProtected && ship.Solid && Targets().Any(t => t != ship && t.Solid && Room(t, ship.X, ship.Y) < ship.Radius))
@@ -603,9 +604,9 @@ public sealed class World(double width, double height, Random? random = null, Ma
             WrapMath.Delta(x, home.X, Width), WrapMath.Delta(y, home.Y, Height),
             dirX * weapon.BeamLength, dirY * weapon.BeamLength, home.Radius) ?? 1, home)).MinBy(touch => touch.Along);
         var length = weapon.BeamLength * stop;
-        if (stop < 1) wall.TakeDamage(weapon.BeamDamage * ship.Power, ship);
+        if (stop < 1) wall.TakeDamage(weapon.BeamDamage * ship.PowerAgainst(wall), ship);
         _beams.Add(new Beam(ship.Color, x, y, ship.Angle, length));
-        HitAlong(x, y, dirX * length, dirY * length, weapon.BeamDamage * ship.Power, ship.Side, ship);
+        HitAlong(x, y, dirX * length, dirY * length, weapon.BeamDamage, ship.Side, ship);
     }
 
     /// <summary>The gun of a base fires by itself at opponents, monsters and rocks that come close, in that order, unless a rock is about to hit the base.</summary>
@@ -655,7 +656,7 @@ public sealed class World(double width, double height, Random? random = null, Ma
             if (!target.Solid || target is Ship other && (other.Side == side || UnderUmbrella(other))) continue;
             if (Collisions.FirstTouch(WrapMath.Delta(x, target.X, Width), WrapMath.Delta(y, target.Y, Height), alongX, alongY, target.Radius + 2) is not null
                 && (target is not MonsterPart part || hurt.Add(part.Monster)))
-                target.TakeDamage(damage, by);
+                target.TakeDamage(damage * (by?.PowerAgainst(target) ?? 1), by);
         }
     }
 

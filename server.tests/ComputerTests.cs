@@ -107,6 +107,7 @@ public class ComputerTests(ITestOutputHelper output)
         var player = world.AddShip(0)!;
         (player.X, player.Y) = (800, 900); // Safe at home.
         var computer = world.Ships.First(world.IsComputer);
+        computer.Hero = Hero.Bulk;
         computer.TakeDamage(70);
         computer.Coins = 30;
         Run(world, 25);

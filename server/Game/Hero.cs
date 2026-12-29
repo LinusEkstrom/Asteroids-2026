@@ -8,7 +8,29 @@ public enum Hero { Vega, Bulk, Magda, Flint }
 /// <param name="BigPause">The same for the big skill on F.</param>
 public sealed record HeroClass(double SkillPause, double BigPause)
 {
-    private static readonly HeroClass[] All = [new(8, 45), new(20, 60), new(12, 50), new(10, 50)];
+    private static readonly HeroClass[] All =
+    [
+        new(8, 45) { Acceleration = 1.15, TopSpeed = 1.1, Health = 0.85 },
+        new(20, 60) { Acceleration = 0.85, HomeRocks = 1.5, HomeOpponents = 1.15 },
+        new(12, 50) { Coins = 1.2, Opponents = 0.9 },
+        new(10, 50) { Rocks = 1.25, Opponents = 0.85 },
+    ];
+
+    // The role: what a hero does better and worse than others. 1 is like everyone else.
+    public double Acceleration { get; init; } = 1;
+    public double TopSpeed { get; init; } = 1;
+    public double Health { get; init; } = 1;
+    /// <summary>What coins are worth to this hero.</summary>
+    public double Coins { get; init; } = 1;
+    /// <summary>Damage of shots and beams. Skills do the same damage for everyone.</summary>
+    public double Rocks { get; init; } = 1;
+    /// <summary>To ships of the other team and their base.</summary>
+    public double Opponents { get; init; } = 1;
+    public double Monsters { get; init; } = 1;
+    /// <summary>The same for rocks and opponents, on top of that, while this hero is as near to the own base as its gun reaches.</summary>
+    public double HomeRocks { get; init; } = 1;
+    public double HomeOpponents { get; init; } = 1;
+
     public static HeroClass Of(Hero hero) => All[(int)hero];
     public static int Count => All.Length;
 

@@ -83,7 +83,7 @@ public class MatchTests
         _comet.Input = new ShipInput(false, false, false, Fire: true);
         _world.Step(Tick);
         Assert.Equal(2750, home.Health);
-        Assert.Equal(100, _meteor.Health); // Still safe in there.
+        Assert.Equal(_meteor.MaxHealth, _meteor.Health); // Still safe in there.
     }
 
     [Fact]
@@ -128,7 +128,7 @@ public class MatchTests
         _world.Bases[1].TakeDamage(9999, _comet);
         _world.Step(Tick);
         Assert.Equal((MatchPhase.Results, 0), (_world.Phase, _world.Winner));
-        Assert.Equal((4100, 1, Ship.Points), (_comet.DamageDone, _comet.Kills, _comet.Score));
+        Assert.Equal((4000 + _meteor.MaxHealth, 1, Ship.Points), (_comet.DamageDone, _comet.Kills, _comet.Score));
         Assert.Equal((0, 1), (_comet.Deaths, _meteor.Deaths));
         Assert.False(_world.Buy(_comet, ShopItem.Heavy));
         _comet.Input = new ShipInput(false, false, false, Fire: true);

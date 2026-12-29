@@ -6,6 +6,8 @@ export interface SkillInfo { name: string; what: string; /** Seconds until it is
 
 export interface HeroInfo {
   name: string; about: string; line: string;
+  /** What the hero does better and worse than others. */
+  role: { name: string; better: string; worse: string };
   skill: SkillInfo;
   /** On F, from level 3. */
   big: SkillInfo;
@@ -18,6 +20,7 @@ export interface HeroInfo {
 export const HEROES: HeroInfo[] = [
   {
     name: 'Vega Vroom', about: 'A retired racer who times everything, even trips to the shop.', line: 'Eleven seconds to buy a shield. Slow!',
+    role: { name: 'Dasher', better: 'Speeds up quicker and flies faster', worse: '15% less health' },
     skill: { name: 'Dash', what: 'A burst of speed the way you point.', pause: 8 },
     big: { name: 'Ghost lap', what: "Nothing can hit you for 2 seconds, but you can't fire.", pause: 45 },
     flame: ['120, 240, 255', '255, 70, 190'],
@@ -32,6 +35,7 @@ export const HEROES: HeroInfo[] = [
   },
   {
     name: 'Uncle Bulk', about: 'A kind cargo captain who worries that nobody has eaten.', line: 'Take a shield, dear. And a sandwich.',
+    role: { name: 'Defender', better: 'Near your base, 50% more damage to rocks and 15% more to opponents', worse: 'speeds up slower' },
     skill: { name: 'Pack a shield', what: '25 shield for you and teammates nearby.', pause: 20 },
     big: { name: 'Umbrella', what: 'Stops shots and rocks around you for 4 seconds.', pause: 60 },
     flame: ['255, 230, 150', '255, 120, 30'],
@@ -44,6 +48,7 @@ export const HEROES: HeroInfo[] = [
   },
   {
     name: 'Magda Magnet', about: 'An inventor who collects everything and denies it.', line: 'I am not hoarding. They followed me home.',
+    role: { name: 'Collector', better: 'Coins are worth 20% more', worse: '10% less damage to opponents and their base' },
     skill: { name: 'Come here', what: 'Pulls in all coins and pickups nearby.', pause: 12 },
     big: { name: 'Black hole', what: 'Drags in rocks and opponents in front of you.', pause: 50 },
     flame: ['230, 180, 255', '130, 60, 255'],
@@ -57,6 +62,7 @@ export const HEROES: HeroInfo[] = [
   },
   {
     name: 'Flint Pebble', about: 'A miner who names every rock, and apologizes before throwing it.', line: 'Sorry, Barbara. Off you go!',
+    role: { name: 'Miner', better: '25% more damage to rocks', worse: '15% less to opponents and their base' },
     skill: { name: 'Rock throw', what: 'Hurls the nearest rock forward. 60 damage.', pause: 10 },
     big: { name: 'Rock shower', what: 'Eight rocks in a fan, 25 damage each.', pause: 50 },
     flame: ['255, 245, 170', '90, 220, 90'],
@@ -131,7 +137,9 @@ export class HeroPicker {
     this.buttons = HEROES.map((hero, i) => {
       const button = document.createElement('button');
       button.type = 'button';
-      button.append(portrait(i), hero.name);
+      const role = document.createElement('small');
+      role.textContent = hero.role.name;
+      button.append(portrait(i), hero.name, role);
       button.onclick = () => { button.blur(); saveHero(i); pick(i); };
       faces.append(button);
       return button;
@@ -145,7 +153,7 @@ export class HeroPicker {
     if (hero === this.shown) return;
     this.shown = hero;
     this.buttons.forEach((button, i) => button.setAttribute('aria-pressed', String(i === hero)));
-    const { about, line, skill, big } = HEROES[hero]!;
+    const { about, line, role, skill, big } = HEROES[hero]!;
     const quote = document.createElement('q');
     quote.textContent = line;
     const lines = [{ letter: 'R', ...skill }, { letter: 'F', ...big }].map(({ letter, name, what, pause }) => {
@@ -160,7 +168,11 @@ export class HeroPicker {
     const who = document.createElement('span');
     who.className = 'who';
     who.append(about, ' ', quote);
-    this.about.replaceChildren(who, ...lines);
+    const part = document.createElement('span');
+    const title = document.createElement('b');
+    title.textContent = `${role.name}.`;
+    part.append(title, ` ${role.better}, but ${role.worse}.`);
+    this.about.replaceChildren(who, part, ...lines);
   }
 }
 

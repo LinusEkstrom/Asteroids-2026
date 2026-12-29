@@ -60,6 +60,7 @@ public class PowerUpTests
     public void Each_weapon_does_its_own_damage(PickupKind pickup, Weapon weapon, double distance, double damage)
     {
         (_target.X, _target.Y) = (1000, WrapMath.Wrap(900 - distance, 1800));
+        _shooter.Hero = Hero.Vega; // The others don't do the same damage everywhere.
         Make(pickup).GiveTo(_shooter);
         Tap(weapon);
         Run(0.9);
@@ -268,6 +269,7 @@ public class PowerUpTests
         world.AddShip(0);
         var computer = world.Ships.First(world.IsComputer);
         Make(PickupKind.Repair, 50).GiveTo(computer);
+        computer.Hero = Hero.Bulk;
         computer.TakeDamage(60);
         for (var i = 0; i < 120; i++) world.Step(Tick);
         Assert.Equal(90, computer.Health);

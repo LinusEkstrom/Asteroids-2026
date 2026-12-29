@@ -14,6 +14,7 @@ public class ShootingTests
     {
         _shooter = _world.AddShipInSpace();
         _target = _world.AddShipInSpace();
+        _shooter.Hero = Hero.Vega; // The others don't do the same damage everywhere.
         Place(_shooter, 1000, 900);
         Place(_target, 1000, 1500); // Behind the shooter, who points up.
     }
@@ -53,7 +54,7 @@ public class ShootingTests
         _shooter.Input = default;
         Run(1);
         Assert.Equal(100 - Shot.Damage, _target.Health);
-        Assert.Equal(100, _shooter.Health);
+        Assert.Equal(_shooter.MaxHealth, _shooter.Health);
         Assert.Empty(_world.Shots);
     }
 

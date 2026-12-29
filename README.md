@@ -20,12 +20,14 @@ A new game waits 30 seconds for others before its first match. It is in the list
 
 You also pick a hero, in the waiting room or in the shop before you leave your base for the first time. Any hero can fly any ship. R uses the hero's skill, and F the big skill that comes at level 3. Neither works inside your base:
 
-| Hero | R | F |
-| --- | --- | --- |
-| **Vega Vroom** | Dash: a burst of speed, every 8 s | Ghost lap: nothing can hit her for 2 s, but she can't fire, every 45 s |
-| **Uncle Bulk** | 25 shield for himself and teammates nearby, every 20 s | Umbrella: stops the other team's shots, and rocks, around him for 4 s, every 60 s |
-| **Magda Magnet** | Pulls in all coins and pickups nearby, every 12 s | Black hole: drags in rocks and opponents for 3 s, every 50 s |
-| **Flint Pebble** | Hurls the nearest rock forward for 60 damage, every 10 s | Rock shower: eight rocks in a fan, 25 damage each, every 50 s |
+| Hero | Role | R | F |
+| --- | --- | --- | --- |
+| **Vega Vroom** | Dasher: speeds up 15% quicker and flies 10% faster, but has 15% less health | Dash: a burst of speed, every 8 s | Ghost lap: nothing can hit her for 2 s, but she can't fire, every 45 s |
+| **Uncle Bulk** | Defender: within reach of the gun of his own base, 50% more damage to rocks and 15% more to opponents, but speeds up 15% slower | 25 shield for himself and teammates nearby, every 20 s | Umbrella: stops the other team's shots, and rocks, around him for 4 s, every 60 s |
+| **Magda Magnet** | Collector: coins are worth 20% more, but 10% less damage to opponents and their base | Pulls in all coins and pickups nearby, every 12 s | Black hole: drags in rocks and opponents for 3 s, every 50 s |
+| **Flint Pebble** | Miner: 25% more damage to rocks, but 15% less to opponents and their base | Hurls the nearest rock forward for 60 damage, every 10 s | Rock shower: eight rocks in a fan, 25 damage each, every 50 s |
+
+The differences in damage count for shots and lasers. Skills do the same for everyone.
 
 Breaking rocks and destroying ships gives experience, and teammates nearby get half as much. There are six levels in each match. Levels 2, 4 and 6 give 5% more health and damage each, level 3 the big skill, and at level 5 both skills are ready 20% sooner. Levels are kept when you are destroyed and start over with the next match.
 

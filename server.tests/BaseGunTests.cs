@@ -18,6 +18,7 @@ public class BaseGunTests
         this.output = output;
         _comet = _world.AddShip(0)!;
         _meteor = _world.AddShip(1)!;
+        _comet.Hero = _meteor.Hero = Hero.Bulk;
         _target = _world.Bases[1]; // At (2400, 900).
         Run(1);
     }
