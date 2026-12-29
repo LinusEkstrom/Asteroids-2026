@@ -132,7 +132,8 @@ public sealed class GameHost(ILogger<GameHost> logger, MatchRules rules) : Backg
 
     private static StateMessage Describe(World world) => new(world.Tick, world.Wave, Math.Round(world.NextWaveIn, 1),
         new MatchState(world.MatchNumber, world.Phase, Math.Round(world.PhaseLeft, 1), Math.Round(world.BaseSafeFor, 1), world.BaseSales, world.Winner, world.OnlySide),
-        [.. world.Bases.Select(b => new BaseCondition(Math.Round(b.Health, 1), HomeBase.MaxHealth, Math.Round(b.Shield, 1), HomeBase.FirstShield, HomeBase.MaxShield, Math.Round(b.Healing), Math.Round(b.ShieldComing)))],
+        [.. world.Bases.Select(b => new BaseCondition(Math.Round(b.Health, 1), HomeBase.MaxHealth, Math.Round(b.Shield, 1), HomeBase.FirstShield, HomeBase.MaxShield, Math.Round(b.Healing), Math.Round(b.ShieldComing),
+            new GunState(b.Gun.Level, Math.Round(b.Gun.Angle, 3), b.Gun.Class.Range, b.Gun.NextPrice)))],
         world.WantedComputers, world.Difficulty,
         [.. world.Ships.Select(s => new ShipState(s.Id, s.Color, s.Level, Math.Round(s.X, 2), Math.Round(s.Y, 2), Math.Round(s.Angle, 4),
             s.Input.Thrust, s.Input.Brake && (s.VelocityX != 0 || s.VelocityY != 0),

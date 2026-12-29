@@ -273,6 +273,9 @@ public sealed class World(double width, double height, Random? random = null, Ma
             if (ship.TryFire(seconds) is { } weapon) Fire(ship, WeaponClass.Of(weapon));
         }
 
+        if (rules is not null && Phase == MatchPhase.Playing)
+            foreach (var home in Bases) FireGun(home, seconds);
+
         MovePickups(seconds);
         foreach (var ship in _ships.Where(s => s.JustDestroyed))
         {
@@ -332,12 +335,50 @@ public sealed class World(double width, double height, Random? random = null, Ma
         var length = weapon.BeamLength * stop;
         if (stop < 1) wall.TakeDamage(weapon.BeamDamage, ship);
         _beams.Add(new Beam(ship.Color, x, y, ship.Angle, length));
+        HitAlong(x, y, dirX * length, dirY * length, weapon.BeamDamage, ship.Side, ship);
+    }
+
+    /// <summary>The gun of a base fires by itself at opponents who come close, or at rocks when there are no opponents.</summary>
+    private void FireGun(HomeBase home, double seconds)
+    {
+        const double rockRange = 400;
+        if (home.Health <= 0 || OnlySide is { } only && only != home.Side) return;
+        double Away(ITarget target) => Room(target, home.X, home.Y) + target.Radius;
+
+        var gun = home.Gun;
+        var opponent = _ships.Where(s => s.Side != home.Side && s is { Alive: true, Solid: true, InBase: false }
+            && Away(s) < (home.WasJustHitBy(s) ? BaseGun.AnswerRange : gun.Class.Range)).MinBy(Away);
+        var rock = OnlySide is null ? null : _rocks.Where(r => r.Alive && Away(r) < rockRange).MinBy(Away);
+        (double, double, double, double)? target = opponent is not null ? Seen(opponent, opponent.VelocityX, opponent.VelocityY)
+            : rock is not null ? Seen(rock, rock.VelocityX, rock.VelocityY) : null;
+        if (gun.Step(seconds, target, random) is not { } angle) return;
+
+        var (dirX, dirY) = (Math.Cos(angle), Math.Sin(angle));
+        const double muzzle = HomeBase.Size + 10;
+        var (x, y) = (WrapMath.Wrap(home.X + dirX * muzzle, Width), WrapMath.Wrap(home.Y + dirY * muzzle, Height));
+        if (gun.Class.Shot is { } kind)
+        {
+            var speed = ShotClass.Of(kind).Speed;
+            _shots.Add(new Shot(null, home.Side, home.Color, x, y, dirX * speed, dirY * speed, kind));
+            return;
+        }
+        // Long enough for whoever attacks from far away too.
+        var length = Math.Max(gun.Class.Range, opponent is null ? 0 : Away(opponent) + 30) - muzzle;
+        _beams.Add(new Beam(home.Color, x, y, angle, length));
+        HitAlong(x, y, dirX * length, dirY * length, gun.Class.BeamDamage, home.Side, null);
+
+        (double, double, double, double) Seen(ITarget t, double velocityX, double velocityY) =>
+            (WrapMath.Delta(home.X, t.X, Width), WrapMath.Delta(home.Y, t.Y, Height), velocityX, velocityY);
+    }
+
+    /// <summary>A laser hits all rocks and all ships of the other team in its way.</summary>
+    private void HitAlong(double x, double y, double alongX, double alongY, double damage, int side, Ship? by)
+    {
         foreach (var target in Targets())
         {
-            if (!target.Solid || target is Ship other && other.Side == ship.Side) continue;
-            if (Collisions.FirstTouch(WrapMath.Delta(x, target.X, Width), WrapMath.Delta(y, target.Y, Height),
-                    dirX * length, dirY * length, target.Radius + 2) is not null)
-                target.TakeDamage(weapon.BeamDamage, ship);
+            if (!target.Solid || target is Ship other && other.Side == side) continue;
+            if (Collisions.FirstTouch(WrapMath.Delta(x, target.X, Width), WrapMath.Delta(y, target.Y, Height), alongX, alongY, target.Radius + 2) is not null)
+                target.TakeDamage(damage, by);
         }
     }
 

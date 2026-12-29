@@ -2,6 +2,7 @@ import { percent } from './base.ts';
 import type { BaseCondition, ShipState } from './protocol.ts';
 import { COLORS } from './ships.ts';
 import { markIcon, relationTo } from './marks.ts';
+import { GUNS } from './shop.ts';
 import { TEAMS } from './teams.ts';
 
 /** On the keys 1 to 5, as in server/Game/Weapon.cs. */
@@ -112,7 +113,7 @@ export class Panel {
     const { score, coins, weapon, ammunition, maxHealth } = own;
     const [health, shield] = [Math.ceil(own.health), Math.ceil(own.shield)];
     // States arrive 20 times a second, but the page only needs to change when a number does.
-    const content = JSON.stringify([players, score, coins, weapon, ammunition, maxHealth, health, shield, wave, Math.ceil(home.shield), Math.ceil(home.health), home.healing > 0, home.shieldComing > 0, own.savedHealth, own.savedShield]);
+    const content = JSON.stringify([players, score, coins, weapon, ammunition, maxHealth, health, shield, wave, Math.ceil(home.shield), Math.ceil(home.health), home.healing > 0, home.shieldComing > 0, home.gun.level, own.savedHealth, own.savedShield]);
     if (content === this.shown && !this.root.hidden) return;
     this.shown = content;
     this.root.hidden = false;
@@ -127,6 +128,7 @@ export class Panel {
     }
     showBar('#base-shield', home.shield, home.startShield, home.shieldComing > 0 ? ' +' : '');
     showBar('#base-health', home.health, home.maxHealth, home.healing > 0 ? ' +' : '');
+    document.querySelector('#base-gun b')!.textContent = GUNS[home.gun.level - 1]!.name;
     fill('#panel-game', [['Score', score], ['Wave', wave], ['Players', ships.length]]);
     this.weapons.forEach(({ button, left }, i) => {
       left.textContent = i === 0 ? '∞' : String(ammunition[i]);

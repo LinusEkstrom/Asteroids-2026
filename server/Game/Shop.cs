@@ -1,7 +1,7 @@
 namespace Asteroids.Server.Game;
 
 /// <summary>What a home base sells.</summary>
-public enum ShopItem { Heavy, ShortLaser, LongLaser, ClusterBomb, Shield, Repair, Fighter, Cruiser, BaseShield, BaseHealing, StarterHeavy, StarterLaser, StarterShield }
+public enum ShopItem { Heavy, ShortLaser, LongLaser, ClusterBomb, Shield, Repair, Fighter, Cruiser, BaseShield, BaseHealing, StarterHeavy, StarterLaser, StarterShield, BaseGun }
 
 public static class Shop
 {
@@ -13,15 +13,15 @@ public static class Shop
     /// <summary>What one coin repairs. You pay for the health that you get back.</summary>
     public const double HealthPerCoin = 4;
 
-    /// <summary>In coins, in the order of ShopItem. A repair costs at least this, and more the worse the damage.</summary>
-    public static readonly IReadOnlyList<int> Prices = [30, 50, 100, 80, 40, 1, 150, 400, 60, 75, 10, 10, 15];
+    /// <summary>In coins, in the order of ShopItem. A repair costs at least this, and more the worse the damage. A gun costs more for each step, see GunClass.</summary>
+    public static readonly IReadOnlyList<int> Prices = [30, 50, 100, 80, 40, 1, 150, 400, 60, 75, 10, 10, 15, 100];
 
     public const int StarterHeavyShots = 10;
     public const int StarterLaserBeams = 3;
     public const double StarterShield = 20;
 
     /// <summary>Buys something, or returns false and takes no coins when the ship can't buy it or has no use for it.</summary>
-    /// <param name="home">The ship's base, if shield and healing for it are for sale now.</param>
+    /// <param name="home">The ship's base, if things for it are for sale now.</param>
     public static bool TryBuy(Ship ship, ShopItem item, HomeBase? home = null)
     {
         if (!ship.CanShop || !Enum.IsDefined(item)) return false;
@@ -31,12 +31,14 @@ public static class Shop
         if (item == ShopItem.Shield && ship.Shield >= Ship.MaxShield) return false;
         if (item == ShopItem.Repair && ship.Health >= ship.MaxHealth) return false;
 
-        if (item >= ShopItem.StarterHeavy && !ship.CanBuyStarters) return false;
+        if (item is ShopItem.StarterHeavy or ShopItem.StarterLaser or ShopItem.StarterShield && !ship.CanBuyStarters) return false;
         if (item == ShopItem.StarterShield && ship.Shield >= Ship.MaxShield) return false;
         if (item == ShopItem.BaseShield && home is not { HasRoomForShield: true }) return false;
         if (item == ShopItem.BaseHealing && home is not { Healing: <= 0, Health: < HomeBase.MaxHealth }) return false;
 
-        var price = Prices[(int)item];
+        if (item == ShopItem.BaseGun && home?.Gun.NextPrice is null) return false;
+
+        var price = item == ShopItem.BaseGun ? home!.Gun.NextPrice!.Value : Prices[(int)item];
         if (ship.Coins < price) return false;
         // Too few coins for a full repair still repair something.
         if (item == ShopItem.Repair) price = Math.Min(ship.Coins, (int)Math.Ceiling((ship.MaxHealth - ship.Health) / HealthPerCoin));
@@ -51,6 +53,7 @@ public static class Shop
             case ShopItem.Repair: ship.Heal(price * HealthPerCoin); break;
             case ShopItem.BaseShield: home!.StartShield(); break;
             case ShopItem.BaseHealing: home!.StartHealing(); break;
+            case ShopItem.BaseGun: home!.Gun.Upgrade(); break;
             case ShopItem.StarterHeavy: ship.AddAmmunition(Weapon.Heavy, StarterHeavyShots); break;
             case ShopItem.StarterLaser: ship.AddAmmunition(Weapon.ShortLaser, StarterLaserBeams); break;
             case ShopItem.StarterShield: ship.AddShield(StarterShield); break;

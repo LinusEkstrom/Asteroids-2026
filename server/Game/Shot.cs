@@ -19,14 +19,19 @@ public sealed record ShotClass(double Speed, double Lifetime, double Damage, dou
 }
 
 /// <summary>A shot in flight. It keeps its speed and direction until it hits something or burns out.</summary>
-public sealed class Shot(Ship owner, double x, double y, double velocityX, double velocityY, ShotKind kind = ShotKind.Basic)
+/// <param name="owner">The ship that fired it, or null for the gun of a base.</param>
+public sealed class Shot(Ship? owner, int side, int color, double x, double y, double velocityX, double velocityY, ShotKind kind)
 {
+    public Shot(Ship owner, double x, double y, double velocityX, double velocityY, ShotKind kind = ShotKind.Basic)
+        : this(owner, owner.Side, owner.Color, x, y, velocityX, velocityY, kind) { }
+
     /// <summary>Damage of an ordinary shot. Rocks count their strength in these.</summary>
     public const double Damage = 10.0;
 
-    public Ship Owner { get; } = owner;
+    public Ship? Owner { get; } = owner;
+    private int Side => Owner?.Side ?? side;
     /// <summary>Kept here so that a shot doesn't change when its owner picks another color.</summary>
-    public int Color { get; } = owner.Color;
+    public int Color { get; } = color;
     public ShotKind Kind { get; } = kind;
     public ShotClass Class => ShotClass.Of(Kind);
     public double X { get; private set; } = x;
@@ -44,7 +49,7 @@ public sealed class Shot(Ship owner, double x, double y, double velocityX, doubl
         foreach (var target in targets)
         {
             // Shots pass through teammates, and through the ship that fired them.
-            if (!target.Solid || target is Ship ship && ship.Side == Owner.Side) continue;
+            if (!target.Solid || target is Ship ship && ship.Side == Side) continue;
             // Check the whole path of this tick, because a fast shot could otherwise jump past its target.
             var along = Collisions.FirstTouch(
                 WrapMath.Delta(X, target.X, worldWidth), WrapMath.Delta(Y, target.Y, worldHeight),
@@ -69,7 +74,7 @@ public sealed class Shot(Ship owner, double x, double y, double velocityX, doubl
         {
             var angle = i * 2 * Math.PI / fragments;
             var speed = ShotClass.Of(ShotKind.Fragment).Speed;
-            yield return new Shot(Owner, X, Y, Math.Cos(angle) * speed, Math.Sin(angle) * speed, ShotKind.Fragment);
+            yield return new Shot(Owner, Side, Color, X, Y, Math.Cos(angle) * speed, Math.Sin(angle) * speed, ShotKind.Fragment);
         }
     }
 }

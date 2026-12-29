@@ -1,6 +1,12 @@
 import type { BeamState, RockState, ShipState, ShotState } from './protocol.ts';
 import { ROCK_RADIUS } from './rocks.ts';
 import { COLORS } from './ships.ts';
+import { TEAMS } from './teams.ts';
+
+/** What a base fires has the color of its team. Those numbers come after the colors of ships. */
+function colorOf(number: number): string {
+  return (COLORS[number]?.value ?? TEAMS[number - COLORS.length]?.color)!;
+}
 
 interface Piece { angle: number; speed: number; size: number; color: string }
 interface Explosion { x: number; y: number; start: number; size: number; glow: number; pieces: Piece[] }
@@ -15,7 +21,7 @@ const BEAM_LIFETIME = 0.2;
 /** Draws a laser beam from (0, 0) of ctx. It fades quickly. */
 export function drawBeam(ctx: CanvasRenderingContext2D, beam: BeamState): void {
   const left = Math.max(0, 1 - beam.age / BEAM_LIFETIME);
-  const color = COLORS[beam.color % COLORS.length]!.value;
+  const color = colorOf(beam.color);
   ctx.rotate(beam.angle);
   ctx.globalCompositeOperation = 'lighter';
   ctx.lineCap = 'round';
@@ -73,7 +79,7 @@ function drawHeavyShot(ctx: CanvasRenderingContext2D, color: string, shot: ShotS
 
 /** Draws a shot at (0, 0) of ctx, as a streak of light unless it is a bomb. */
 export function drawShot(ctx: CanvasRenderingContext2D, shot: ShotState): void {
-  const color = COLORS[shot.color % COLORS.length]!.value;
+  const color = colorOf(shot.color);
   if (shot.kind === 2) return drawBomb(ctx, color, shot.age);
   if (shot.kind === 1) return drawHeavyShot(ctx, color, shot);
   const size = SHOT_SIZE[shot.kind] ?? 1;

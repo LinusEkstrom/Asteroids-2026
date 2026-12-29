@@ -90,7 +90,7 @@ public sealed class ComputerPilot(Ship ship, Random random)
     {
         if (WantsToShop(skill))
         {
-            if (Ship.CanShop) GoShopping(skill);
+            if (Ship.CanShop) GoShopping(world, skill);
             else if (Dodge(world, null) is { } dodgeOnTheWay && !Ship.InBase) return dodgeOnTheWay;
             else return FlyHome(world, skill);
         }
@@ -233,11 +233,12 @@ public sealed class ComputerPilot(Ship ship, Random random)
             || skill.Weapons && Ship.Coins >= 150;
     }
 
-    private void GoShopping(PilotSkill skill)
+    private void GoShopping(World world, PilotSkill skill)
     {
         _untilShopping = ShoppingPause;
         Shop.TryBuy(Ship, ShopItem.Repair);
         if (!skill.Weapons) return;
+        if (random.NextDouble() < 0.5) world.Buy(Ship, ShopItem.BaseGun);
         foreach (var item in new[] { ShopItem.Cruiser, ShopItem.Fighter, ShopItem.Shield, ShopItem.Heavy, ShopItem.ShortLaser })
         {
             // A Cruiser is better than a Fighter, so don't go back.

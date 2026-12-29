@@ -1,4 +1,4 @@
-import { drawBase, drawHomePointer } from './base.ts';
+import { drawBase, drawGunRange, drawHomePointer } from './base.ts';
 import { drawBeam, drawShot, Explosions } from './effects.ts';
 import type { Scene } from './interpolation.ts';
 import { drawMark, relationTo } from './marks.ts';
@@ -87,6 +87,13 @@ export class Renderer {
       memory.left = left;
       if (condition.health <= 0 && !memory.gone) this.explosions.destroyBase(base.x, base.y, now, TEAMS[base.side]!.color);
       memory.gone = condition.health <= 0;
+      const fires = base.side !== own.side && condition.health > 0 && match.phase === 1 && (match.onlySide === null || match.onlySide === base.side);
+      if (fires) {
+        ctx.save();
+        ctx.translate(x, y);
+        drawGunRange(ctx, base.side, condition.gun.range, Math.hypot(x, y));
+        ctx.restore();
+      }
       if (Math.abs(x) > view.width / 2 + base.radius || Math.abs(y) > view.height / 2 + base.radius + 50) continue;
       ctx.save();
       ctx.translate(x, y);

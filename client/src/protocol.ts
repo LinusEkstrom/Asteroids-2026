@@ -18,7 +18,9 @@ export interface MatchState {
   onlySide: number | null;
 }
 /** startShield is what a base starts with, and healing and shieldComing are paid for but still to come. */
-export interface BaseCondition { health: number; maxHealth: number; shield: number; startShield: number; maxShield: number; healing: number; shieldComing: number }
+export interface BaseCondition { health: number; maxHealth: number; shield: number; startShield: number; maxShield: number; healing: number; shieldComing: number; gun: GunState }
+/** level goes from 1, range is from the middle of the base, and nextPrice is null for the best gun. */
+export interface GunState { level: number; angle: number; range: number; nextPrice: number | null }
 /** vx and vy are units per second, and age is in seconds. */
 export interface ShotState { kind: number; color: number; x: number; y: number; vx: number; vy: number; age: number }
 /** A laser beam. x and y are where it starts. */

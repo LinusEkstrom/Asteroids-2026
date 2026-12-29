@@ -15,6 +15,14 @@ export const ITEMS: { name: string; what: string; level?: number; part?: 'base' 
   { name: 'Heavy shots', what: '10 shots', part: 'starters' },
   { name: 'Short laser', what: '3 beams', part: 'starters' },
   { name: 'Small shield', what: '+20 shield', part: 'starters' },
+  { name: 'Better gun', what: '', part: 'base' },
+];
+/** The guns of a base, in the order of GunClass in server/Game/BaseGun.cs. Every base starts with the first. */
+export const GUNS = [
+  { name: 'Basic gun', what: '' },
+  { name: 'Fast gun', what: 'twice as fast' },
+  { name: 'Heavy gun', what: 'reaches farther' },
+  { name: 'Laser gun', what: 'hard to dodge' },
 ];
 /** Weapons are bought with the same key that chooses them, so the first item is on 2. */
 const FIRST_KEY = 2;
@@ -22,7 +30,8 @@ const MAX_SHIELD = 100;
 const HEALTH_PER_COIN = 4;
 
 /** Coins that something costs now. You pay for the health that a repair gives back, or for as much as you can afford. */
-export function priceOf(item: number, own: ShipState, prices: number[]): number {
+export function priceOf(item: number, own: ShipState, prices: number[], home: BaseCondition | null = null): number {
+  if (ITEMS[item]!.name === 'Better gun') return home?.gun.nextPrice ?? prices[item]!;
   if (ITEMS[item]!.name !== 'Repair') return prices[item]!;
   return Math.max(prices[item]!, Math.min(own.coins, Math.ceil((own.maxHealth - own.health) / HEALTH_PER_COIN)));
 }
@@ -34,6 +43,7 @@ export function refusal(item: number, own: ShipState, price: number, home: BaseC
   if (part === 'base') {
     if (!home) return 'Too late';
     if (name === 'Base shield' && home.shield + home.shieldComing >= home.maxShield) return 'Full';
+    if (name === 'Better gun' && home.gun.nextPrice === null) return 'Best gun';
     if (name === 'Heal base' && home.healing > 0) return 'Healing';
     if (name === 'Heal base' && home.health >= home.maxHealth) return 'Not damaged';
   }
@@ -49,7 +59,7 @@ export interface ShopActions { buy: (item: number) => void; change: (level: numb
 export class Shop {
   private readonly root = document.querySelector<HTMLElement>('#shop')!;
   private readonly coins = document.querySelector<HTMLElement>('#shop-coins')!;
-  private readonly rows: { button: HTMLButtonElement; price: HTMLElement }[];
+  private readonly rows: { button: HTMLButtonElement; name: HTMLElement; what: HTMLElement; price: HTMLElement }[];
   private readonly scout: HTMLButtonElement;
   private readonly actions: ShopActions;
   private prices: number[] = [];
@@ -73,7 +83,7 @@ export class Shop {
       button.append(...parts);
       button.onclick = () => { button.blur(); action(); };
       to.append(button);
-      return { button, price: parts[3]! };
+      return { button, name: parts[1]!, what: parts[2]!, price: parts[3]! };
     };
     const part = (title: string) => {
       const box = document.createElement('div');
@@ -139,7 +149,7 @@ export class Shop {
   private choose(item: number): void {
     const { own } = this;
     if (!own || !ITEMS[item]) return;
-    if (refusal(item, own, priceOf(item, own, this.prices), this.home) !== null) return this.actions.refuse();
+    if (refusal(item, own, priceOf(item, own, this.prices, this.home), this.home) !== null) return this.actions.refuse();
     const { level } = ITEMS[item]!;
     if (level !== undefined && own.owned.includes(level)) this.actions.change(level);
     else this.actions.buy(item);
@@ -147,15 +157,21 @@ export class Shop {
 
   private show(): void {
     const own = this.own!;
-    const content = JSON.stringify([own.coins, own.shield, own.health, own.level, own.owned, own.canShop, own.canBuyStarters, this.home && [this.home.shield + this.home.shieldComing >= this.home.maxShield, this.home.health < this.home.maxHealth, this.home.healing > 0]]);
+    const content = JSON.stringify([own.coins, own.shield, own.health, own.level, own.owned, own.canShop, own.canBuyStarters, this.home && [this.home.shield + this.home.shieldComing >= this.home.maxShield, this.home.health < this.home.maxHealth, this.home.healing > 0, this.home.gun.level]]);
     if (content === this.shown) return;
     this.shown = content;
     this.coins.textContent = own.canShop ? `You have ${own.coins} coins` : 'Slow down to buy';
     this.starters.hidden = !own.canBuyStarters;
     this.scout.disabled = !own.canShop || own.level === 0;
     this.scout.querySelector('b')!.textContent = own.level === 0 ? 'Flying it' : 'Yours';
+    if (this.home) {
+      // The next step, or the best gun when we have that.
+      const gun = this.rows[ITEMS.findIndex((item) => item.name === 'Better gun')]!;
+      const next = GUNS[Math.min(this.home.gun.level, GUNS.length - 1)]!;
+      [gun.name.textContent, gun.what.textContent] = [next.name, next.what];
+    }
     this.rows.forEach(({ button, price }, i) => {
-      const cost = priceOf(i, own, this.prices);
+      const cost = priceOf(i, own, this.prices, this.home);
       const no = refusal(i, own, cost, this.home);
       const { level } = ITEMS[i]!;
       const owned = level !== undefined && own.owned.includes(level);

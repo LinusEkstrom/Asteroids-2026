@@ -35,6 +35,10 @@ public sealed class HomeBase(int side, double x, double y) : ITarget
     /// <summary>Whether it can be damaged now.</summary>
     public bool Vulnerable { get; set; }
     private double _sinceHit;
+    private Ship? _attacker;
+    public BaseGun Gun { get; } = new();
+    /// <summary>Color number of what its gun fires. The numbers after the colors of ships are for the teams.</summary>
+    public int Color => World.MaxShips + Side;
 
     public void TakeDamage(double amount, Ship? by = null)
     {
@@ -44,8 +48,11 @@ public sealed class HomeBase(int side, double x, double y) : ITarget
         Shield -= absorbed;
         Health -= amount - absorbed;
         _sinceHit = 0;
+        _attacker = by;
         if (by is not null) by.DamageDone += amount;
     }
+
+    public bool WasJustHitBy(Ship ship) => ship == _attacker && _sinceHit < BaseGun.AnswerSeconds;
 
     public bool HasRoomForShield => Shield + ShieldComing < MaxShield;
     public void StartShield() => ShieldComing = Math.Min(MaxShield - Shield, ShieldComing + ShieldSold);
@@ -68,7 +75,11 @@ public sealed class HomeBase(int side, double x, double y) : ITarget
         if (Health >= MaxHealth) Healing = 0;
     }
 
-    public void Reset() => (Health, Shield, Healing, ShieldComing, Vulnerable) = (MaxHealth, FirstShield, 0, 0, false);
+    public void Reset()
+    {
+        (Health, Shield, Healing, ShieldComing, Vulnerable, _attacker) = (MaxHealth, FirstShield, 0, 0, false, null);
+        Gun.Reset();
+    }
 
     /// <summary>Keeps a ship of its own side inside.</summary>
     public void KeepIn(Ship ship, double worldWidth, double worldHeight)

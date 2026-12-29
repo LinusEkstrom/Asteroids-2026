@@ -105,6 +105,8 @@ export function drawBase(ctx: CanvasRenderingContext2D, base: BaseState, { own, 
   }
   ctx.restore();
 
+  drawGun(ctx, condition.gun, color);
+
   const hub = ctx.createRadialGradient(-8, -9, 2, 0, 0, 27);
   hub.addColorStop(0, '#d5deee');
   hub.addColorStop(1, '#3a445c');
@@ -130,6 +132,52 @@ export function drawBase(ctx: CanvasRenderingContext2D, base: BaseState, { own, 
   ctx.font = '13px system-ui, sans-serif';
   ctx.fillStyle = '#b8c4d6';
   ctx.fillText(note, 0, radius + 40);
+}
+
+/** The gun stands on the ring of the station and turns to whoever it fires at. Each step looks stronger. */
+function drawGun(ctx: CanvasRenderingContext2D, { level, angle }: BaseCondition['gun'], color: string): void {
+  ctx.save();
+  ctx.rotate(angle);
+  ctx.translate(76, 0);
+  const barrels = [[0], [-6, 6], [0], [0]][level - 1]!;
+  const [length, width] = [[34, 7], [36, 6], [38, 13], [42, 9]][level - 1]!;
+  for (const y of barrels) {
+    ctx.fillStyle = '#8d9ab5';
+    ctx.strokeStyle = '#1b2233';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.rect(4, y - width! / 2, length! - 4, width!);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = color;
+    ctx.fillRect(length! - 6, y - width! / 2 - 1.5, 6, width! + 3);
+  }
+  ctx.fillStyle = '#56627c';
+  circle(ctx, 0, 0, 15);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = color;
+  if (level === 4) {
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 14;
+  }
+  circle(ctx, 0, 0, level === 4 ? 8 : 5);
+  ctx.fill();
+  ctx.restore();
+}
+
+/** Where the gun of the other base starts to fire, shown to whoever comes near. */
+export function drawGunRange(ctx: CanvasRenderingContext2D, side: number, range: number, distance: number): void {
+  const near = Math.min(1, Math.max(0, (range + 300 - distance) / 200));
+  if (near === 0) return;
+  ctx.save();
+  ctx.globalAlpha = near * 0.45;
+  ctx.strokeStyle = TEAMS[side]!.color;
+  ctx.lineWidth = 2;
+  ctx.setLineDash([10, 16]);
+  circle(ctx, 0, 0, range);
+  ctx.stroke();
+  ctx.restore();
 }
 
 /** A house at (0, 0) of ctx, to show the way home from the edge of the view. */
