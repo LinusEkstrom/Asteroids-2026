@@ -134,7 +134,8 @@ public sealed class ComputerPilot(Ship ship, Random random)
 
     private ShipInput Decide(World world, PilotSkill skill)
     {
-        if (Ship.Repairing > 0 && Ship.InBase) return new ShipInput(false, false, false, Brake: true); // Waits until it is done.
+        // Waits until it is in good shape, but not for the last bit. Leaving gives back the rest of the coins.
+        if (Ship.Repairing > 0 && Ship.InBase && Ship.Health < Ship.MaxHealth * GoodShape) return new ShipInput(false, false, false, Brake: true);
         if (WantsToShop(world, skill))
         {
             if (Ship.CanShop) GoShopping(world, skill);
@@ -179,6 +180,7 @@ public sealed class ComputerPilot(Ship ship, Random random)
     }
 
     private const double KrakenSight = 800;
+    private const double GoodShape = 0.75;
     private const double HunterSight = 900;
 
     /// <summary>Moves aside when an arm of the Star Kraken is about to strike. Easy ones notice late.</summary>

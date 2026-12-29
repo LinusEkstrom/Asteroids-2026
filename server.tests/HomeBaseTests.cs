@@ -129,13 +129,13 @@ public class HomeBaseTests
         _home.TakeDamage(50);
         Assert.True(Shop.TryBuy(_home, ShopItem.Repair));
         Assert.False(Shop.TryBuy(_home, ShopItem.Repair)); // Already on its way.
-        Run(3);
+        Run(6);
         Assert.Equal((100, 987), (_home.Health, _home.Coins)); // 1 coin for each 4 health.
 
         _home.TakeDamage(90);
         _home.Coins = 10;
         Assert.True(Shop.TryBuy(_home, ShopItem.Repair)); // As much as the coins are enough for.
-        Run(3);
+        Run(6);
         Assert.Equal((50, 0), (Math.Round(_home.Health, 6), _home.Coins));
         Assert.False(Shop.TryBuy(_home, ShopItem.Repair));
     }
@@ -147,10 +147,10 @@ public class HomeBaseTests
         _home.TakeDamage(80);
         Assert.True(Shop.TryBuy(_home, ShopItem.Repair));
         Assert.Equal((20, 80), (_home.Health, _home.Coins)); // Nothing at once.
-        Run(1);
+        Run(2);
         Assert.Equal(40, _home.Health, 1);
         Assert.True(Shop.TryBuy(_home, ShopItem.Heavy));
-        Run(1);
+        Run(2);
         Assert.Equal(60, _home.Health, 1);
         Assert.Equal(50, _home.Coins);
 

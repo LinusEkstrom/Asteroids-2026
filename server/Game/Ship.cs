@@ -215,7 +215,7 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
     public void Heal(double amount) => Health = Math.Min(MaxHealth, Health + amount);
     public void Repair() => Health = MaxHealth;
 
-    public const double RepairPerSecond = 20;
+    public const double RepairPerSecond = 10;
 
     /// <summary>Health that is paid for and still to come, as long as it stays in the base.</summary>
     public double Repairing { get; private set; }

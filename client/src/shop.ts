@@ -30,7 +30,7 @@ const FIRST_KEY = 2;
 const MAX_SHIELD = 100;
 const HEALTH_PER_COIN = 4;
 /** As in server/Game/Ship.cs. */
-const REPAIR_PER_SECOND = 20;
+const REPAIR_PER_SECOND = 10;
 
 /** Coins that something costs now. You pay for the health that a repair gives back, or for as much as you can afford. */
 export function priceOf(item: number, own: ShipState, prices: number[], home: BaseCondition | null = null): number {
