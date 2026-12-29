@@ -14,6 +14,7 @@
       <button id="panel-toggle" type="button" aria-controls="panel-more"></button>
       <h2>Your ship</h2>
       <dl id="panel-main"></dl>
+      <div id="panel-hero"></div>
       <div id="panel-saved"></div>
       <div id="panel-base">
         <h2>Your base</h2>
@@ -34,6 +35,7 @@
     <section id="room" aria-label="Waiting room" hidden>
       <h2>The match starts in <b id="room-time"></b></h2>
       <p id="room-note"></p>
+      <div id="room-heroes"></div>
       <div id="room-teams"></div>
       <button id="room-start" type="button">Start now</button>
       <div class="copy"><span>Invite others</span><input id="room-link" type="text" readonly aria-label="Link to this game" /><button id="room-copy" type="button">Copy</button></div>
@@ -65,6 +67,7 @@
       <button id="shop-close" type="button" title="Close (B)" aria-label="Close (B)">×</button>
       <h2>Your base</h2>
       <div id="shop-coins"></div>
+      <div id="shop-heroes" hidden></div>
       <div id="shop-items"></div>
     </section>
     <section id="results" aria-label="Results" hidden>
@@ -96,7 +99,7 @@
       </form>
       <div id="start-scores" class="scores"></div>
     </main>
-    <p id="help">Turn with ← → or A D. Thrust with ↑ or W. Brake with ↓ or S. Fire with space. Weapons 1 to 5. Use saved health Q, shield E. Panel P. Sound M. Shop: stop in your base and press B.</p>
+    <p id="help">Turn with ← → or A D. Thrust with ↑ or W. Brake with ↓ or S. Fire with space. Weapons 1 to 5. Use saved health Q, shield E. Skill R. Shop B. Panel P. Sound M.</p>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

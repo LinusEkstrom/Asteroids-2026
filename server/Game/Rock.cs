@@ -46,6 +46,26 @@ public sealed class Rock(int id, int size, double x, double y, double velocityX,
     /// <summary>Whose shot broke it, if it was a shot.</summary>
     public Ship? BrokenBy { get; private set; }
 
+    /// <summary>The ship that threw it, while it still flies fast enough to do harm.</summary>
+    public Ship? ThrownBy { get; private set; }
+    private double _thrownFor;
+
+    public void Throw(Ship by, double velocityX, double velocityY)
+    {
+        (ThrownBy, _thrownFor) = (by, HeroClass.ThrowSeconds);
+        (VelocityX, VelocityY) = (velocityX, velocityY);
+    }
+
+    /// <summary>Slows down to an ordinary drift.</summary>
+    private void Calm()
+    {
+        ThrownBy = null;
+        var speed = Math.Sqrt(VelocityX * VelocityX + VelocityY * VelocityY);
+        if (speed <= Class.MaxSpeed) return;
+        VelocityX *= Class.MaxSpeed / speed;
+        VelocityY *= Class.MaxSpeed / speed;
+    }
+
     public void TakeDamage(double amount, Ship? by = null)
     {
         if (!Alive) return;
@@ -58,12 +78,14 @@ public sealed class Rock(int id, int size, double x, double y, double velocityX,
         X = WrapMath.Wrap(X + VelocityX * seconds, worldWidth);
         Y = WrapMath.Wrap(Y + VelocityY * seconds, worldHeight);
         Age += seconds;
+        if (ThrownBy is not null && (_thrownFor -= seconds) <= 0) Calm();
     }
 
     /// <summary>The two smaller rocks that fly apart when this one breaks. A tiny rock leaves nothing.</summary>
     public IEnumerable<Rock> Split(Func<int> nextId, Random random, double worldWidth, double worldHeight)
     {
         if (Size + 1 >= RockSize.All.Length) yield break;
+        if (ThrownBy is not null) Calm();
 
         var next = RockSize.All[Size + 1];
         var direction = random.NextDouble() * 2 * Math.PI;

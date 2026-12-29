@@ -36,7 +36,8 @@ public sealed record ShipState(int Id, string Name, int Color, int Level, double
     double Health, double MaxHealth, double Shield, double RespawnIn, double ProtectedFor,
     int Score, int Coins, Weapon Weapon, IReadOnlyList<int> Ammunition,
     int Side, bool InBase, bool CanShop, IEnumerable<int> Owned, bool Computer,
-    double Damage, int Kills, int Deaths, bool CanBuyStarters, bool Ready, IReadOnlyList<int> SavedHealth, IReadOnlyList<int> SavedShield);
+    double Damage, int Kills, int Deaths, bool CanBuyStarters, bool Ready, IReadOnlyList<int> SavedHealth, IReadOnlyList<int> SavedShield,
+    Hero Hero, double SkillReadyIn, bool Dashing, bool CanPickHero);
 
 /// <summary>Vx and Vy are units per second, and Age is in seconds.</summary>
 public sealed record ShotState(ShotKind Kind, int Color, double X, double Y, double Vx, double Vy, double Age);
@@ -47,13 +48,13 @@ public sealed record BeamState(int Color, double X, double Y, double Angle, doub
 public sealed record PickupState(int Id, PickupKind Kind, int Value, double X, double Y, double Vx, double Vy, double Age);
 
 /// <summary>Size goes from 0, huge, to 3, tiny.</summary>
-public sealed record RockState(int Id, int Size, double X, double Y, double Vx, double Vy, double Age, double Health);
+public sealed record RockState(int Id, int Size, double X, double Y, double Vx, double Vy, double Age, double Health, bool Thrown);
 
 /// <summary>From the browser. Type "input" holds the pressed controls, "settings" the wanted color,
 /// "name" the wanted nickname, "weapon" the wanted weapon, "team" the team to change to, "buy" something to buy in the base, "ship" the level of an owned ship to change to,
-/// "use" a saved pickup, with its kind as the item, "ready" skips the rest of the results,
+/// "hero" the wanted hero, "skill" uses its skill, "use" a saved pickup, with its kind as the item, "ready" skips the rest of the results,
 /// "start" ends the waiting, and "computers" sets how good computer ships are, or turns them off when there is no difficulty.</summary>
-public sealed record ClientMessage(string? Type, bool Left, bool Right, bool Thrust, bool Brake, bool Fire, int? Color, int? Level, int? Weapon, int? Item, int? Team, int? Difficulty, string? Name);
+public sealed record ClientMessage(string? Type, bool Left, bool Right, bool Thrust, bool Brake, bool Fire, int? Color, int? Level, int? Weapon, int? Item, int? Team, int? Difficulty, int? Hero, string? Name);
 
 public static class Json
 {

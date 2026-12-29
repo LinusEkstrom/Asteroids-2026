@@ -1,3 +1,4 @@
+import { HEROES, portrait } from './heroes.ts';
 import { percent } from './base.ts';
 import type { BaseCondition, ShipState } from './protocol.ts';
 import { COLORS, nameOf } from './ships.ts';
@@ -53,11 +54,19 @@ export class Panel {
   private readonly newsLine = document.querySelector<HTMLElement>('#news')!;
   private readonly weapons: { button: HTMLButtonElement; left: HTMLElement }[];
   private readonly saved: Record<SavedKind, { button: HTMLButtonElement; list: HTMLElement }>;
+  private readonly skill: { button: HTMLButtonElement; name: HTMLElement; left: HTMLElement; bar: HTMLElement };
+  private hero = -1;
   private before: ShipState | null = null;
   private newsTimer = 0;
   private shown = '';
 
-  constructor(selectWeapon: (weapon: number) => void, useSaved: (kind: SavedKind) => void) {
+  constructor(selectWeapon: (weapon: number) => void, useSaved: (kind: SavedKind) => void, useSkill: () => void) {
+    const button = document.createElement('button');
+    const [name, left, bar] = ['span', 'b', 'i'].map((tag) => document.createElement(tag)) as [HTMLElement, HTMLElement, HTMLElement];
+    button.type = 'button';
+    button.append(name, left, bar);
+    button.onclick = () => { button.blur(); useSkill(); };
+    this.skill = { button, name, left, bar };
     const savedButton = (kind: SavedKind) => {
       const button = document.createElement('button');
       const list = document.createElement('b');
@@ -107,6 +116,7 @@ export class Panel {
     this.before = own;
     if (text) this.say(text);
 
+    this.showHero(own);
     const players = ships
       .map((s) => ({ id: s.id, name: s.name, color: s.color, score: s.score, side: s.side, computer: s.computer }))
       .sort((a, b) => b.score - a.score || a.id - b.id);
@@ -160,6 +170,25 @@ export class Panel {
       return row;
       })];
     }));
+  }
+
+  /** The hero, and how long until its skill is ready. */
+  private showHero(own: ShipState): void {
+    const { button, name, left, bar } = this.skill;
+    const { skill, name: heroName } = HEROES[own.hero]!;
+    if (this.hero !== own.hero) {
+      this.hero = own.hero;
+      const who = document.createElement('strong');
+      who.textContent = heroName;
+      document.querySelector('#panel-hero')!.replaceChildren(portrait(own.hero), who, button);
+      name.textContent = `R  ${skill.name}`;
+      button.title = skill.what;
+    }
+    const wait = Math.ceil(own.skillReadyIn);
+    left.textContent = wait > 0 ? String(wait) : '';
+    button.setAttribute('aria-label', `${skill.name}, ${wait > 0 ? `ready in ${wait}` : 'ready'} (R)`);
+    button.classList.toggle('ready', wait === 0);
+    bar.style.width = `${100 * (1 - Math.min(1, own.skillReadyIn / skill.pause))}%`;
   }
 
   private setSmall(small: boolean): void {

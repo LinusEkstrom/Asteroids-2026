@@ -22,6 +22,9 @@ const ALARM_APART = 3;
 /** World units until something can't be heard. */
 const HEARING = 1500;
 
+/** One for each hero. */
+const SKILL_SOUNDS: { name: SoundName; rate: number }[] = [{ name: 'laser', rate: 0.55 }, { name: 'shieldUp', rate: 0.75 }, { name: 'shieldDown', rate: 1.5 }, { name: 'strongShot', rate: 0.5 }];
+
 /** Something to play. Things that happen to other ships and rocks have a distance, from your own ship. */
 export interface Heard { name: SoundName; rate?: number; dx?: number; dy?: number }
 
@@ -57,6 +60,7 @@ export function listen(before: State, now: State, ownId: number, world: { width:
 
   for (const ship of now.ships) {
     const last = before.ships.find((s) => s.id === ship.id);
+    if (last && ship.health > 0 && ship.skillReadyIn > last.skillReadyIn + 1) heard.push({ ...SKILL_SOUNDS[ship.hero]!, ...at(ship) });
     if (!last) {
       if (ship.computer) heard.push({ name: 'computerJoins' });
     } else if (last.health > 0 && ship.health <= 0) heard.push({ name: 'shipExplode', ...at(ship) });

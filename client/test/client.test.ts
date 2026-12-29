@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { whyNoSkill } from '../src/heroes.ts';
 import { StateBuffer } from '../src/interpolation.ts';
 import { relationTo } from '../src/marks.ts';
 import { whyNot } from '../src/panel.ts';
@@ -89,7 +90,7 @@ test('every window shape is filled and shows equally much of the world', () => {
 
 test('sounds follow from what changed between two states', () => {
   const world = { width: 3200, height: 1800, tickRate: 60 };
-  const own = { id: 1, color: 0, level: 0, x: 100, y: 0, maxHealth: 100, angle: 0, thrust: false, brake: false, health: 100, shield: 0, respawnIn: 0, protectedFor: 0, score: 0, coins: 60, weapon: 0, ammunition: [0, 0, 0, 0, 0], side: 0, inBase: false, canShop: false, owned: [0], computer: false, damage: 0, kills: 0, deaths: 0, canBuyStarters: false, ready: false, savedHealth: [], savedShield: [] };
+  const own = { id: 1, color: 0, level: 0, x: 100, y: 0, maxHealth: 100, angle: 0, thrust: false, brake: false, health: 100, shield: 0, respawnIn: 0, protectedFor: 0, score: 0, coins: 60, weapon: 0, ammunition: [0, 0, 0, 0, 0], side: 0, inBase: false, canShop: false, owned: [0], computer: false, damage: 0, kills: 0, deaths: 0, canBuyStarters: false, ready: false, savedHealth: [], savedShield: [], hero: 0, skillReadyIn: 0, dashing: false };
   const base = { health: 3000, maxHealth: 3000, shield: 1000, startShield: 1000, maxShield: 2000, healing: 0, shieldComing: 0, underAttack: false, gun: { level: 1, angle: 0, range: 600, nextPrice: 100 } };
   const match = { number: 1, phase: 1, left: 100, baseSafeFor: 0, baseSales: true, winner: null, onlySide: null };
   const state = { type: 'state' as const, tick: 60, wave: 1, nextWaveIn: 60, match, bases: [base, base], room: { startsIn: null, host: 1, teamSize: 4, computers: null }, ships: [own], shots: [], beams: [], rocks: [], pickups: [] };
@@ -194,4 +195,20 @@ test('the run that just ended finds its place among the high scores', () => {
   const scores = [{ ...score, match: 2 }, { ...score, ship: 1 }, score];
   assert.equal(placeOf({ game: 'BCDF', match: 1, ship: 3 }, scores), 3);
   assert.equal(placeOf({ game: 'BCDF', match: 3, ship: 3 }, scores), null);
+});
+
+test('a skill that does nothing now says why', () => {
+  const own = { id: 1, side: 0, x: 100, y: 100, health: 100, shield: 100, inBase: false, skillReadyIn: 0, hero: 0 } as unknown as ShipState;
+  const state = { match: { phase: 1 }, ships: [own], pickups: [], rocks: [] } as unknown as Parameters<typeof whyNoSkill>[1];
+  const world = { width: 3200, height: 1800 };
+  const why = (change: object, more: object = {}) => whyNoSkill({ ...own, ...change }, { ...state, ...more }, world);
+  assert.equal(why({}), null);
+  assert.equal(why({ skillReadyIn: 2.2 }), 'Dash is ready in 3');
+  assert.match(why({ inBase: true })!, /outside your base/);
+  assert.match(why({ hero: 1 })!, /full shield/);
+  assert.match(why({ hero: 2 })!, /nothing to collect/);
+  assert.match(why({ hero: 3 })!, /no rock/);
+  // Across the edge of the world is near too.
+  assert.equal(why({ hero: 2 }, { pickups: [{ x: 3100, y: 100, age: 1 }] }), null);
+  assert.equal(why({ hero: 3 }, { rocks: [{ x: 3100, y: 100, size: 0, thrown: false }] }), null);
 });

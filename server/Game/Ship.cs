@@ -42,6 +42,24 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
     public int Color { get; set; } = color;
     /// <summary>The player's nickname, or empty.</summary>
     public string Name { get; set; } = "";
+    /// <summary>See World.SetHero.</summary>
+    public Hero Hero { get; set; }
+    /// <summary>Seconds until the skill can be used again.</summary>
+    public double SkillReadyIn { get; private set; }
+    /// <summary>Seconds left of a dash.</summary>
+    public double DashFor { get; private set; }
+    private double _topSpeed = MaxSpeed;
+
+    /// <summary>Starts the wait for the next time.</summary>
+    public void SkillUsed() => SkillReadyIn = HeroClass.Of(Hero).SkillPause;
+    public void Rest(double seconds) => SkillReadyIn = Math.Max(0, SkillReadyIn - seconds);
+
+    public void Dash()
+    {
+        DashFor = HeroClass.DashSeconds;
+        (VelocityX, VelocityY) = (Math.Cos(Angle) * HeroClass.DashSpeed, Math.Sin(Angle) * HeroClass.DashSpeed);
+    }
+
     public int Level { get; private set; }
     public ShipClass Class => ShipClass.Levels[Level];
     public double MaxHealth => Class.Health;
@@ -87,6 +105,16 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
     /// <summary>Whether the small starter items are for sale: from the start until the ship leaves its base.</summary>
     public bool CanBuyStarters { get; set; }
 
+    /// <summary>Until the ship leaves its base for the first time in a match, or after another player took it over.</summary>
+    public bool CanPickHero { get; set; }
+
+    /// <summary>A new player gets everything the ship has, except for what others have achieved with it.</summary>
+    public void HandOver()
+    {
+        (Score, DamageDone, Kills, Deaths, Ready, CanPickHero) = (0, 0, 0, 0, false, true);
+        (Input, _wantsToFire) = (default, false);
+    }
+
     /// <summary>Whether its player wants to skip the rest of the results.</summary>
     public bool Ready { get; set; }
 
@@ -100,7 +128,8 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
         SetLevel(0);
         (Weapon, Input, _wantsToFire, _reload) = (Weapon.Basic, default, false, 0);
         (Health, Shield, RespawnIn, ProtectedFor, JustDestroyed) = (MaxHealth, 0, 0, 0, false);
-        (Score, Coins, DamageDone, Kills, Deaths, Ready, CanBuyStarters) = (0, coins, 0, 0, 0, false, true);
+        (SkillReadyIn, DashFor) = (0, 0);
+        (Score, Coins, DamageDone, Kills, Deaths, Ready, CanBuyStarters, CanPickHero) = (0, coins, 0, 0, 0, false, true, true);
     }
 
     public Weapon Weapon { get; private set; }
@@ -209,6 +238,7 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
 
         RespawnIn = RespawnSeconds;
         Shield = 0;
+        DashFor = 0;
         VelocityX = VelocityY = 0;
         JustDestroyed = true;
         Deaths++;
@@ -279,16 +309,26 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
             VelocityY += Math.Sin(Angle) * Class.Acceleration * seconds;
         }
 
+        // A dash can be steered. After it, the ship comes down to its ordinary top speed within half a second.
+        DashFor = InBase ? 0 : Math.Max(0, DashFor - seconds);
+        if (DashFor > 0)
+        {
+            const double push = 2200;
+            VelocityX += Math.Cos(Angle) * push * seconds;
+            VelocityY += Math.Sin(Angle) * push * seconds;
+        }
+        _topSpeed = DashFor > 0 ? HeroClass.DashSpeed : Math.Max(MaxSpeed, _topSpeed - 900 * seconds);
+
         var scale = Math.Exp(-Drag * seconds);
         var speed = Math.Sqrt(VelocityX * VelocityX + VelocityY * VelocityY) * scale;
-        if (speed > MaxSpeed) scale *= MaxSpeed / speed;
+        if (speed > _topSpeed) scale *= _topSpeed / speed;
 
         // The brakes work against the direction of travel, whichever way the ship points, and stop at standstill.
-        if (Input.Brake && speed > 0) scale *= Math.Max(0, 1 - Class.Braking * seconds / Math.Min(speed, MaxSpeed));
+        if (Input.Brake && speed > 0) scale *= Math.Max(0, 1 - Class.Braking * seconds / Math.Min(speed, _topSpeed));
 
         // A ship's own base slows it down softly, so that it comes to rest inside. Thrusting overrides that.
         if (InBase && !Input.Thrust && speed > 0)
-            scale *= Math.Max(0, Math.Exp(-BaseDrag * seconds) - BaseBraking * seconds / Math.Min(speed, MaxSpeed));
+            scale *= Math.Max(0, Math.Exp(-BaseDrag * seconds) - BaseBraking * seconds / Math.Min(speed, _topSpeed));
         VelocityX *= scale;
         VelocityY *= scale;
 

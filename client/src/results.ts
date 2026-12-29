@@ -1,3 +1,4 @@
+import { portrait } from './heroes.ts';
 import type { MatchState, ShipState } from './protocol.ts';
 import { fetchScores, showScores } from './scores.ts';
 import { COLORS, nameOf } from './ships.ts';
@@ -65,7 +66,7 @@ export class Results {
       const name = document.createElement('th');
       const dot = document.createElement('i');
       dot.style.background = color.value;
-      name.append(dot, nameOf(ship, own.id));
+      name.append(dot, portrait(ship.hero), nameOf(ship, own.id));
       const team = document.createElement('td');
       team.textContent = TEAMS[ship.side]!.name;
       team.style.color = TEAMS[ship.side]!.color;

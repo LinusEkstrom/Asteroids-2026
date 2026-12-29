@@ -157,11 +157,12 @@ export class Shop {
 
   private show(): void {
     const own = this.own!;
-    const content = JSON.stringify([own.coins, own.shield, own.health, own.level, own.owned, own.canShop, own.canBuyStarters, this.home && [this.home.shield + this.home.shieldComing >= this.home.maxShield, this.home.health < this.home.maxHealth, this.home.healing > 0, this.home.gun.level]]);
+    const content = JSON.stringify([own.coins, own.shield, own.health, own.level, own.owned, own.canShop, own.canBuyStarters, own.canPickHero, this.home && [this.home.shield + this.home.shieldComing >= this.home.maxShield, this.home.health < this.home.maxHealth, this.home.healing > 0, this.home.gun.level]]);
     if (content === this.shown) return;
     this.shown = content;
     this.coins.textContent = own.canShop ? `You have ${own.coins} coins` : 'Slow down to buy';
     this.starters.hidden = !own.canBuyStarters;
+    document.querySelector<HTMLElement>('#shop-heroes')!.hidden = !own.canPickHero;
     this.scout.disabled = !own.canShop || own.level === 0;
     this.scout.querySelector('b')!.textContent = own.level === 0 ? 'Flying it' : 'Yours';
     if (this.home) {

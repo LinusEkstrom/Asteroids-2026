@@ -54,6 +54,10 @@ public static class PlayerConnection
                 game.SetColor(player, color);
             else if (message is { Type: "name", Name: { } name })
                 game.SetName(player, Lobby.CleanName(name));
+            else if (message is { Type: "hero", Hero: { } hero })
+                game.SetHero(player, (Hero)hero);
+            else if (message?.Type == "skill")
+                game.UseSkill(player);
             else if (message is { Type: "team", Team: { } team })
                 game.ChangeTeam(player, team);
             else if (message?.Type == "computers")

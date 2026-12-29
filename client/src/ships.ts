@@ -1,3 +1,4 @@
+import { HEROES } from './heroes.ts';
 import { paint } from './space.ts';
 
 /** The server only knows the position in this list. A game has at most this many ships, so each can have its own. */
@@ -54,17 +55,17 @@ const DETAIL = 4;
 const pictures = new Map<string, HTMLCanvasElement>();
 
 /** A picture of a ship pointing right. White is used for the flash when it is hit. */
-function picture(level: number, color: string): HTMLCanvasElement {
-  const key = `${level} ${color}`;
+function picture(level: number, color: string, hero: number): HTMLCanvasElement {
+  const key = `${level} ${color} ${hero}`;
   let image = pictures.get(key);
   if (!image) {
-    image = paintShip(DESIGNS[level] ?? DESIGNS[0]!, color);
+    image = paintShip(DESIGNS[level] ?? DESIGNS[0]!, color, hero);
     pictures.set(key, image);
   }
   return image;
 }
 
-export interface ShipLook { level: number; color: number; thrust: boolean; brake: boolean; shield: number; hit: boolean; protectedFor: number }
+export interface ShipLook { level: number; color: number; thrust: boolean; brake: boolean; shield: number; hit: boolean; protectedFor: number; hero: number; dashing: boolean }
 
 /** Seconds, as in server/Game/Ship.cs. */
 const PROTECTED_SECONDS = 3;
@@ -87,8 +88,11 @@ export function drawShip(ctx: CanvasRenderingContext2D, look: ShipLook, now: num
   }
 
   ctx.globalCompositeOperation = 'lighter';
-  if (look.thrust) {
-    for (const [x, y] of design.engines) flame(ctx, x, y, -1, 24 + 7 * Math.sin(now / 28 + y), 5);
+  if (look.thrust || look.dashing) {
+    // Vega's is the longest and Bulk's the widest.
+    const long = look.dashing ? 3.4 : look.hero === 0 ? 1.45 : 1;
+    const wide = look.dashing ? 1.7 : look.hero === 1 ? 1.4 : 1;
+    for (const [x, y] of design.engines) flame(ctx, x, y, -1, (24 + 7 * Math.sin(now / 28 + y)) * long, 5 * wide, HEROES[look.hero]!.flame);
   }
   if (look.brake) {
     const [x, y] = [15, 9 + look.level * 2];
@@ -96,7 +100,7 @@ export function drawShip(ctx: CanvasRenderingContext2D, look: ShipLook, now: num
   }
   ctx.globalCompositeOperation = 'source-over';
 
-  ctx.drawImage(picture(look.level, look.hit ? '#ffffff' : color), -REACH, -REACH, REACH * 2, REACH * 2);
+  ctx.drawImage(picture(look.level, look.hit ? '#ffffff' : color, look.hero), -REACH, -REACH, REACH * 2, REACH * 2);
 
   if (look.shield > 0) {
     const bubble = ctx.createRadialGradient(0, 0, 20, 0, 0, 36);
@@ -110,12 +114,14 @@ export function drawShip(ctx: CanvasRenderingContext2D, look: ShipLook, now: num
   ctx.restore();
 }
 
-function flame(ctx: CanvasRenderingContext2D, x: number, y: number, direction: 1 | -1, length: number, width: number): void {
+const BRAKE_FLAME: [string, string] = ['110, 190, 255', '255, 110, 45'];
+
+function flame(ctx: CanvasRenderingContext2D, x: number, y: number, direction: 1 | -1, length: number, width: number, [hot, tip] = BRAKE_FLAME): void {
   const heat = ctx.createLinearGradient(x, 0, x + direction * length, 0);
   heat.addColorStop(0, 'rgba(235, 248, 255, 0.95)');
-  heat.addColorStop(0.25, 'rgba(110, 190, 255, 0.8)');
-  heat.addColorStop(0.65, 'rgba(255, 130, 60, 0.4)');
-  heat.addColorStop(1, 'rgba(255, 90, 30, 0)');
+  heat.addColorStop(0.25, `rgba(${hot}, 0.8)`);
+  heat.addColorStop(0.65, `rgba(${tip}, 0.45)`);
+  heat.addColorStop(1, `rgba(${tip}, 0)`);
   ctx.fillStyle = heat;
   ctx.beginPath();
   ctx.moveTo(x, y - width);
@@ -124,7 +130,7 @@ function flame(ctx: CanvasRenderingContext2D, x: number, y: number, direction: 1
   ctx.fill();
 }
 
-function paintShip(design: Design, color: string): HTMLCanvasElement {
+function paintShip(design: Design, color: string, hero: number): HTMLCanvasElement {
   const pixels = REACH * 2 * DETAIL;
   return paint(pixels, pixels, (ctx) => {
     ctx.scale(DETAIL, DETAIL);
@@ -150,6 +156,9 @@ function paintShip(design: Design, color: string): HTMLCanvasElement {
       ctx.fillStyle = '#7fd0ff';
       ctx.fillRect(x - 3, y - 2.5, 1.5, 5);
     }
+
+    if (hero === 0) paintFins(ctx, design, color);
+    if (hero === 3) paintClaws(ctx, design);
 
     const metal = ctx.createLinearGradient(0, -24, 0, 24);
     metal.addColorStop(0, '#8b98b3');
@@ -192,7 +201,116 @@ function paintShip(design: Design, color: string): HTMLCanvasElement {
     ctx.strokeStyle = 'rgba(10, 16, 30, 0.7)';
     ctx.lineWidth = 0.7;
     ctx.stroke();
+
+    if (hero === 0) paintStripes(ctx, design);
+    if (hero === 1) paintCargo(ctx, design);
+    if (hero === 2) paintMagnet(ctx, design);
   });
+}
+
+/** The points of a shape and its mirror image, filled and outlined. */
+function mirrored(ctx: CanvasRenderingContext2D, points: Point[], fill: string, line: string): void {
+  for (const side of [1, -1]) {
+    ctx.beginPath();
+    for (const [x, y] of points) ctx.lineTo(x, y * side);
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.strokeStyle = line;
+    ctx.lineWidth = 0.9;
+    ctx.stroke();
+  }
+}
+
+const widthOf = (design: Design) => Math.max(...design.wings.map(([, y]) => y));
+
+/** Vega: long fins that sweep back. */
+function paintFins(ctx: CanvasRenderingContext2D, design: Design, color: string): void {
+  const y = widthOf(design);
+  mirrored(ctx, [[2, y * 0.45], [-14, y * 0.8], [-34, y + 5], [-25, y * 0.62], [-13, y * 0.3]], color, '#ffffff');
+}
+
+function paintStripes(ctx: CanvasRenderingContext2D, design: Design): void {
+  const y = widthOf(design);
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 1.7;
+  for (const side of [1, -1]) {
+    ctx.beginPath();
+    ctx.moveTo(-1, y * 0.5 * side);
+    ctx.lineTo(-13, y * 0.86 * side);
+    ctx.moveTo(-4, y * 0.42 * side);
+    ctx.lineTo(-14, y * 0.68 * side);
+    ctx.stroke();
+  }
+}
+
+/** Bulk: riveted plates on the sides and a round dome. */
+function paintCargo(ctx: CanvasRenderingContext2D, design: Design): void {
+  const y = widthOf(design);
+  mirrored(ctx, [[5, y * 0.36], [5, y * 0.92], [-14, y * 1.05], [-16, y * 0.36]], '#c98a3c', '#5a3913');
+  ctx.fillStyle = '#ffe2a8';
+  for (const side of [1, -1]) {
+    for (const [px, py] of [[2.5, 0.46], [2.5, 0.83], [-5, 0.46], [-5, 0.88], [-13, 0.46], [-12, 0.93]] as const) {
+      ctx.beginPath();
+      ctx.arc(px, py * y * side, 1.1, 0, 2 * Math.PI);
+      ctx.fill();
+    }
+  }
+  const dome = ctx.createRadialGradient(4, -3, 1, 2, 0, 9);
+  dome.addColorStop(0, '#ffffff');
+  dome.addColorStop(0.35, '#ffe08a');
+  dome.addColorStop(1, '#b06a14');
+  ctx.fillStyle = dome;
+  ctx.strokeStyle = '#5a3913';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.arc(2, 0, 8, 0, 2 * Math.PI);
+  ctx.fill();
+  ctx.stroke();
+}
+
+/** Magda: a horseshoe magnet that opens forward. */
+function paintMagnet(ctx: CanvasRenderingContext2D, design: Design): void {
+  const nose = design.hull[0]![0];
+  ctx.lineCap = 'butt';
+  for (const [width, fill] of [[8.4, '#3b0d12'], [6.8, '#ff3b46']] as const) {
+    ctx.strokeStyle = fill;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.moveTo(nose + 6, -10);
+    ctx.lineTo(nose - 1, -10);
+    ctx.arc(nose - 1, 0, 10, -Math.PI / 2, Math.PI / 2, true);
+    ctx.lineTo(nose + 6, 10);
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#eef3ff';
+  for (const side of [1, -1]) ctx.fillRect(nose + 3, side * 10 - 3.4, 6, 6.8);
+}
+
+/** Flint: an arm with a claw on each side. */
+function paintClaws(ctx: CanvasRenderingContext2D, design: Design): void {
+  const y = widthOf(design);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (const side of [1, -1]) {
+    for (const [width, line] of [[5.4, '#4d3503'], [3.6, '#ffc531']] as const) {
+      ctx.strokeStyle = line;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      ctx.moveTo(-4, y * 0.6 * side);
+      ctx.lineTo(9, (y + 2) * side);
+      ctx.lineTo(20, y * 0.85 * side);
+      ctx.stroke();
+      ctx.lineWidth = width - 1;
+      for (const turn of [1, -1]) {
+        ctx.beginPath();
+        ctx.moveTo(20, y * 0.85 * side);
+        ctx.lineTo(27, (y * 0.85 + 6 * turn) * side);
+        ctx.lineTo(34, (y * 0.85 + 2.2 * turn) * side);
+        ctx.stroke();
+      }
+    }
+  }
 }
 
 /** What to call a player in lists: the nickname, or else the color of the ship. */

@@ -14,12 +14,28 @@ public sealed class Pickup(int id, PickupKind kind, int value, double x, double 
     public int Value { get; } = value;
     public double X { get; private set; } = x;
     public double Y { get; private set; } = y;
-    public double VelocityX { get; } = velocityX;
-    public double VelocityY { get; } = velocityY;
+    public double VelocityX { get; private set; } = velocityX;
+    public double VelocityY { get; private set; } = velocityY;
     public double Age { get; private set; }
+
+    private Ship? _pulledBy;
+    private double _pulledFor;
+
+    /// <summary>Makes it fly to a ship for a while.</summary>
+    public void PullTo(Ship ship) => (_pulledBy, _pulledFor) = (ship, HeroClass.PullSeconds);
 
     public void Step(double seconds, double worldWidth, double worldHeight)
     {
+        if (_pulledBy is { } ship)
+        {
+            _pulledFor -= seconds;
+            var (dx, dy) = (WrapMath.Delta(X, ship.X, worldWidth), WrapMath.Delta(Y, ship.Y, worldHeight));
+            var distance = Math.Sqrt(dx * dx + dy * dy);
+            // Straight to the ship, but not past it.
+            var speed = Math.Min(HeroClass.PullSpeed, distance / seconds);
+            (VelocityX, VelocityY) = distance > 0 ? (dx / distance * speed, dy / distance * speed) : (0, 0);
+            if (_pulledFor <= 0 || !ship.Alive || !IsUsefulTo(ship)) (_pulledBy, VelocityX, VelocityY) = (null, 0, 0);
+        }
         X = WrapMath.Wrap(X + VelocityX * seconds, worldWidth);
         Y = WrapMath.Wrap(Y + VelocityY * seconds, worldHeight);
         Age += seconds;

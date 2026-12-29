@@ -10,14 +10,15 @@ public enum Difficulty { Easy, Moderate, Hard }
 /// <param name="Sight">How far away it notices opponents.</param>
 /// <param name="Speed">How fast it likes to fly.</param>
 /// <param name="Raids">How often it sets out to attack the other base.</param>
+/// <param name="Hero">How often it uses the skill of its hero when that would help, for each decision.</param>
 /// <param name="Weapons">Whether it uses more than the basic gun, and buys more than repairs.</param>
-public sealed record PilotSkill(double Reaction, double AimError, double Trigger, double Aggression, double Sight, double Speed, double Raids, bool Weapons)
+public sealed record PilotSkill(double Reaction, double AimError, double Trigger, double Aggression, double Sight, double Speed, double Raids, double Hero, bool Weapons)
 {
     private static readonly PilotSkill[] All =
     [
-        new(Reaction: 0.5, AimError: 0.22, Trigger: 0.35, Aggression: 0.35, Sight: 600, Speed: 170, Raids: 0.25, Weapons: false),
-        new(Reaction: 0.25, AimError: 0.1, Trigger: 0.6, Aggression: 0.65, Sight: 800, Speed: 240, Raids: 0.45, Weapons: true),
-        new(Reaction: 0.1, AimError: 0.03, Trigger: 1.0, Aggression: 0.9, Sight: 1200, Speed: 320, Raids: 0.65, Weapons: true),
+        new(Reaction: 0.5, AimError: 0.22, Trigger: 0.35, Aggression: 0.35, Sight: 600, Speed: 170, Raids: 0.25, Hero: 0.04, Weapons: false),
+        new(Reaction: 0.25, AimError: 0.1, Trigger: 0.6, Aggression: 0.65, Sight: 800, Speed: 240, Raids: 0.45, Hero: 0.25, Weapons: true),
+        new(Reaction: 0.1, AimError: 0.03, Trigger: 1.0, Aggression: 0.9, Sight: 1200, Speed: 320, Raids: 0.65, Hero: 0.8, Weapons: true),
     ];
 
     public static PilotSkill Of(Difficulty difficulty) => All[(int)difficulty];
@@ -64,6 +65,7 @@ public sealed class ComputerPilot(Ship ship, Random random)
             _aimError = (random.NextDouble() * 2 - 1) * skill.AimError;
             _mayFire = random.NextDouble() < skill.Trigger;
             UseSaved();
+            if (Ship.SkillReadyIn <= 0 && !Ship.InBase && random.NextDouble() < skill.Hero && SkillHelps(world)) world.UseSkill(Ship);
         }
         if (_untilNewTarget <= 0)
         {
@@ -84,6 +86,27 @@ public sealed class ComputerPilot(Ship ship, Random random)
         var hurt = Ship.MaxHealth - Ship.Health;
         if (Ship.SavedHealth.Count > 0 && (hurt >= Ship.SavedHealth[0] || Ship.Health < Ship.MaxHealth * 0.4)) Ship.UseSaved(PickupKind.Repair);
         if (Ship.SavedShield.Count > 0 && Game.Ship.MaxShield - Ship.Shield >= Ship.SavedShield[0]) Ship.UseSaved(PickupKind.Shield);
+    }
+
+    /// <summary>Whether this is a good moment for the skill of its hero.</summary>
+    private bool SkillHelps(World world)
+    {
+        var opponent = world.Ships.Where(s => s.Side != Ship.Side && s.Solid).MinBy(s => Distance(world, s.X, s.Y));
+        var away = opponent is null ? double.MaxValue : Distance(world, opponent.X, opponent.Y);
+        switch (Ship.Hero)
+        {
+            case Hero.Vega:
+                // To get away when it is hurt, as long as nothing is in front of it.
+                return away < Threat && Ship.Health < Ship.MaxHealth * 0.4 && !Hits(world, opponent!)
+                    && !world.Rocks.Any(r => Distance(world, r.X, r.Y) < 700 && Hits(world, r));
+            case Hero.Bulk:
+                return away < 700 && Ship.Shield <= Game.Ship.MaxShield - HeroClass.PackShield;
+            case Hero.Magda:
+                return world.Pickups.Count(p => p.IsUsefulTo(Ship) && Distance(world, p.X, p.Y) is > 80 and < HeroClass.PullRange) >= 2;
+            default:
+                var home = world.Bases[1 - Ship.Side];
+                return away < 700 && Hits(world, opponent!) || home.Vulnerable && Distance(world, home.X, home.Y) < 700 && Hits(world, home);
+        }
     }
 
     private ShipInput Decide(World world, PilotSkill skill)

@@ -100,11 +100,40 @@ export function drawShot(ctx: CanvasRenderingContext2D, shot: ShotState): void {
   ctx.restore();
 }
 
+/** What a skill looks like when it is used, for each hero: how far the ring reaches and its color. Magda's closes in. */
+const SKILL_RINGS = [
+  { reach: 110, color: '#78f0ff', inward: false }, { reach: 450, color: '#ffd45e', inward: false },
+  { reach: 650, color: '#c58cff', inward: true }, { reach: 120, color: '#ffc531', inward: false },
+];
+const RING_MS = 650;
+
 /** Notices when a ship or a rock is destroyed and plays an explosion there. */
 export class Explosions {
   private readonly alive = new Map<number, boolean>();
   private rocks = new Map<number, RockState>();
   private playing: Explosion[] = [];
+  private readonly waits = new Map<number, number>();
+  private rings: { x: number; y: number; start: number; hero: number }[] = [];
+
+  /** Notices when a ship uses its skill. */
+  watchSkill(ship: ShipState, now: number): void {
+    if (ship.health > 0 && ship.skillReadyIn > (this.waits.get(ship.id) ?? Infinity) + 1) this.rings.push({ x: ship.x, y: ship.y, start: now, hero: ship.hero });
+    this.waits.set(ship.id, ship.skillReadyIn);
+  }
+
+  private drawRings(ctx: CanvasRenderingContext2D, now: number, place: (x: number, y: number) => [number, number]): void {
+    this.rings = this.rings.filter((ring) => now - ring.start < RING_MS);
+    for (const ring of this.rings) {
+      const t = (now - ring.start) / RING_MS;
+      const { reach, color, inward } = SKILL_RINGS[ring.hero]!;
+      ctx.globalAlpha = 0.75 * (1 - t);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 7 * (1 - t) + 1;
+      ctx.beginPath();
+      ctx.arc(...place(ring.x, ring.y), Math.max(1, reach * (inward ? (1 - t) ** 2 : 1 - (1 - t) ** 2)), 0, 2 * Math.PI);
+      ctx.stroke();
+    }
+  }
 
   watch(ship: ShipState, now: number): void {
     const alive = ship.health > 0;
@@ -151,6 +180,7 @@ export class Explosions {
     this.playing = this.playing.filter((e) => now - e.start < EXPLOSION_MS);
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
+    this.drawRings(ctx, now, place);
     for (const explosion of this.playing) {
       if (explosion.start > now) continue;
       const t = (now - explosion.start) / EXPLOSION_MS;

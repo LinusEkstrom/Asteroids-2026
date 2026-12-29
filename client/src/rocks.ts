@@ -90,3 +90,22 @@ function paintRock(variant: number): HTMLCanvasElement {
     ctx.stroke(edge);
   });
 }
+
+/** The tail of fire behind a rock that Flint has thrown. */
+export function drawThrown(ctx: CanvasRenderingContext2D, rock: RockState): void {
+  const radius = ROCK_RADIUS[rock.size]!;
+  const length = radius + 110;
+  ctx.save();
+  ctx.rotate(Math.atan2(rock.vy, rock.vx));
+  ctx.globalCompositeOperation = 'lighter';
+  const tail = ctx.createLinearGradient(-length, 0, radius, 0);
+  tail.addColorStop(0, 'rgba(255, 120, 20, 0)');
+  tail.addColorStop(1, 'rgba(255, 200, 80, 0.8)');
+  ctx.fillStyle = tail;
+  ctx.beginPath();
+  ctx.moveTo(-length, 0);
+  ctx.lineTo(0, -radius * 1.15);
+  ctx.arc(0, 0, radius * 1.15, -Math.PI / 2, Math.PI / 2);
+  ctx.fill();
+  ctx.restore();
+}

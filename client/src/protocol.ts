@@ -39,7 +39,7 @@ export interface BeamState { color: number; x: number; y: number; angle: number;
 /** kind counts as PICKUPS in pickups.ts does, and value is what a coin is worth. */
 export interface PickupState { id: number; kind: number; value: number; x: number; y: number; vx: number; vy: number; age: number }
 /** size goes from 0, huge, to 3, tiny. */
-export interface RockState { id: number; size: number; x: number; y: number; vx: number; vy: number; age: number; health: number }
+export interface RockState { id: number; size: number; x: number; y: number; vx: number; vy: number; age: number; health: number; /** By Flint, and dangerous to his opponents. */ thrown: boolean }
 export interface ShipState {
   id: number;
   /** The nickname, which can be empty. */
@@ -66,6 +66,13 @@ export interface ShipState {
   ready: boolean;
   /** Pickups kept for later, by how much they give, from small to large. */
   savedHealth: number[]; savedShield: number[];
+  /** Counts as HEROES in heroes.ts does. */
+  hero: number;
+  /** Seconds until the skill can be used again. */
+  skillReadyIn: number;
+  dashing: boolean;
+  /** Until it leaves the base for the first time. */
+  canPickHero: boolean;
 }
 export interface Input { left: boolean; right: boolean; thrust: boolean; brake: boolean; fire: boolean }
 /** Sent as { type: 'settings' }. null leaves the choice to the server, which also refuses a color that is taken. */

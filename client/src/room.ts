@@ -1,3 +1,4 @@
+import { portrait } from './heroes.ts';
 import { markIcon } from './marks.ts';
 import type { ShipState, State, Welcome } from './protocol.ts';
 import { copyFrom, DIFFICULTIES, linkTo, saveTeam } from './settings.ts';
@@ -40,7 +41,7 @@ export class WaitingRoom {
     document.querySelector('#room-time')!.textContent = String(Math.ceil(room.startsIn));
 
     const isHost = room.host === own.id;
-    const content = JSON.stringify([room.host, room.computers, own.side, ships.map((s) => [s.id, s.name, s.color, s.side, s.computer])]);
+    const content = JSON.stringify([room.host, room.computers, own.side, ships.map((s) => [s.id, s.name, s.color, s.side, s.computer, s.hero])]);
     if (content !== this.shown) {
       this.shown = content;
       this.link.value = linkTo(code, address);
@@ -72,7 +73,7 @@ export class WaitingRoom {
       if (ship) dot.style.background = COLORS[ship.color % COLORS.length]!.value;
       item.classList.toggle('own', ship?.id === own.id);
       item.classList.toggle('open', !ship || ship.computer);
-      item.append(dot, !ship ? 'Free place' : ship.computer ? 'Computer ship' : nameOf(ship, own.id));
+      item.append(dot, ...(ship ? [portrait(ship.hero)] : []), !ship ? 'Free place' : ship.computer ? 'Computer ship' : nameOf(ship, own.id));
       return item;
     }));
     box.append(title, list);

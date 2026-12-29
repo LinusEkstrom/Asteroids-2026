@@ -4,7 +4,7 @@ import type { Scene } from './interpolation.ts';
 import { drawMark, relationTo } from './marks.ts';
 import { drawPickup } from './pickups.ts';
 import type { BaseCondition, BaseState, MatchState, ShipState } from './protocol.ts';
-import { drawRock, ROCK_RADIUS } from './rocks.ts';
+import { drawRock, drawThrown, ROCK_RADIUS } from './rocks.ts';
 import { COLORS, drawShip } from './ships.ts';
 import { Space } from './space.ts';
 import { TEAMS } from './teams.ts';
@@ -111,6 +111,7 @@ export class Renderer {
       }
       ctx.save();
       ctx.translate(x, y);
+      if (rock.thrown) drawThrown(ctx, rock);
       drawRock(ctx, rock, now, hit);
       ctx.restore();
     }
@@ -134,6 +135,7 @@ export class Renderer {
     }
     for (const ship of ships) {
       this.explosions.watch(ship, now);
+      this.explosions.watchSkill(ship, now);
       if (ship.health <= 0) continue;
       const [x, y] = place(ship.x, ship.y);
       if (Math.abs(x) > view.width / 2 || Math.abs(y) > view.height / 2) {

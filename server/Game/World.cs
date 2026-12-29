@@ -123,7 +123,7 @@ public sealed class World(double width, double height, Random? random = null, Ma
 
     /// <summary>
     /// Adds a player to the wanted team if it has room, or else to the smaller one.
-    /// A computer ship makes room when there is no free place. Returns null when players have all places.
+    /// The player takes over a computer ship when there is no free place, and starts in the base with all that it has. Returns null when players have all places.
     /// </summary>
     public Ship? AddShip(int? wantedSide = null)
     {
@@ -133,7 +133,13 @@ public sealed class World(double width, double height, Random? random = null, Ma
         var side = wantedSide is 0 or 1 && HasRoom(wantedSide.Value) ? wantedSide.Value : SizeOf(0) <= SizeOf(1) ? 0 : 1;
         if (FillsPlaces)
         {
-            if (_ships.Count(s => s.Side == side) >= TeamSize) RemoveComputer(side);
+            if (_ships.Count(s => s.Side == side) >= TeamSize && _pilots.FindLast(p => p.Ship.Side == side) is { } pilot)
+            {
+                _pilots.Remove(pilot);
+                pilot.Ship.HandOver();
+                if (pilot.Ship.Alive) PlaceInBase(pilot.Ship);
+                return pilot.Ship;
+            }
         }
         else if (_ships.Count >= MaxShips && !RemoveComputer(_pilots.Count(p => p.Ship.Side == 0) > _pilots.Count(p => p.Ship.Side == 1) ? 0 : 1))
             return null;
@@ -148,7 +154,9 @@ public sealed class World(double width, double height, Random? random = null, Ma
     private Ship NewShip(int side)
     {
         var color = Enumerable.Range(0, MaxShips).First(c => _ships.All(s => s.Color != c));
-        var ship = new Ship(_nextId++, color, side);
+        // Preferably a hero that the team doesn't have yet.
+        var hero = Enumerable.Range(0, HeroClass.Count).OrderBy(h => _ships.Count(s => s.Side == side && (int)s.Hero == h)).ThenBy(_ => random?.Next() ?? 0).First();
+        var ship = new Ship(_nextId++, color, side) { Hero = (Hero)hero };
         if (rules is not null) ship.Reset(rules.StartCoins);
         _ships.Add(ship);
         PlaceInBase(ship);
@@ -169,8 +177,78 @@ public sealed class World(double width, double height, Random? random = null, Ma
         return true;
     }
 
+    /// <summary>Changes hero, until the ship has left its base in this match.</summary>
+    public bool SetHero(Ship ship, Hero hero)
+    {
+        if (!Enum.IsDefined(hero) || !ship.CanPickHero && rules is not null) return false;
+        ship.Hero = hero;
+        return true;
+    }
+
+    /// <summary>Uses the hero's skill. Returns false, and starts no wait, when it isn't ready or would do nothing.</summary>
+    public bool UseSkill(Ship ship)
+    {
+        if (Phase != MatchPhase.Playing || !ship.Alive || ship.InBase || ship.SkillReadyIn > 0) return false;
+        var worked = ship.Hero switch
+        {
+            Hero.Vega => Dash(ship),
+            Hero.Bulk => PackShield(ship),
+            Hero.Magda => PullPickups(ship),
+            _ => ThrowRock(ship),
+        };
+        if (worked) ship.SkillUsed();
+        return worked;
+    }
+
+    private static bool Dash(Ship ship)
+    {
+        ship.Dash();
+        return true;
+    }
+
+    private bool PackShield(Ship ship)
+    {
+        var friends = _ships.Where(s => s.Side == ship.Side && s is { Alive: true, Shield: < Ship.MaxShield } && Room(s, ship.X, ship.Y) < HeroClass.PackRange).ToList();
+        foreach (var friend in friends) friend.AddShield(HeroClass.PackShield);
+        return friends.Count > 0;
+    }
+
+    private bool PullPickups(Ship ship)
+    {
+        var near = _pickups.Where(p => p.IsUsefulTo(ship) && Room(ship, p.X, p.Y) < HeroClass.PullRange).ToList();
+        foreach (var pickup in near) pickup.PullTo(ship);
+        return near.Count > 0;
+    }
+
+    private bool ThrowRock(Ship ship)
+    {
+        var rock = _rocks.Where(r => r.Alive && r.ThrownBy is null && Room(r, ship.X, ship.Y) < HeroClass.GrabRange).MinBy(r => Room(r, ship.X, ship.Y));
+        if (rock is null) return false;
+        var (dirX, dirY) = (Math.Cos(ship.Angle), Math.Sin(ship.Angle));
+        var away = ship.Radius + rock.Radius + 6;
+        rock.X = WrapMath.Wrap(ship.X + dirX * away, Width);
+        rock.Y = WrapMath.Wrap(ship.Y + dirY * away, Height);
+        rock.Throw(ship, ship.VelocityX + dirX * HeroClass.ThrowSpeed, ship.VelocityY + dirY * HeroClass.ThrowSpeed);
+        return true;
+    }
+
+    /// <summary>A thrown rock breaks against opponents, and passes through the team that threw it.</summary>
+    private void HitWithThrown(Rock rock, Ship thrower)
+    {
+        if (!rock.Alive || _ships.Find(s => s.Side != thrower.Side && s.Solid && Room(s, rock.X, rock.Y) < rock.Radius) is not { } hit) return;
+        hit.TakeDamage(HeroClass.ThrowDamage, thrower);
+        rock.TakeDamage(double.MaxValue, thrower);
+    }
+
+    /// <summary>Takes a player out of the game. While others play, a computer takes over the ship as it is.</summary>
     public void RemoveShip(Ship ship)
     {
+        if (FillsPlaces && Players > 1 && !IsComputer(ship))
+        {
+            (ship.Name, ship.Input) = ("", default);
+            _pilots.Add(new ComputerPilot(ship, random ?? new Random(_nextId)));
+            return;
+        }
         _ships.Remove(ship);
         if (Players > 0)
         {
@@ -265,6 +343,7 @@ public sealed class World(double width, double height, Random? random = null, Ma
             foreach (var pilot in _pilots) pilot.Steer(this, seconds);
         foreach (var ship in _ships)
         {
+            ship.Rest(seconds);
             if (ship.Alive)
             {
                 var wasProtected = !ship.Solid;
@@ -275,7 +354,7 @@ public sealed class World(double width, double height, Random? random = null, Ma
                     if (Phase == MatchPhase.Opening) home.KeepIn(ship, Width, Height);
                 }
                 ship.InBase = Bases.Any(home => home.Shelters(ship, Width, Height));
-                if (!ship.InBase) ship.CanBuyStarters = false;
+                if (!ship.InBase) ship.CanBuyStarters = ship.CanPickHero = false;
                 if (wasProtected && ship.Solid && Targets().Any(t => t != ship && t.Solid && Room(t, ship.X, ship.Y) < ship.Radius))
                     ship.ExtendProtection(seconds);
             }
@@ -294,9 +373,17 @@ public sealed class World(double width, double height, Random? random = null, Ma
         {
             rock.Step(seconds, Width, Height);
             foreach (var home in Bases)
-                if (home.KeepOut(rock, Width, Height) && rules is not null)
-                    home.TakeRock(rock.Class.ShipDamage * (OnlySide is null ? rules.RockDamage : rules.RockDamageAlone));
-            foreach (var ship in _ships) Collisions.Bounce(ship, rock, Width, Height);
+            {
+                if (!home.KeepOut(rock, Width, Height) || rules is null) continue;
+                if (rock.ThrownBy is not { } by) home.TakeRock(rock.Class.ShipDamage * (OnlySide is null ? rules.RockDamage : rules.RockDamageAlone));
+                else if (by.Side != home.Side)
+                {
+                    home.TakeDamage(HeroClass.ThrowDamage, by);
+                    rock.TakeDamage(double.MaxValue, by);
+                }
+            }
+            if (rock.ThrownBy is { } thrower) HitWithThrown(rock, thrower);
+            else foreach (var ship in _ships) Collisions.Bounce(ship, rock, Width, Height);
         }
 
         MoveShots(seconds);

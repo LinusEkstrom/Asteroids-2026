@@ -1,3 +1,4 @@
+import { HeroPicker, savedHero, whyNoSkill } from './heroes.ts';
 import { StateBuffer } from './interpolation.ts';
 import { listenToKeyboard } from './keyboard.ts';
 import { Panel, SAVED_KINDS, type SavedKind, whyNot } from './panel.ts';
@@ -48,6 +49,7 @@ function connect(newGame: Exclude<Choice, string> | null = null): void {
       settingsPanel.showGame(message);
       shop.setPrices(message.prices);
       sendSettings(savedSettings());
+      if (savedHero() !== null) sendHero(savedHero()!);
       sendInput();
     } else {
       if (!game) return;
@@ -68,7 +70,9 @@ function connect(newGame: Exclude<Choice, string> | null = null): void {
         shop.update(own, message.match.baseSales ? home : null);
         room.update(message, own, game.world);
         results.update(message.match, message.ships, own, message.wave, game.world.code);
-        if (message.match.phase === 0 && message.room.startsIn === null && (isNewMatch || before!.room.startsIn !== null) && document.querySelector<HTMLElement>('#settings')!.hidden) shop.open();
+        heroes.forEach((picker) => picker.show(own.hero));
+        // Also for those who join later, so that they can choose a hero too.
+        if ((message.match.phase === 0 || message.match.phase === 1 && !before && own.canPickHero) && message.room.startsIn === null && (isNewMatch || before!.room.startsIn !== null) && document.querySelector<HTMLElement>('#settings')!.hidden) shop.open();
         else if (message.match.phase === 2) shop.close();
         if (before && !isNewMatch) tellAbout(before.match, message.match);
       }
@@ -155,6 +159,22 @@ function useSaved(kind: SavedKind): void {
   } else send({ type: 'use', item: SAVED_KINDS[kind].item });
 }
 
+/** Uses the hero's skill, or says why not. */
+function useSkill(): void {
+  const state = game?.state;
+  const own = state?.ships.find((s) => s.id === game?.id);
+  if (!own || state!.match.phase === 2 || room.isOpen) return;
+  const no = whyNoSkill(own, state!, game!.world);
+  if (no) {
+    panel.say(no);
+    sound.play('refused');
+  } else send({ type: 'skill' });
+}
+
+function sendHero(hero: number): void {
+  send({ type: 'hero', hero });
+}
+
 function sendSettings(settings: Settings): void {
   send({ type: 'settings', ...settings });
 }
@@ -172,8 +192,9 @@ const settingsPanel = new SettingsPanel({
   team: (team) => send({ type: 'team', team }),
   computers: (difficulty) => send({ type: 'computers', difficulty }),
 }, sound);
-const panel = new Panel(selectWeapon, useSaved);
+const panel = new Panel(selectWeapon, useSaved, useSkill);
 const room = new WaitingRoom({ start: () => send({ type: 'start' }), team: (team) => send({ type: 'team', team }) });
+const heroes = ['#room-heroes', '#shop-heroes'].map((id) => new HeroPicker(document.querySelector<HTMLElement>(id)!, sendHero));
 const results = new Results(() => send({ type: 'ready' }));
 const shop = new Shop({
   buy: (item) => send({ type: 'buy', item }),
@@ -194,6 +215,7 @@ listenToKeyboard((changed) => {
   if (letter === 'P') panel.toggle();
   else if (letter === 'Q') useSaved('health');
   else if (letter === 'E') useSaved('shield');
+  else if (letter === 'R') useSkill();
   else if (letter === 'M') {
     sound.change({ muted: !sound.settings.muted });
     settingsPanel.showSound();

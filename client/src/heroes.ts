@@ -1,0 +1,146 @@
+import type { PickupState, ShipState, State } from './protocol.ts';
+import { ROCK_RADIUS } from './rocks.ts';
+import { delta } from './wrap.ts';
+
+export interface HeroInfo {
+  name: string; about: string; line: string;
+  skill: { name: string; what: string; /** Seconds until it is ready again. */ pause: number };
+  /** Colors of the engine flame, from the hot end to the tip. */
+  flame: [string, string];
+  face: string;
+}
+
+/** In the order of Hero in server/Game/Hero.cs, which has the rest of the numbers. */
+export const HEROES: HeroInfo[] = [
+  {
+    name: 'Vega Vroom', about: 'A retired racer who times everything, even trips to the shop.', line: 'Eleven seconds to buy a shield. Slow!',
+    skill: { name: 'Dash', what: 'A burst of speed the way you point.', pause: 8 },
+    flame: ['120, 240, 255', '255, 70, 190'],
+    // A racing helmet with a stripe, goggles pushed up, and a grin.
+    face: `<path d="M12 62c1-10 9-14 20-14s19 4 20 14z" fill="#d8345f"/><path d="M28 44h8v9l-4 3-4-3z" fill="#8a5236"/>
+<ellipse cx="32" cy="34" rx="14" ry="16" fill="#a5643f"/><path d="M14 34C12 14 22 6 32 6s20 8 18 28c-3-8-9-12-18-12s-15 4-18 12z" fill="#ff5a36"/>
+<path d="M29 6h6v16h-6z" fill="#fff"/><path d="M15 21c10-7 24-7 34 0l-1 8c-10-6-22-6-32 0z" fill="#23304d"/>
+<path d="M19 22c4-3 8-4 11-4l-1 6c-4 0-7 1-10 3zM45 22c-4-3-8-4-11-4l1 6c4 0 7 1 10 3z" fill="#8fe6ff"/>
+<path d="M22 32q4-3 7 0M35 32q4-3 7 0" stroke="#3a1f12" stroke-width="2" fill="none" stroke-linecap="round"/>
+<circle cx="26" cy="36" r="2.2" fill="#22120b"/><circle cx="38" cy="36" r="2.2" fill="#22120b"/>
+<path d="M25 43q8 7 14-1-7 2-14 1z" fill="#fff" stroke="#3a1f12"/>`,
+  },
+  {
+    name: 'Uncle Bulk', about: 'A kind cargo captain who worries that nobody has eaten.', line: 'Take a shield, dear. And a sandwich.',
+    skill: { name: 'Pack a shield', what: '25 shield for you and teammates nearby.', pause: 20 },
+    flame: ['255, 230, 150', '255, 120, 30'],
+    // A captain's cap, round cheeks and a big white moustache.
+    face: `<path d="M4 62c2-12 13-16 28-16s26 4 28 16z" fill="#2f5d8c"/><path d="M27 48h10l-5 9z" fill="#ffd45e"/>
+<circle cx="32" cy="34" r="19" fill="#f0b48c"/><circle cx="19" cy="39" r="4.5" fill="#ea8a76"/><circle cx="45" cy="39" r="4.5" fill="#ea8a76"/>
+<path d="M12 23c0-12 9-17 20-17s20 5 20 17z" fill="#f4f6fb"/><path d="M11 22h42l3 6c-14-4-34-4-48 0z" fill="#22365a"/><circle cx="32" cy="15" r="4" fill="#ffd45e"/>
+<circle cx="25" cy="33" r="2.2" fill="#2b1b14"/><circle cx="39" cy="33" r="2.2" fill="#2b1b14"/><path d="M21 29l7-1M43 29l-7-1" stroke="#f4f6fb" stroke-width="2.6" stroke-linecap="round"/>
+<circle cx="32" cy="38" r="4.5" fill="#e59a77"/><path d="M32 41c-5-3-13 0-15 6 6 3 12 1 15-2 3 3 9 5 15 2-2-6-10-9-15-6z" fill="#fff"/>`,
+  },
+  {
+    name: 'Magda Magnet', about: 'An inventor who collects everything and denies it.', line: 'I am not hoarding. They followed me home.',
+    skill: { name: 'Come here', what: 'Pulls in all coins and pickups nearby.', pause: 12 },
+    flame: ['230, 180, 255', '130, 60, 255'],
+    // Wild purple hair with a magnet and a coin stuck in it, and round glasses.
+    face: `<path d="M10 62c2-10 10-14 22-14s20 4 22 14z" fill="#e8edf7"/><path d="M27 48l5 8 5-8z" fill="#4fc79a"/>
+<g fill="#8b45d6"><circle cx="16" cy="24" r="10"/><circle cx="48" cy="24" r="10"/><circle cx="24" cy="13" r="10"/><circle cx="40" cy="13" r="10"/><circle cx="13" cy="37" r="8"/><circle cx="51" cy="37" r="8"/></g>
+<ellipse cx="32" cy="35" rx="14" ry="16" fill="#ffd9bd"/><path d="M18 30c2-10 8-13 14-13s12 3 14 13c-5-6-9-7-14-7s-9 1-14 7z" fill="#8b45d6"/>
+<path d="M44 19v-6a5 5 0 0 1 10 0v6" fill="none" stroke="#ff3b46" stroke-width="4"/><path d="M42 18h4M52 18h4" stroke="#fff" stroke-width="4"/><circle cx="14" cy="17" r="4" fill="#ffd23d" stroke="#a87b00"/>
+<g fill="#dff6ff" stroke="#26304a" stroke-width="2"><circle cx="25" cy="35" r="6"/><circle cx="39" cy="35" r="6"/><path d="M31 35h2"/></g>
+<circle cx="26" cy="36" r="2.4" fill="#26304a"/><circle cx="38" cy="36" r="2.4" fill="#26304a"/><path d="M27 45q5 4 10-1" stroke="#a34b3f" stroke-width="2" fill="none" stroke-linecap="round"/>`,
+  },
+  {
+    name: 'Flint Pebble', about: 'A miner who names every rock, and apologizes before throwing it.', line: 'Sorry, Barbara. Off you go!',
+    skill: { name: 'Rock throw', what: 'Hurls the nearest rock forward. 60 damage.', pause: 10 },
+    flame: ['255, 245, 170', '90, 220, 90'],
+    // A miner's helmet with a lamp, thick eyebrows and a square, dusty chin.
+    face: `<path d="M6 62c2-11 11-15 26-15s24 4 26 15z" fill="#7a5a3a"/><path d="M18 48l4 14M46 48l-4 14" stroke="#e7a13a" stroke-width="4"/>
+<path d="M17 24h30v18c0 7-6 11-15 11s-15-4-15-11z" fill="#d9a07a"/><path d="M17 38c4 4 8 3 15 3s11 1 15-3v5c0 6-6 10-15 10s-15-4-15-10z" fill="#8c6a55"/>
+<path d="M13 26C13 12 21 6 32 6s19 6 19 20z" fill="#ffc531"/><path d="M10 24h44v5H10z" fill="#e2a312"/><circle cx="32" cy="17" r="6.5" fill="#4a5568"/><circle cx="32" cy="17" r="4.4" fill="#fffbd6"/>
+<path d="M20 33l9 1M44 33l-9 1" stroke="#4b2e1c" stroke-width="3.4" stroke-linecap="round"/><circle cx="25" cy="37" r="2.1" fill="#26160d"/><circle cx="39" cy="37" r="2.1" fill="#26160d"/>
+<path d="M27 47q5-3 10 0" stroke="#3b2418" stroke-width="2" fill="none" stroke-linecap="round"/>`,
+  },
+];
+
+/** The face of a hero, as large as its style says. */
+export function portrait(hero: number): SVGElement {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 64 64');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.classList.add('portrait');
+  svg.innerHTML = HEROES[hero]!.face;
+  return svg;
+}
+
+const PULL_RANGE = 650;
+const GRAB_RANGE = 350;
+const PACK_RANGE = 450;
+const MAX_SHIELD = 100;
+
+/** Why the skill can't be used now, or null when it can. The server decides, but doesn't tell why. */
+export function whyNoSkill(own: ShipState, { match, ships, pickups, rocks }: Pick<State, 'match' | 'ships' | 'pickups' | 'rocks'>, world: { width: number; height: number }): string | null {
+  const { name } = HEROES[own.hero]!.skill;
+  if (own.health <= 0) return 'Your ship is destroyed';
+  if (match.phase === 0) return 'The match has not started yet';
+  if (own.inBase) return 'Skills only work outside your base';
+  if (own.skillReadyIn > 0) return `${name} is ready in ${Math.ceil(own.skillReadyIn)}`;
+  const away = (thing: { x: number; y: number }) => Math.hypot(delta(own.x, thing.x, world.width), delta(own.y, thing.y, world.height));
+  const useful = (p: PickupState) => p.age < 20 && away(p) < PULL_RANGE + 30;
+  if (own.hero === 1 && !ships.some((s) => s.side === own.side && s.health > 0 && s.shield < MAX_SHIELD && away(s) < PACK_RANGE + 30)) return 'Everyone nearby has a full shield';
+  if (own.hero === 2 && !pickups.some(useful)) return 'There is nothing to collect nearby';
+  if (own.hero === 3 && !rocks.some((r) => !r.thrown && away(r) < GRAB_RANGE + ROCK_RADIUS[r.size]!)) return 'There is no rock near enough to throw';
+  return null;
+}
+
+/** Four faces to choose from, with a few words about the chosen one. */
+export class HeroPicker {
+  private readonly buttons: HTMLButtonElement[];
+  private readonly about = document.createElement('p');
+  private shown = -1;
+
+  constructor(root: HTMLElement, pick: (hero: number) => void) {
+    const faces = document.createElement('div');
+    this.buttons = HEROES.map((hero, i) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.append(portrait(i), hero.name);
+      button.onclick = () => { button.blur(); saveHero(i); pick(i); };
+      faces.append(button);
+      return button;
+    });
+    faces.className = 'faces';
+    root.classList.add('heroes');
+    root.append(faces, this.about);
+  }
+
+  show(hero: number): void {
+    if (hero === this.shown) return;
+    this.shown = hero;
+    this.buttons.forEach((button, i) => button.setAttribute('aria-pressed', String(i === hero)));
+    const { about, line, skill } = HEROES[hero]!;
+    const quote = document.createElement('q');
+    const what = document.createElement('span');
+    const key = document.createElement('kbd');
+    const name = document.createElement('b');
+    quote.textContent = line;
+    key.textContent = 'R';
+    name.textContent = skill.name;
+    what.append(key, name, ` ${skill.what} Ready again after ${skill.pause} s.`);
+    const who = document.createElement('span');
+    who.className = 'who';
+    who.append(about, ' ', quote);
+    this.about.replaceChildren(who, what);
+  }
+}
+
+const HERO_KEY = 'asteroids.hero';
+
+/** The hero picked in this tab, or else the last one in this browser, or null when the server may choose. */
+export function savedHero(): number | null {
+  const saved = sessionStorage.getItem(HERO_KEY) ?? localStorage.getItem(HERO_KEY);
+  return saved !== null && HEROES[Number(saved)] ? Number(saved) : null;
+}
+
+function saveHero(hero: number): void {
+  sessionStorage.setItem(HERO_KEY, String(hero));
+  localStorage.setItem(HERO_KEY, String(hero));
+}

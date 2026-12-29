@@ -14,9 +14,16 @@ Other power-ups give you 25, 50 or 100 shield or health, up to your ship's maxim
 
 There are two teams, the Comets and the Meteors. New players join the one with fewer players. You can change in the waiting room, or later under "Game" in the top right corner, as long as the other team has room. Opponents have a small diamond over them and teammates a small triangle, both in the color of their team. Teammates can't hurt each other, so put everyone in one team to play together against the rocks.
 
-Computer ships take the places that no player has: easy, moderate, hard or none at all, which you can also change later under "Game". A player who joins takes the place of one, and when a player leaves, a computer ship is back.
+Computer ships take the places that no player has: easy, moderate, hard or none at all, which you can also change later under "Game". A player who joins takes over one of their ships, and when a player leaves, a computer takes over the ship with everything it has, as long as someone else is still playing.
 
 A new game waits 30 seconds for others before its first match. It is in the list on the start screen meanwhile, and "Find a game" there joins one that waits. Whoever made the game can start it at once with "Start now". It also starts at once when players have all places. To wait for longer, set for example `"Match": { "Waiting": 60 }` in `server/appsettings.json`.
+
+You also pick a hero, in the waiting room or in the shop before you leave your base for the first time. Any hero can fly any ship. R uses the hero's skill, but not inside your base:
+
+- **Vega Vroom** dashes: a burst of speed for a second, every 8 seconds.
+- **Uncle Bulk** gives 25 shield to himself and teammates nearby, every 20 seconds.
+- **Magda Magnet** pulls in all coins and pickups nearby, every 12 seconds.
+- **Flint Pebble** hurls the nearest rock forward for 60 damage, every 10 seconds.
 
 Each team has a home base in its half of the world. The house at the edge of your screen points to yours. You start there, and come back there when you are destroyed. Nothing can hurt you inside it, but you can't fire from there. Your ship slows down by itself inside it, unless you thrust. Press B, or click the base, to buy weapons, a shield, repairs or a bigger ship. Bought ships are kept when you are destroyed.
 
@@ -48,7 +55,7 @@ Anyone on that network can join, so only use it on a network you trust. If the o
 | `client/` | The browser part: drawing, keyboard, smoothing |
 | `testcases/` | Examples that the C# and TypeScript wrapping code must both pass |
 
-World sizes are in `server/Game/WorldSize.cs`. Speed, turning and drag are constants at the top of `server/Game/Ship.cs`. What makes which sound is in `client/src/sound.ts`, how computer ships fly and how good they are is in `server/Game/ComputerPilot.cs`, prices are in `server/Game/Shop.cs`, weapons in `server/Game/Weapon.cs`, rock sizes, points and how often they leave something in `server/Game/Rock.cs`, and bounce and crash damage in `server/Game/Collisions.cs`.
+World sizes are in `server/Game/WorldSize.cs`. Speed, turning and drag are constants at the top of `server/Game/Ship.cs`. What makes which sound is in `client/src/sound.ts`, how computer ships fly and how good they are is in `server/Game/ComputerPilot.cs`, prices are in `server/Game/Shop.cs`, heroes in `server/Game/Hero.cs` and `client/src/heroes.ts`, weapons in `server/Game/Weapon.cs`, rock sizes, points and how often they leave something in `server/Game/Rock.cs`, and bounce and crash damage in `server/Game/Collisions.cs`.
 
 The browser part needs [Node.js](https://nodejs.org) 22.18 or later, but only when you change it:
 
