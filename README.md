@@ -61,6 +61,16 @@ The built page is committed, so playing doesn't require Node.js. Run `npm run bu
 
 Tests: `dotnet test` in the main folder and `npm test` in `client`.
 
+## Waves
+
+A new wave of rocks comes every minute, or sooner when all rocks are gone. Small arrows point to the last five.
+
+## Matches
+
+A match starts with 15 seconds in your base and 30 coins for something small. Then you win by destroying the other team's base. Shots take its shield first, which is the outer ring, and then its health. Bases can't be damaged for the first 2 minutes. Shield and slow healing for your own base are sold in the shop until 12 minutes have passed, and after 15 minutes the base in the best shape wins. A new match starts by itself after the results.
+
+If everyone is on the same team, you protect your base from the rocks instead. To try other times, add for example `"Match": { "BaseSafe": 30, "Length": 300 }` to `server/appsettings.json`. The names are in `server/Game/Match.cs`, and how strong a base is in `server/Game/HomeBase.cs`.
+
 ## Sound
 
 Press M to turn the sound on or off, and use "Game" for the volumes and the music. Only the window in front makes sound. [CREDITS.md](CREDITS.md) says where the sounds come from.

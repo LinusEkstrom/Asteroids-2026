@@ -74,6 +74,28 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
     public int Score { get; set; }
     public int Coins { get; set; }
 
+    /// <summary>To ships of the other team and their base, in this match.</summary>
+    public double DamageDone { get; set; }
+    public int Kills { get; private set; }
+
+    /// <summary>Whether the small starter items are for sale: from the start until the ship leaves its base.</summary>
+    public bool CanBuyStarters { get; set; }
+
+    /// <summary>Whether its player wants to skip the rest of the results.</summary>
+    public bool Ready { get; set; }
+
+    /// <summary>Everything starts over with a new match, except for the player's color and team.</summary>
+    public void Reset(int coins)
+    {
+        Array.Clear(_ammunition);
+        _owned.Clear();
+        _owned.Add(0);
+        SetLevel(0);
+        (Weapon, Input, _wantsToFire, _reload) = (Weapon.Basic, default, false, 0);
+        (Health, Shield, RespawnIn, ProtectedFor, JustDestroyed) = (MaxHealth, 0, 0, 0, false);
+        (Score, Coins, DamageDone, Kills, Ready, CanBuyStarters) = (0, coins, 0, 0, false, true);
+    }
+
     public Weapon Weapon { get; private set; }
 
     /// <summary>What is left for each weapon. The basic gun, the first one, never runs out.</summary>
@@ -86,7 +108,8 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
         if (weapon == Weapon.Basic || (Enum.IsDefined(weapon) && _ammunition[(int)weapon] > 0)) Weapon = weapon;
     }
 
-    public void AddAmmunition(Weapon weapon) => _ammunition[(int)weapon] += WeaponClass.Of(weapon).Ammunition;
+    public void AddAmmunition(Weapon weapon) => AddAmmunition(weapon, WeaponClass.Of(weapon).Ammunition);
+    public void AddAmmunition(Weapon weapon, int count) => _ammunition[(int)weapon] += count;
     public void AddShield(double amount) => Shield = Math.Min(MaxShield, Shield + amount);
     public void Heal(double amount) => Health = Math.Min(MaxHealth, Health + amount);
     public void Repair() => Health = MaxHealth;
@@ -117,6 +140,7 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
     {
         if (!Alive || ProtectedFor > 0) return;
 
+        if (by is not null && by.Side != Side) by.DamageDone += Math.Min(amount, Shield + Health);
         var absorbed = Math.Min(Shield, amount);
         Shield -= absorbed;
         Health = Math.Max(0, Health - (amount - absorbed));
@@ -129,7 +153,9 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
         // The extra weapons are lost with the ship.
         Array.Clear(_ammunition);
         Weapon = Weapon.Basic;
-        if (by is not null && by != this) by.Score += Points;
+        if (by is null || by == this) return;
+        by.Score += Points;
+        by.Kills++;
     }
 
     /// <summary>Set until the world has dealt with it.</summary>

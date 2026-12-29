@@ -106,4 +106,23 @@ public class RockTests
         Assert.Equal(0, _world.Wave);
         Assert.Empty(_world.Rocks);
     }
+
+    [Fact]
+    public void Waves_come_on_time_even_with_rocks_left_but_do_not_fill_the_world()
+    {
+        var world = new World(3200, 1800, new Random(1));
+        world.AddShip(); // Safe at home, and doesn't shoot.
+        void Run(double seconds)
+        {
+            for (var i = 0; i < Math.Round(seconds * 60); i++) world.Step(1.0 / 60);
+        }
+        Run(World.WaveDelay + 1);
+        Assert.Equal((1, 4), (world.Wave, world.Rocks.Count));
+        Assert.InRange(world.NextWaveIn, World.WaveTime - 2, World.WaveTime);
+        Run(World.WaveTime);
+        Assert.Equal((2, 9), (world.Wave, world.Rocks.Count));
+        Run(8 * World.WaveTime);
+        Assert.Equal(10, world.Wave);
+        Assert.InRange(world.Rocks.Sum(r => Math.Pow(0.5, r.Size)), 13, 20);
+    }
 }

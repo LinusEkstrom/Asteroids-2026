@@ -45,10 +45,37 @@ function drawBomb(ctx: CanvasRenderingContext2D, color: string, age: number): vo
   ctx.fill();
 }
 
+/** A glowing ball with a tail of fire, so that it can't be mistaken for an ordinary shot. */
+function drawHeavyShot(ctx: CanvasRenderingContext2D, color: string, shot: ShotState): void {
+  ctx.save();
+  ctx.rotate(Math.atan2(shot.vy, shot.vx));
+  ctx.globalCompositeOperation = 'lighter';
+  const tail = ctx.createLinearGradient(-46, 0, 4, 0);
+  tail.addColorStop(0, 'rgba(255, 90, 20, 0)');
+  tail.addColorStop(1, 'rgba(255, 170, 60, 0.85)');
+  ctx.fillStyle = tail;
+  ctx.beginPath();
+  ctx.moveTo(-46 + 8 * Math.sin(shot.age * 60), 0);
+  ctx.lineTo(0, -8);
+  ctx.lineTo(0, 8);
+  ctx.fill();
+  const ball = ctx.createRadialGradient(0, 0, 0, 0, 0, 17);
+  ball.addColorStop(0, '#ffffff');
+  ball.addColorStop(0.35, '#ffb347');
+  ball.addColorStop(0.55, `${color}aa`);
+  ball.addColorStop(1, `${color}00`);
+  ctx.fillStyle = ball;
+  ctx.beginPath();
+  ctx.arc(0, 0, 17, 0, 2 * Math.PI);
+  ctx.fill();
+  ctx.restore();
+}
+
 /** Draws a shot at (0, 0) of ctx, as a streak of light unless it is a bomb. */
 export function drawShot(ctx: CanvasRenderingContext2D, shot: ShotState): void {
   const color = COLORS[shot.color % COLORS.length]!.value;
   if (shot.kind === 2) return drawBomb(ctx, color, shot.age);
+  if (shot.kind === 1) return drawHeavyShot(ctx, color, shot);
   const size = SHOT_SIZE[shot.kind] ?? 1;
   ctx.save();
   ctx.rotate(Math.atan2(shot.vy, shot.vx));
@@ -92,6 +119,14 @@ export class Explosions {
     this.rocks = present;
   }
 
+  /** A home base blows up, in several bursts. */
+  destroyBase(x: number, y: number, now: number, color: string): void {
+    for (let i = 0; i < 7; i++) {
+      const [dx, dy] = i === 0 ? [0, 0] : [(Math.random() - 0.5) * 190, (Math.random() - 0.5) * 190];
+      this.start(x + dx, y + dy, now + i * 170, { count: i === 0 ? 90 : 34, size: i === 0 ? 3.2 : 1.5, glow: 1, colors: ['#ffffff', '#ffd27a', '#ff8a3c', color] });
+    }
+  }
+
   private start(x: number, y: number, now: number, look: { count: number; size: number; glow: number; colors: string[] }): void {
     const { count, size, glow, colors } = look;
     this.playing.push({
@@ -111,6 +146,7 @@ export class Explosions {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     for (const explosion of this.playing) {
+      if (explosion.start > now) continue;
       const t = (now - explosion.start) / EXPLOSION_MS;
       const eased = 1 - (1 - t) ** 3;
       const [x, y] = place(explosion.x, explosion.y);

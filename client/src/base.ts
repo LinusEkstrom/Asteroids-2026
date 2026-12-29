@@ -1,22 +1,82 @@
-import type { BaseState } from './protocol.ts';
+import type { BaseCondition, BaseState } from './protocol.ts';
 import { TEAMS } from './teams.ts';
 
+export interface BaseLook {
+  own: boolean;
+  condition: BaseCondition;
+  /** Lost shield or health just now. */
+  hit: boolean;
+  /** Under its name. */
+  note: string;
+}
 
-/** Draws a home base at (0, 0) of ctx: a station with a turning ring under a see-through dome. */
-export function drawBase(ctx: CanvasRenderingContext2D, base: BaseState, own: boolean, now: number): void {
+/** Two bars above a base: shield and health. */
+function drawBars(ctx: CanvasRenderingContext2D, y: number, { shield, startShield, health, maxHealth, healing }: BaseCondition): void {
+  const width = 130;
+  ctx.font = '600 11px system-ui, sans-serif';
+  ctx.textBaseline = 'middle';
+  for (const [i, [value, full, color]] of ([[shield, startShield, '#58c8ff'], [health, maxHealth, health < maxHealth * 0.3 ? '#ff7f7f' : '#5fe08a']] as const).entries()) {
+    const top = y + i * 13;
+    ctx.fillStyle = '#0a1020cc';
+    ctx.fillRect(-width / 2, top, width, 8);
+    ctx.fillStyle = color;
+    ctx.fillRect(-width / 2, top, width * Math.min(1, value / full), 8);
+    ctx.textAlign = 'left';
+    ctx.fillText(`${percent(value, full)}${i === 1 && healing > 0 ? ' +' : ''}`, width / 2 + 7, top + 4.5);
+  }
+  ctx.textBaseline = 'alphabetic';
+}
+
+/** Never says 0% while there is something left. */
+export function percent(value: number, full: number): string {
+  return `${Math.ceil((value / full) * 100)}%`;
+}
+
+function drawWreck(ctx: CanvasRenderingContext2D, now: number): void {
+  ctx.save();
+  ctx.rotate(now / 30000);
+  ctx.lineWidth = 11;
+  for (const [from, to, away] of [[0.2, 1.3, 6], [1.9, 2.7, 14], [3.3, 4.6, 9], [5.0, 5.7, 18]] as const) {
+    const middle = (from + to) / 2;
+    ctx.strokeStyle = '#3d455a';
+    ctx.beginPath();
+    ctx.arc(Math.cos(middle) * away, Math.sin(middle) * away, 72, from, to);
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#2b3143';
+  circle(ctx, 5, -3, 20);
+  ctx.fill();
+  ctx.globalAlpha = 0.5 + 0.3 * Math.sin(now / 160);
+  ctx.fillStyle = '#ff8a3c';
+  circle(ctx, 9, 2, 6);
+  ctx.fill();
+  ctx.restore();
+}
+
+/**
+ * Draws a home base at (0, 0) of ctx: a station with a turning ring under a see-through dome.
+ * The dome's edge is the shield. It fades as the shield weakens, and is only a dotted line when it is gone.
+ */
+export function drawBase(ctx: CanvasRenderingContext2D, base: BaseState, { own, condition, hit, note }: BaseLook, now: number): void {
   const color = TEAMS[base.side]!.color;
   const { radius } = base;
+  if (condition.health <= 0) return drawWreck(ctx, now);
+  const shield = Math.min(1, condition.shield / condition.startShield);
 
   const dome = ctx.createRadialGradient(0, 0, radius * 0.3, 0, 0, radius);
   dome.addColorStop(0, `${color}08`);
   dome.addColorStop(0.85, `${color}18`);
   dome.addColorStop(1, `${color}55`);
+  ctx.save();
+  ctx.globalAlpha = shield > 0 ? 0.35 + 0.65 * shield : 0.25;
   ctx.fillStyle = dome;
   ctx.strokeStyle = `${color}cc`;
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 2 + 4 * shield;
+  if (shield <= 0) ctx.setLineDash([3, 14]);
   circle(ctx, 0, 0, radius);
   ctx.fill();
   ctx.stroke();
+  ctx.restore();
 
   ctx.save();
   ctx.rotate(now / 9000);
@@ -56,15 +116,26 @@ export function drawBase(ctx: CanvasRenderingContext2D, base: BaseState, own: bo
   ctx.stroke();
   drawHouse(ctx, '#0e1a24', 0.8);
 
+  if (hit) {
+    ctx.fillStyle = shield > 0 ? '#58c8ff44' : '#ff5a3c66';
+    circle(ctx, 0, 0, shield > 0 ? radius : 80);
+    ctx.fill();
+  }
+  drawBars(ctx, -radius - 36, condition);
+
   ctx.fillStyle = color;
   ctx.font = '600 15px system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.fillText(own ? 'Your base' : `Base of the ${TEAMS[base.side]!.name}`, 0, radius + 22);
+  ctx.font = '13px system-ui, sans-serif';
+  ctx.fillStyle = '#b8c4d6';
+  ctx.fillText(note, 0, radius + 40);
 }
 
 /** A house at (0, 0) of ctx, to show the way home from the edge of the view. */
-export function drawHomePointer(ctx: CanvasRenderingContext2D, direction: number, side: number): void {
-  const { color } = TEAMS[side]!;
+export function drawHomePointer(ctx: CanvasRenderingContext2D, direction: number, side: number, hit: boolean, now: number): void {
+  // It flashes while the base is under attack.
+  const color = hit && Math.sin(now / 60) > 0 ? '#ff4040' : TEAMS[side]!.color;
   ctx.fillStyle = '#0e1a24d0';
   ctx.strokeStyle = color;
   ctx.lineWidth = 2;

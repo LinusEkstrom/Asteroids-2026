@@ -1,3 +1,4 @@
+using Asteroids.Server.Game;
 using Asteroids.Server;
 
 // A published copy has the web page next to the program; "dotnet run" uses the project folder.
@@ -9,6 +10,8 @@ var builder = WebApplication.CreateBuilder(new WebApplicationOptions
     Args = [.. args.Where(a => a != "--wifi")],
     ContentRootPath = Directory.Exists(Path.Combine(programFolder, "wwwroot")) ? programFolder : null,
 });
+// Numbers under "Match" in appsettings.json change the rules.
+builder.Services.AddSingleton(builder.Configuration.GetSection("Match").Get<MatchRules>() ?? new MatchRules());
 builder.Services.AddSingleton<GameHost>();
 builder.Services.AddHostedService(services => services.GetRequiredService<GameHost>());
 

@@ -2,13 +2,30 @@ import { drawBase, drawHomePointer } from './base.ts';
 import { drawBeam, drawShot, Explosions } from './effects.ts';
 import type { Scene } from './interpolation.ts';
 import { drawPickup } from './pickups.ts';
-import type { BaseState, ShipState } from './protocol.ts';
+import type { BaseCondition, BaseState, MatchState, ShipState } from './protocol.ts';
 import { drawRock, ROCK_RADIUS } from './rocks.ts';
 import { COLORS, drawShip } from './ships.ts';
 import { Space } from './space.ts';
 import { TEAMS } from './teams.ts';
 import { viewFor } from './view.ts';
 import { delta } from './wrap.ts';
+
+/** What to know before attacking a base. */
+export function noteFor(match: MatchState, side: number): string {
+  if (match.phase === 2) return '';
+  if (match.onlySide !== null && match.onlySide !== side) return 'Safe, because nobody is on this team';
+  if (match.baseSafeFor <= 0) return '';
+  return `Can't be damaged for ${clock(match.baseSafeFor)}`;
+}
+
+/** Seconds as 1:05. */
+export function clock(seconds: number): string {
+  const whole = Math.ceil(seconds);
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
+}
+
+/** With this few rocks left, arrows show where they are. */
+const LAST_ROCKS = 5;
 
 export class Renderer {
   private readonly canvas: HTMLCanvasElement;
@@ -23,6 +40,9 @@ export class Renderer {
   /** When each ship and rock last lost health or shield, and what it had left. */
   private readonly hits = new Map<string, { left: number; at: number }>();
 
+  /** When each base last lost shield or health, what it had left, and whether it is gone. */
+  private readonly baseHits = TEAMS.map(() => ({ left: 0, at: -Infinity, gone: true }));
+
   constructor(canvas: HTMLCanvasElement, world: { width: number; height: number; bases: BaseState[] }) {
     this.canvas = canvas;
     this.world = world;
@@ -30,7 +50,7 @@ export class Renderer {
     this.space = new Space(world);
   }
 
-  draw({ ships, shots, beams, rocks, pickups }: Scene, ownId: number, now: number): void {
+  draw({ ships, shots, beams, rocks, pickups }: Scene, ownId: number, now: number, { match, bases }: { match: MatchState; bases: BaseCondition[] }): void {
     const own = ships.find((s) => s.id === ownId);
     if (!own) return;
     const { ctx, canvas, world } = this;
@@ -56,10 +76,17 @@ export class Renderer {
 
     for (const base of world.bases) {
       const [x, y] = place(base.x, base.y);
-      if (Math.abs(x) > view.width / 2 + base.radius || Math.abs(y) > view.height / 2 + base.radius + 30) continue;
+      const condition = bases[base.side]!;
+      const memory = this.baseHits[base.side]!;
+      const left = condition.health + condition.shield;
+      if (left < memory.left) memory.at = now;
+      memory.left = left;
+      if (condition.health <= 0 && !memory.gone) this.explosions.destroyBase(base.x, base.y, now, TEAMS[base.side]!.color);
+      memory.gone = condition.health <= 0;
+      if (Math.abs(x) > view.width / 2 + base.radius || Math.abs(y) > view.height / 2 + base.radius + 50) continue;
       ctx.save();
       ctx.translate(x, y);
-      drawBase(ctx, base, base.side === own.side, now);
+      drawBase(ctx, base, { own: base.side === own.side, condition, hit: now - memory.at < 120, note: noteFor(match, base.side) }, now);
       ctx.restore();
     }
     this.explosions.watchRocks(rocks, now);
@@ -67,7 +94,10 @@ export class Renderer {
       const [x, y] = place(rock.x, rock.y);
       const hit = this.wasJustHit(`rock ${rock.id}`, rock.health, now);
       const reach = ROCK_RADIUS[rock.size]! * 1.3;
-      if (Math.abs(x) > view.width / 2 + reach || Math.abs(y) > view.height / 2 + reach) continue;
+      if (Math.abs(x) > view.width / 2 + reach || Math.abs(y) > view.height / 2 + reach) {
+        if (rocks.length <= LAST_ROCKS && match.phase === 1) this.drawRockPointer(x, y);
+        continue;
+      }
       ctx.save();
       ctx.translate(x, y);
       drawRock(ctx, rock, now, hit);
@@ -117,7 +147,7 @@ export class Renderer {
       if (fit < 1) {
         ctx.save();
         ctx.translate(x * fit, y * fit);
-        drawHomePointer(ctx, Math.atan2(y, x), own.side);
+        drawHomePointer(ctx, Math.atan2(y, x), own.side, now - this.baseHits[own.side]!.at < 1500, now);
         ctx.restore();
       }
     }
@@ -153,6 +183,24 @@ export class Renderer {
     const at = hit ? now : (before?.at ?? -Infinity);
     this.hits.set(key, { left, at });
     return now - at < 180;
+  }
+
+  /** A small rock-colored arrow at the edge of the view. */
+  private drawRockPointer(x: number, y: number): void {
+    const { ctx } = this;
+    const fit = Math.min((this.view.width / 2 - 22) / Math.abs(x), (this.view.height / 2 - 22) / Math.abs(y));
+    ctx.save();
+    ctx.translate(x * fit, y * fit);
+    ctx.rotate(Math.atan2(y, x));
+    ctx.strokeStyle = '#d8cbb8';
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-5, -8);
+    ctx.lineTo(4, 0);
+    ctx.lineTo(-5, 8);
+    ctx.stroke();
+    ctx.restore();
   }
 
   /** An arrow at the edge of the view, pointing at a ship too far away to see. */

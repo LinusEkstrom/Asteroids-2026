@@ -9,14 +9,15 @@ public enum Difficulty { Easy, Moderate, Hard }
 /// <param name="Aggression">How often it goes for a ship rather than a rock when both are near.</param>
 /// <param name="Sight">How far away it notices opponents.</param>
 /// <param name="Speed">How fast it likes to fly.</param>
+/// <param name="Raids">How often it sets out to attack the other base.</param>
 /// <param name="Weapons">Whether it uses more than the basic gun, and buys more than repairs.</param>
-public sealed record PilotSkill(double Reaction, double AimError, double Trigger, double Aggression, double Sight, double Speed, bool Weapons)
+public sealed record PilotSkill(double Reaction, double AimError, double Trigger, double Aggression, double Sight, double Speed, double Raids, bool Weapons)
 {
     private static readonly PilotSkill[] All =
     [
-        new(Reaction: 0.5, AimError: 0.22, Trigger: 0.35, Aggression: 0.35, Sight: 600, Speed: 170, Weapons: false),
-        new(Reaction: 0.25, AimError: 0.1, Trigger: 0.6, Aggression: 0.65, Sight: 800, Speed: 240, Weapons: true),
-        new(Reaction: 0.1, AimError: 0.03, Trigger: 1.0, Aggression: 0.9, Sight: 1200, Speed: 320, Weapons: true),
+        new(Reaction: 0.5, AimError: 0.22, Trigger: 0.35, Aggression: 0.35, Sight: 600, Speed: 170, Raids: 0.25, Weapons: false),
+        new(Reaction: 0.25, AimError: 0.1, Trigger: 0.6, Aggression: 0.65, Sight: 800, Speed: 240, Raids: 0.45, Weapons: true),
+        new(Reaction: 0.1, AimError: 0.03, Trigger: 1.0, Aggression: 0.9, Sight: 1200, Speed: 320, Raids: 0.65, Weapons: true),
     ];
 
     public static PilotSkill Of(Difficulty difficulty) => All[(int)difficulty];
@@ -40,6 +41,8 @@ public sealed class ComputerPilot(Ship ship, Random random)
     private double _aimError;
     private bool _mayFire;
     private bool _wantsShip;
+    private double _untilNewPlan;
+    private bool _raids;
     private bool _makingRoom;
 
     public void Steer(World world, double seconds)
@@ -47,6 +50,7 @@ public sealed class ComputerPilot(Ship ship, Random random)
         _untilDecision -= seconds;
         _untilNewTarget -= seconds;
         _untilShopping -= seconds;
+        _untilNewPlan -= seconds;
         if (!Ship.Alive)
         {
             Ship.Input = default;
@@ -65,6 +69,11 @@ public sealed class ComputerPilot(Ship ship, Random random)
             _untilNewTarget = 3;
             _wantsShip = random.NextDouble() < skill.Aggression;
         }
+        if (_untilNewPlan <= 0)
+        {
+            _untilNewPlan = 25;
+            _raids = random.NextDouble() < skill.Raids;
+        }
         Ship.Input = Decide(world, skill);
     }
 
@@ -82,6 +91,9 @@ public sealed class ComputerPilot(Ship ship, Random random)
         var opponentAway = opponent is null ? double.MaxValue : Distance(world, opponent.X, opponent.Y);
         var threatened = opponentAway < Threat;
         ITarget? target = threatened || opponentAway < skill.Sight && _wantsShip || rock is null ? opponent : rock;
+
+        var enemyBase = world.Bases[1 - Ship.Side];
+        if (_raids && enemyBase.Vulnerable && !threatened) target = enemyBase;
 
         if (Dodge(world, target) is { } dodge) return dodge;
 
@@ -122,7 +134,7 @@ public sealed class ComputerPilot(Ship ship, Random random)
 
         var reach = weapon.Shot is null ? weapon.BeamLength : 620;
         var closing = distance > 0 ? -(relativeX * dx + relativeY * dy) / distance : 0;
-        var close = distance < KeepDistance + target.Radius;
+        var close = distance < KeepDistance + (target is HomeBase ? HomeBase.Size : target.Radius);
         return new ShipInput(off < -0.04, off > 0.04,
             Thrust: Math.Abs(off) < 0.4 && (Ship.InBase || !close && closing < skill.Speed),
             Brake: !Ship.InBase && close && closing > 20,
@@ -177,7 +189,7 @@ public sealed class ComputerPilot(Ship ship, Random random)
         foreach (var other in world.Ships)
             if (other != Ship && other.Solid && (other != target || Distance(world, other.X, other.Y) < TooClose)) Check(other.X, other.Y, other.VelocityX, other.VelocityY, other.Radius);
         foreach (var home in world.Bases)
-            if (home.Side != Ship.Side) Check(home.X, home.Y, 0, 0, home.Radius);
+            if (home.Side != Ship.Side && (home != target || Distance(world, home.X, home.Y) < HomeBase.Size + 100)) Check(home.X, home.Y, 0, 0, HomeBase.Size);
 
         if (away is not { } direction) return null;
         var off = TurnTo(Math.Atan2(direction.Y, direction.X));

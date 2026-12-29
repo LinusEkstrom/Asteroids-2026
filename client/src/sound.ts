@@ -3,11 +3,12 @@ import { delta } from './wrap.ts';
 
 /** One file for each thing that is heard, with a gain that evens out how loud they are. CREDITS.md says where they come from. */
 const FILES = {
-  shoot: ['laserRetro_000', 0.35], strongShot: ['laser4', 0.5], laser: ['laserLarge_000', 0.55], clusterBomb: ['lowFrequency_explosion_000', 0.9],
+  shoot: ['laserRetro_000', 0.35], strongShot: ['laser4', 0.6], laser: ['laserLarge_000', 0.55], clusterBomb: ['lowFrequency_explosion_000', 0.9],
   hit: ['impactMetal_003', 0.8], shieldHit: ['forceField_000', 0.7], shieldDown: ['phaserDown1', 0.8], shieldUp: ['phaserUp3', 0.7],
   rockBreak: ['explosionCrunch_000', 0.6], shipExplode: ['explosionCrunch_003', 1], coin: ['coin', 0.4], powerUp: ['powerUp3', 0.6],
   buy: ['handleCoins', 1], refused: ['error_006', 0.6], enterBase: ['doorOpen_000', 1], click: ['click_001', 0.5],
-  wave: ['jingles_NES12', 0.6], computerJoins: ['zapTwoTone', 0.35], engine: ['spaceEngineSmall_000', 0.3],
+  wave: ['jingles_NES12', 0.6], baseHit: ['zapThreeToneDown', 0.6], baseExplode: ['explosionCrunch_004', 1],
+  matchWon: ['jingles_NES03', 0.8], matchLost: ['jingles_NES11', 0.8], countdown: ['confirmation_001', 0.6], matchStart: ['confirmation_002', 0.8], computerJoins: ['zapTwoTone', 0.35], engine: ['spaceEngineSmall_000', 0.3],
 } as const;
 export type SoundName = keyof typeof FILES;
 
@@ -16,6 +17,8 @@ export const TRACKS = [{ name: 'Synthwave', file: 'synthwave' }, { name: 'Arcade
 const MUSIC_GAIN = 0.45;
 /** Seconds between two copies of the same sound, so that many at once don't become noise. */
 const APART = 0.045;
+/** The alarm would otherwise sound without a pause during an attack. */
+const ALARM_APART = 3;
 /** World units until something can't be heard. */
 const HEARING = 1500;
 
@@ -28,6 +31,9 @@ export function listen(before: State, now: State, ownId: number, world: { width:
   const own = now.ships.find((s) => s.id === ownId);
   const ownBefore = before.ships.find((s) => s.id === ownId);
   if (!own) return heard;
+  heard.push(...listenToMatch(before, now, own.side));
+  // Everything is new in a new match, and that makes no sound of its own.
+  if (now.match.number !== before.match.number) return heard;
   const at = (thing: { x: number; y: number }) => ({ dx: delta(own.x, thing.x, world.width), dy: delta(own.y, thing.y, world.height) });
 
   // Shots and beams have no id, but their age tells which ones are new.
@@ -57,6 +63,22 @@ export function listen(before: State, now: State, ownId: number, world: { width:
     else if (ship !== own && last.level === ship.level && ship.health < last.health) heard.push({ name: 'hit', rate: 1.3, ...at(ship) });
   }
   if (ownBefore) heard.push(...listenToOwn(ownBefore, own));
+  return heard;
+}
+
+function listenToMatch(before: State, now: State, side: number): Heard[] {
+  const { match } = now;
+  const was = before.match;
+  if (match.number !== was.number) return [];
+  const heard: Heard[] = [];
+  const left = (state: State) => state.bases[side]!.shield + state.bases[side]!.health;
+  if (left(now) < left(before)) heard.push({ name: 'baseHit' });
+  if (match.phase === 0 && match.left <= 3 && Math.ceil(match.left) < Math.ceil(was.left)) heard.push({ name: 'countdown' });
+  if (match.phase === 1 && was.phase === 0) heard.push({ name: 'matchStart' });
+  if (match.phase === 2 && was.phase === 1) {
+    if (now.bases.some((b) => b.health <= 0)) heard.push({ name: 'baseExplode' });
+    heard.push({ name: match.winner === side ? 'matchWon' : 'matchLost' });
+  }
   return heard;
 }
 
@@ -131,7 +153,7 @@ export class Sound {
     const buffer = this.buffers.get(FILES[name][0]);
     const volume = Math.max(0, 1 - Math.hypot(dx, dy) / HEARING) ** 1.5;
     if (!context || context.state !== 'running' || !buffer || volume < 0.02) return;
-    if (context.currentTime - (this.lastPlayed.get(name) ?? -1) < APART) return;
+    if (context.currentTime - (this.lastPlayed.get(name) ?? -1) < (name === 'baseHit' ? ALARM_APART : APART)) return;
     this.lastPlayed.set(name, context.currentTime);
 
     const source = context.createBufferSource();

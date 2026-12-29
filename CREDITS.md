@@ -26,6 +26,12 @@ All effects except the coin are by [Kenney](https://kenney.nl), license CC0 1.0 
 | laserRetro_000.mp3 | Sci-fi Sounds | https://kenney.nl/assets/sci-fi-sounds |
 | lowFrequency_explosion_000.mp3 | Sci-fi Sounds | https://kenney.nl/assets/sci-fi-sounds |
 | spaceEngineSmall_000.mp3 | Sci-fi Sounds | https://kenney.nl/assets/sci-fi-sounds |
+| zapThreeToneDown.mp3 | Digital Audio | https://kenney.nl/assets/digital-audio |
+| confirmation_001.mp3 | Interface Sounds | https://kenney.nl/assets/interface-sounds |
+| confirmation_002.mp3 | Interface Sounds | https://kenney.nl/assets/interface-sounds |
+| jingles_NES03.mp3 | Music Jingles | https://kenney.nl/assets/music-jingles |
+| jingles_NES11.mp3 | Music Jingles | https://kenney.nl/assets/music-jingles |
+| explosionCrunch_004.mp3 | Sci-fi Sounds | https://kenney.nl/assets/sci-fi-sounds |
 
 ## Music and coins
 

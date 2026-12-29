@@ -2,10 +2,14 @@ namespace Asteroids.Server.Game;
 
 /// <summary>The game rules. Knows nothing about networking and is not thread-safe; GameHost does the locking.</summary>
 /// <param name="random">Decides where rocks appear. Leave it out for a predictable world without rocks.</param>
-public sealed class World(double width, double height, Random? random = null)
+/// <param name="rules">Leave it out to play without matches, where the game never ends and bases can't be damaged.</param>
+public sealed class World(double width, double height, Random? random = null, MatchRules? rules = null)
 {
     public const int MaxShips = 8;
-    public const double WaveDelay = 3.0; // seconds
+    public const double WaveDelay = 3.0; // seconds until the next wave when all rocks are gone
+    public const double WaveTime = 60.0; // and when they aren't
+    /// <summary>Counted in huge rocks, so that waves that overlap don't fill the world.</summary>
+    private const double MaxRocks = 13;
     private const double SafeDistance = 350; // Kept free around rocks that appear.
     private const int MaxRocksPerWave = 12;
 
@@ -28,9 +32,92 @@ public sealed class World(double width, double height, Random? random = null)
     public IReadOnlyList<Rock> Rocks => _rocks;
     public IReadOnlyList<Pickup> Pickups => _pickups;
     public int Wave { get; private set; }
+    public double NextWaveIn => Math.Max(0, _untilWave);
 
     /// <summary>One in the middle of each half.</summary>
     public IReadOnlyList<HomeBase> Bases { get; } = [new(0, width / 4, height / 2), new(1, width * 3 / 4, height / 2)];
+
+    /// <summary>Goes up by one with every match.</summary>
+    public int MatchNumber { get; private set; }
+    public MatchPhase Phase { get; private set; } = MatchPhase.Playing;
+    /// <summary>The team that won, or null after a draw and until a match has ended.</summary>
+    public int? Winner { get; private set; }
+    private double _phaseTime;
+
+    /// <summary>Seconds left of this phase.</summary>
+    public double PhaseLeft => rules is null ? 0 : Math.Max(0, LengthOf(rules, Phase) - _phaseTime);
+    /// <summary>Seconds until bases can be damaged.</summary>
+    public double BaseSafeFor => rules is null || Phase == MatchPhase.Results ? 0
+        : Math.Max(0, rules.BaseSafe - (Phase == MatchPhase.Playing ? _phaseTime : 0));
+    public bool BaseSales => rules is not null && (Phase == MatchPhase.Opening || Phase == MatchPhase.Playing && _phaseTime < rules.BaseSalesEnd);
+
+    /// <summary>The team that everyone is in, if the other one is empty. Then they defend their base against the rocks.</summary>
+    public int? OnlySide => _ships.Count > 0 && _ships.All(s => s.Side == _ships[0].Side) ? _ships[0].Side : null;
+
+    private static double LengthOf(MatchRules rules, MatchPhase phase) => phase switch
+    {
+        MatchPhase.Opening => rules.Opening,
+        MatchPhase.Playing => rules.Length,
+        _ => rules.Results,
+    };
+
+    private void StartMatch(MatchRules rules)
+    {
+        MatchNumber++;
+        (Phase, _phaseTime, Winner) = (MatchPhase.Opening, 0, null);
+        _shots.Clear();
+        _beams.Clear();
+        _rocks.Clear();
+        _pickups.Clear();
+        (Wave, _untilWave) = (0, WaveDelay);
+        foreach (var home in Bases) home.Reset();
+        foreach (var ship in _ships) ship.Reset(rules.StartCoins);
+        foreach (var ship in _ships) PlaceInBase(ship);
+    }
+
+    private void EndMatch(int? winner)
+    {
+        (Phase, _phaseTime, Winner) = (MatchPhase.Results, 0, winner);
+        _shots.Clear();
+        _beams.Clear();
+        foreach (var home in Bases) home.Vulnerable = false;
+        foreach (var ship in _ships) ship.Ready = false;
+    }
+
+    private void StepMatch(MatchRules rules, double seconds)
+    {
+        _phaseTime += seconds;
+        switch (Phase)
+        {
+            case MatchPhase.Opening when PhaseLeft <= 0:
+                (Phase, _phaseTime) = (MatchPhase.Playing, 0);
+                break;
+            case MatchPhase.Playing:
+                var only = OnlySide;
+                foreach (var home in Bases)
+                {
+                    home.Vulnerable = _phaseTime >= rules.BaseSafe && (only is null || only == home.Side);
+                    home.Step(seconds);
+                }
+                if (Bases.FirstOrDefault(home => home.Health <= 0) is { } destroyed) EndMatch(1 - destroyed.Side);
+                else if (PhaseLeft <= 0) EndMatch(only ?? Best());
+                break;
+            case MatchPhase.Results when PhaseLeft <= 0 || _ships.All(s => s.Ready || IsComputer(s)):
+                StartMatch(rules);
+                break;
+        }
+    }
+
+    /// <summary>The side whose base has the most left, health first, or null when they are equal.</summary>
+    private int? Best()
+    {
+        var order = (Bases[0].Health, Bases[0].Shield).CompareTo((Bases[1].Health, Bases[1].Shield));
+        return order == 0 ? null : order > 0 ? 0 : 1;
+    }
+
+    /// <summary>Buys something for a ship, or for its base.</summary>
+    public bool Buy(Ship ship, ShopItem item) =>
+        Phase != MatchPhase.Results && Shop.TryBuy(ship, item, BaseSales ? Bases[ship.Side] : null);
 
     /// <summary>
     /// Adds a player to the wanted team, or else to the one with the fewest ships.
@@ -41,6 +128,8 @@ public sealed class World(double width, double height, Random? random = null)
         if (_ships.Count >= MaxShips && !RemoveComputer(_pilots.Count(p => p.Ship.Side == 0) > _pilots.Count(p => p.Ship.Side == 1) ? 0 : 1))
             return null;
 
+        // The first player starts a new match, whatever was left of the last one.
+        if (rules is not null && Players == 0) StartMatch(rules);
         var side = wantedSide is 0 or 1 ? wantedSide.Value : _ships.Count(s => s.Side == 0) <= _ships.Count(s => s.Side == 1) ? 0 : 1;
         var ship = NewShip(side);
         FillWithComputers();
@@ -51,6 +140,7 @@ public sealed class World(double width, double height, Random? random = null)
     {
         var color = Enumerable.Range(0, MaxShips).First(c => _ships.All(s => s.Color != c));
         var ship = new Ship(_nextId++, color, side);
+        if (rules is not null) ship.Reset(rules.StartCoins);
         _ships.Add(ship);
         PlaceInBase(ship);
         return ship;
@@ -134,15 +224,27 @@ public sealed class World(double width, double height, Random? random = null)
     public void Step(double seconds)
     {
         Tick++;
-        foreach (var pilot in _pilots) pilot.Steer(this, seconds);
+        if (rules is not null && Players > 0) StepMatch(rules, seconds);
+        if (Phase == MatchPhase.Results)
+        {
+            Drift(seconds);
+            return;
+        }
+        if (Phase == MatchPhase.Playing)
+            foreach (var pilot in _pilots) pilot.Steer(this, seconds);
         foreach (var ship in _ships)
         {
             if (ship.Alive)
             {
                 var wasProtected = !ship.Solid;
                 ship.Step(seconds, Width, Height);
-                foreach (var home in Bases) home.KeepOut(ship, Width, Height);
+                foreach (var home in Bases)
+                {
+                    home.KeepOut(ship, Width, Height);
+                    if (Phase == MatchPhase.Opening) home.KeepIn(ship, Width, Height);
+                }
                 ship.InBase = Bases.Any(home => home.Shelters(ship, Width, Height));
+                if (!ship.InBase) ship.CanBuyStarters = false;
                 if (wasProtected && ship.Solid && Targets().Any(t => t != ship && t.Solid && Room(t, ship.X, ship.Y) < ship.Radius))
                     ship.ExtendProtection(seconds);
             }
@@ -160,7 +262,8 @@ public sealed class World(double width, double height, Random? random = null)
         foreach (var rock in _rocks)
         {
             rock.Step(seconds, Width, Height);
-            foreach (var home in Bases) home.KeepOut(rock, Width, Height);
+            foreach (var home in Bases)
+                if (home.KeepOut(rock, Width, Height) && OnlySide == home.Side) home.TakeDamage(rock.Class.ShipDamage * (rules?.RockDamage ?? 0));
             foreach (var ship in _ships) Collisions.Bounce(ship, rock, Width, Height);
         }
 
@@ -176,7 +279,25 @@ public sealed class World(double width, double height, Random? random = null)
             ship.JustDestroyed = false;
             DropCoins(ship);
         }
-        if (random is not null) UpdateRocks(random, seconds);
+        if (random is not null && Phase == MatchPhase.Playing) UpdateRocks(random, seconds);
+    }
+
+    /// <summary>Behind the results everything floats on, but nothing happens.</summary>
+    private void Drift(double seconds)
+    {
+        foreach (var ship in _ships.Where(s => s.Alive))
+        {
+            ship.Input = default;
+            ship.Step(seconds, Width, Height);
+            foreach (var home in Bases) home.KeepOut(ship, Width, Height);
+        }
+        foreach (var rock in _rocks)
+        {
+            rock.Step(seconds, Width, Height);
+            foreach (var home in Bases) home.KeepOut(rock, Width, Height);
+        }
+        foreach (var pickup in _pickups) pickup.Step(seconds, Width, Height);
+        _pickups.RemoveAll(pickup => pickup.Age >= Pickup.Lifetime);
     }
 
     private void MoveShots(double seconds)
@@ -205,9 +326,11 @@ public sealed class World(double width, double height, Random? random = null)
         }
 
         // A laser goes straight through ships and rocks, so everything along it is hit. Only a base stops it.
-        var length = weapon.BeamLength * Bases.Min(home => Collisions.FirstTouch(
+        var (stop, wall) = Bases.Select(home => (Along: Collisions.FirstTouch(
             WrapMath.Delta(x, home.X, Width), WrapMath.Delta(y, home.Y, Height),
-            dirX * weapon.BeamLength, dirY * weapon.BeamLength, home.Radius) ?? 1);
+            dirX * weapon.BeamLength, dirY * weapon.BeamLength, home.Radius) ?? 1, home)).MinBy(touch => touch.Along);
+        var length = weapon.BeamLength * stop;
+        if (stop < 1) wall.TakeDamage(weapon.BeamDamage, ship);
         _beams.Add(new Beam(ship.Color, x, y, ship.Angle, length));
         foreach (var target in Targets())
         {
@@ -271,13 +394,16 @@ public sealed class World(double width, double height, Random? random = null)
             }
         }
 
-        if (_rocks.Count > 0) return;
+        if (_rocks.Count == 0) _untilWave = Math.Min(_untilWave, WaveDelay);
         _untilWave -= seconds;
         if (_untilWave > 0) return;
 
-        _untilWave = WaveDelay;
+        _untilWave = WaveTime;
         Wave++;
-        for (var i = 0; i < Math.Min(3 + Wave, MaxRocksPerWave); i++) _rocks.Add(NewRock(random));
+        // Each size is worth half of the one before, because that is how rocks split.
+        var room = MaxRocks - _rocks.Sum(rock => Math.Pow(0.5, rock.Size));
+        var count = Math.Clamp((int)room, 1, Math.Min(3 + Wave, MaxRocksPerWave));
+        for (var i = 0; i < count; i++) _rocks.Add(NewRock(random));
     }
 
     private Rock NewRock(Random random)

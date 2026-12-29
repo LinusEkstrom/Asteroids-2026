@@ -12,7 +12,13 @@ public sealed record WelcomeMessage(int Id, double Width, double Height, int Tic
 
 public sealed record BaseState(int Side, double X, double Y, double Radius);
 
-public sealed record StateMessage(long Tick, int Wave, IReadOnlyList<int> Computers, Difficulty Difficulty, IReadOnlyList<ShipState> Ships,
+/// <summary>Left is how many seconds this phase has left, and BaseSafeFor how many until bases can be damaged.
+/// Winner is a team, or null after a draw. OnlySide is the team that everyone is in, if the other one is empty.</summary>
+public sealed record MatchState(int Number, MatchPhase Phase, double Left, double BaseSafeFor, bool BaseSales, int? Winner, int? OnlySide);
+
+public sealed record BaseCondition(double Health, double MaxHealth, double Shield, double StartShield, double MaxShield, double Healing);
+
+public sealed record StateMessage(long Tick, int Wave, double NextWaveIn, MatchState Match, IReadOnlyList<BaseCondition> Bases, IReadOnlyList<int> Computers, Difficulty Difficulty, IReadOnlyList<ShipState> Ships,
     IReadOnlyList<ShotState> Shots, IReadOnlyList<BeamState> Beams, IReadOnlyList<RockState> Rocks, IReadOnlyList<PickupState> Pickups)
 {
     public string Type => "state";
@@ -21,7 +27,8 @@ public sealed record StateMessage(long Tick, int Wave, IReadOnlyList<int> Comput
 public sealed record ShipState(int Id, int Color, int Level, double X, double Y, double Angle, bool Thrust, bool Brake,
     double Health, double MaxHealth, double Shield, double RespawnIn, double ProtectedFor,
     int Score, int Coins, Weapon Weapon, IReadOnlyList<int> Ammunition,
-    int Side, bool InBase, bool CanShop, IEnumerable<int> Owned, bool Computer);
+    int Side, bool InBase, bool CanShop, IEnumerable<int> Owned, bool Computer,
+    double Damage, int Kills, bool CanBuyStarters, bool Ready);
 
 /// <summary>Vx and Vy are units per second, and Age is in seconds.</summary>
 public sealed record ShotState(ShotKind Kind, int Color, double X, double Y, double Vx, double Vy, double Age);
@@ -36,6 +43,7 @@ public sealed record RockState(int Id, int Size, double X, double Y, double Vx, 
 
 /// <summary>From the browser. Type "input" holds the pressed controls, "settings" the wanted color,
 /// "weapon" the wanted weapon, "team" the team to change to, "buy" something to buy in the base, "ship" the level of an owned ship to change to,
+/// "ready" skips the rest of the results,
 /// and "computers" how many computer ships a team should have, how good they are, or both.</summary>
 public sealed record ClientMessage(string? Type, bool Left, bool Right, bool Thrust, bool Brake, bool Fire, int? Color, int? Level, int? Weapon, int? Item, int? Team, int? Count, int? Difficulty);
 

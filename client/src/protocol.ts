@@ -4,7 +4,21 @@ export interface Welcome { type: 'welcome'; id: number; width: number; height: n
 /** The home base of one side. */
 export interface BaseState { side: number; x: number; y: number; radius: number }
 /** computers is how many computer ships each team should have, and difficulty goes from 0, easy, to 2, hard. */
-export interface State { type: 'state'; tick: number; wave: number; computers: number[]; difficulty: number; ships: ShipState[]; shots: ShotState[]; beams: BeamState[]; rocks: RockState[]; pickups: PickupState[] }
+export interface State { type: 'state'; tick: number; wave: number; /** In seconds. */ nextWaveIn: number; match: MatchState; /** In the order of teams. */ bases: BaseCondition[]; computers: number[]; difficulty: number; ships: ShipState[]; shots: ShotState[]; beams: BeamState[]; rocks: RockState[]; pickups: PickupState[] }
+export interface MatchState {
+  /** Goes up by one with every match. */
+  number: number;
+  /** 0 is the opening in the base, 1 the match itself and 2 the results. left is how many seconds it has left. */
+  phase: number; left: number;
+  /** Seconds until bases can be damaged, and whether shield and healing for them can be bought. */
+  baseSafeFor: number; baseSales: boolean;
+  /** The team that won, or null after a draw and before the end. */
+  winner: number | null;
+  /** The team that everyone is in, if the other one is empty. Rocks damage its base then. */
+  onlySide: number | null;
+}
+/** startShield is what a base starts with, and healing the health that it is still to get back. */
+export interface BaseCondition { health: number; maxHealth: number; shield: number; startShield: number; maxShield: number; healing: number }
 /** vx and vy are units per second, and age is in seconds. */
 export interface ShotState { kind: number; color: number; x: number; y: number; vx: number; vy: number; age: number }
 /** A laser beam. x and y are where it starts. */
@@ -28,6 +42,12 @@ export interface ShipState {
   /** Levels of the ships it can change to in the base. */
   owned: number[];
   computer: boolean;
+  /** To the other team and its base in this match. */
+  damage: number; kills: number;
+  /** Whether the small starter items are for sale. */
+  canBuyStarters: boolean;
+  /** Wants to skip the rest of the results. */
+  ready: boolean;
 }
 export interface Input { left: boolean; right: boolean; thrust: boolean; brake: boolean; fire: boolean }
 /** Sent as { type: 'settings' }. null leaves the choice to the server, which also refuses a color that is taken. */

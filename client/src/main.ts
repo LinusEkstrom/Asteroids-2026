@@ -1,8 +1,9 @@
 import { StateBuffer } from './interpolation.ts';
 import { listenToKeyboard } from './keyboard.ts';
 import { Panel } from './panel.ts';
-import type { Input, Settings, ShipState, State, Welcome } from './protocol.ts';
-import { Renderer } from './render.ts';
+import type { Input, MatchState, Settings, ShipState, State, Welcome } from './protocol.ts';
+import { clock, Renderer } from './render.ts';
+import { Results } from './results.ts';
 import { Shop } from './shop.ts';
 import { Sound } from './sound.ts';
 import { savedSettings, savedTeam, SettingsPanel } from './settings.ts';
@@ -14,7 +15,7 @@ const notice = document.querySelector<HTMLElement>('#notice')!;
 let socket: WebSocket | null = null;
 let wasPlaying = false;
 let input: Input = { left: false, right: false, thrust: false, brake: false, fire: false };
-let game: { id: number; world: Welcome; buffer: StateBuffer; renderer: Renderer } | null = null;
+let game: { id: number; world: Welcome; buffer: StateBuffer; renderer: Renderer; state: State | null } | null = null;
 
 function connect(): void {
   const team = savedTeam();
@@ -27,20 +28,31 @@ function connect(): void {
   ws.onmessage = (event) => {
     const message = JSON.parse(event.data) as Welcome | State;
     if (message.type === 'welcome') {
-      game = { id: message.id, world: message, buffer: new StateBuffer(message), renderer: new Renderer(canvas, message) };
+      game = { id: message.id, world: message, buffer: new StateBuffer(message), renderer: new Renderer(canvas, message), state: null };
       shop.setPrices(message.prices);
       sendSettings(savedSettings());
       sendInput();
     } else {
-      game?.buffer.add(message, performance.now());
-      if (game) sound.hear(message, game.id, game.world);
-      status.textContent = message.wave === 0 ? 'Rocks are coming' : `Wave ${message.wave}`;
+      if (!game) return;
+      const before = game.state;
+      const isNewMatch = before?.match.number !== message.match.number;
+      // Nothing should glide or explode on the way from one match to the next.
+      if (before && isNewMatch) Object.assign(game, { buffer: new StateBuffer(game.world), renderer: new Renderer(canvas, game.world) });
+      game.state = message;
+      game.buffer.add(message, performance.now());
+      sound.hear(message, game.id, game.world);
+      status.textContent = statusFor(message);
       const own = message.ships.find((s) => s.id === game?.id);
       if (own) {
-        showNotice(own);
-        panel.update(message.ships, own, message.wave);
+        const home = message.bases[own.side]!;
+        showNotice(own, message.match);
+        panel.update(message.ships, own, message.wave, home);
         settingsPanel.update(message, own);
-        shop.update(own);
+        shop.update(own, message.match.baseSales ? home : null);
+        results.update(message.match, message.ships, own, message.wave);
+        if (message.match.phase === 0 && isNewMatch && document.querySelector<HTMLElement>('#settings')!.hidden) shop.open();
+        else if (message.match.phase === 2) shop.close();
+        if (before && !isNewMatch) tellAbout(before.match, message.match);
       }
     }
   };
@@ -50,6 +62,7 @@ function connect(): void {
     game = null;
     panel.hide();
     shop.close();
+    results.hide();
     sound.stop();
     notice.textContent = '';
     status.textContent = event.reason === 'full' ? 'The game is full. Trying again…' : 'Lost the server. Trying again…';
@@ -57,8 +70,24 @@ function connect(): void {
   };
 }
 
-function showNotice(own: ShipState): void {
-  if (own.health <= 0) notice.textContent = `Your ship was destroyed. Back in your base in ${Math.max(1, Math.ceil(own.respawnIn))}…`;
+function statusFor({ match, wave, nextWaveIn }: State): string {
+  if (match.phase === 0) return `The match starts in ${Math.ceil(match.left)}`;
+  if (match.phase === 2) return '';
+  return `${wave === 0 ? 'Rocks are coming' : `Wave ${wave}`} · next wave in ${clock(nextWaveIn)} · match ends in ${clock(match.left)}`;
+}
+
+/** Says when the rules for bases change. */
+function tellAbout(before: MatchState, now: MatchState): void {
+  if (now.phase !== 1) return;
+  if (before.phase === 0) panel.say(now.onlySide === null ? 'Go! Destroy the other base to win' : 'Go! Protect your base from the rocks');
+  else if (before.baseSafeFor > 0 && now.baseSafeFor <= 0) panel.say(now.onlySide === null ? 'Bases can be attacked now' : 'Rocks can damage your base now');
+  else if (before.baseSales && !now.baseSales) panel.say('No more shield or healing for bases');
+}
+
+function showNotice(own: ShipState, match: MatchState): void {
+  if (match.phase === 2) notice.textContent = '';
+  else if (match.phase === 0) notice.textContent = shop.isOpen ? '' : 'Press B to buy something before the match starts';
+  else if (own.health <= 0) notice.textContent = `Your ship was destroyed. Back in your base in ${Math.max(1, Math.ceil(own.respawnIn))}…`;
   else if (own.canShop) notice.textContent = shop.isOpen ? '' : 'Safe in your base. Press B or click it to shop';
   else if (own.inBase) notice.textContent = 'Slow down to shop';
   else if (own.protectedFor > 0) notice.textContent = `Nothing can hit you for ${Math.ceil(own.protectedFor)}…`;
@@ -88,6 +117,7 @@ const settingsPanel = new SettingsPanel({
   computers: (wanted) => send({ type: 'computers', ...wanted }),
 }, sound);
 const panel = new Panel(selectWeapon);
+const results = new Results(() => send({ type: 'ready' }));
 const shop = new Shop({
   buy: (item) => send({ type: 'buy', item }),
   change: (level) => send({ type: 'ship', level }),
@@ -117,12 +147,17 @@ function openShop(): void {
   if (shop.isOpen) settingsPanel.show(false);
 }
 
-document.addEventListener('click', (e) => { if (e.target instanceof Element && e.target.closest('button')) sound.play('click'); });
+document.addEventListener('click', (e) => {
+  if (!(e.target instanceof Element) || !e.target.closest('button')) return;
+  sound.play('click');
+  // The shop would cover the panel that opens.
+  if (e.target.closest('#settings-button')) shop.close();
+});
 canvas.onclick = (e) => { if (game?.renderer.isHome(e.clientX, e.clientY)) openShop(); };
 canvas.onmousemove = (e) => { canvas.style.cursor = game?.renderer.isHome(e.clientX, e.clientY) ? 'pointer' : ''; };
 
 function frame(now: number): void {
-  if (game) game.renderer.draw(game.buffer.at(now), game.id, now);
+  if (game?.state) game.renderer.draw(game.buffer.at(now), game.id, now, game.state);
   requestAnimationFrame(frame);
 }
 

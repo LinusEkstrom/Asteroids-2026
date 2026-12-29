@@ -1,0 +1,22 @@
+namespace Asteroids.Server.Game;
+
+/// <summary>In the opening everyone waits and shops in the base, and in the results the game stands still.</summary>
+public enum MatchPhase { Opening, Playing, Results }
+
+/// <summary>What makes a match short or long, and a base weak or strong. Times are in seconds, counted from the end of the opening.</summary>
+public sealed record MatchRules
+{
+    public double Opening { get; init; } = 15;
+    public int StartCoins { get; init; } = 30;
+
+    /// <summary>Until bases can be damaged, so that a match can't be lost before it has begun.</summary>
+    public double BaseSafe { get; init; } = 120;
+    /// <summary>After this, shield and healing for bases can't be bought, so that attacks count for good.</summary>
+    public double BaseSalesEnd { get; init; } = 12 * 60;
+    /// <summary>When the time is up, the base in the best shape wins.</summary>
+    public double Length { get; init; } = 15 * 60;
+    public double Results { get; init; } = 20;
+
+    /// <summary>With everyone in one team, rocks damage the base: this many times what they do to a ship.</summary>
+    public double RockDamage { get; init; } = 3;
+}

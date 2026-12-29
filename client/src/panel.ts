@@ -1,4 +1,5 @@
-import type { ShipState } from './protocol.ts';
+import { percent } from './base.ts';
+import type { BaseCondition, ShipState } from './protocol.ts';
 import { COLORS } from './ships.ts';
 import { TEAMS } from './teams.ts';
 
@@ -64,7 +65,7 @@ export class Panel {
     this.before = null;
   }
 
-  update(ships: ShipState[], own: ShipState, wave: number): void {
+  update(ships: ShipState[], own: ShipState, wave: number, home: BaseCondition): void {
     const text = this.before && news(this.before, own);
     this.before = own;
     if (text) this.say(text);
@@ -75,13 +76,15 @@ export class Panel {
     const { score, coins, weapon, ammunition, maxHealth } = own;
     const [health, shield] = [Math.ceil(own.health), Math.ceil(own.shield)];
     // States arrive 20 times a second, but the page only needs to change when a number does.
-    const content = JSON.stringify([players, score, coins, weapon, ammunition, maxHealth, health, shield, wave]);
+    const content = JSON.stringify([players, score, coins, weapon, ammunition, maxHealth, health, shield, wave, Math.ceil(home.shield), Math.ceil(home.health), home.healing > 0]);
     if (content === this.shown && !this.root.hidden) return;
     this.shown = content;
     this.root.hidden = false;
 
     fill('#panel-main', [['Health', `${health} / ${maxHealth}`], ['Shield', shield], ['Coins', coins]]);
     document.querySelector('#panel-main dd')!.classList.toggle('low', health <= maxHealth * 0.3);
+    showBar('#base-shield', home.shield, home.startShield, '');
+    showBar('#base-health', home.health, home.maxHealth, home.healing > 0 ? ' +' : '');
     fill('#panel-game', [['Score', score], ['Wave', wave], ['Players', ships.length]]);
     this.weapons.forEach(({ button, left }, i) => {
       left.textContent = i === 0 ? '∞' : String(ammunition[i]);
@@ -118,6 +121,13 @@ export class Panel {
     this.button.setAttribute('aria-label', this.button.title);
     this.button.setAttribute('aria-expanded', String(!small));
   }
+}
+
+function showBar(row: string, value: number, full: number, sign: string): void {
+  const bar = document.querySelector<HTMLElement>(`${row} i`)!;
+  bar.style.width = `${Math.min(100, (value / full) * 100)}%`;
+  bar.classList.toggle('low', value <= full * 0.3);
+  document.querySelector(`${row} b`)!.textContent = percent(value, full) + sign;
 }
 
 function fill(list: string, rows: [string, string | number][]): void {

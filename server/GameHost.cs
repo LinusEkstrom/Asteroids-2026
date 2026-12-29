@@ -15,13 +15,13 @@ public sealed class Player(Ship ship)
 }
 
 /// <summary>Runs the game loop and is the only place that touches the world.</summary>
-public sealed class GameHost(ILogger<GameHost> logger) : BackgroundService
+public sealed class GameHost(ILogger<GameHost> logger, MatchRules rules) : BackgroundService
 {
     public const int TickRate = 60;
     private const int TicksPerState = 3; // 20 state messages per second
 
     private readonly Lock _lock = new();
-    private readonly World _world = new(3200, 1800, new Random());
+    private readonly World _world = new(3200, 1800, new Random(), rules);
     private readonly List<Player> _players = [];
 
     /// <summary>Adds a player, or returns null when the game is full.</summary>
@@ -81,7 +81,12 @@ public sealed class GameHost(ILogger<GameHost> logger) : BackgroundService
 
     public void Buy(Player player, ShopItem item)
     {
-        lock (_lock) Shop.TryBuy(player.Ship, item);
+        lock (_lock) _world.Buy(player.Ship, item);
+    }
+
+    public void SetReady(Player player)
+    {
+        lock (_lock) player.Ship.Ready = true;
     }
 
     public void SwitchShip(Player player, int level)
@@ -118,12 +123,16 @@ public sealed class GameHost(ILogger<GameHost> logger) : BackgroundService
         foreach (var player in _players) player.Outbox.Writer.TryWrite(state);
     }
 
-    private static StateMessage Describe(World world) => new(world.Tick, world.Wave, world.WantedComputers, world.Difficulty,
+    private static StateMessage Describe(World world) => new(world.Tick, world.Wave, Math.Round(world.NextWaveIn, 1),
+        new MatchState(world.MatchNumber, world.Phase, Math.Round(world.PhaseLeft, 1), Math.Round(world.BaseSafeFor, 1), world.BaseSales, world.Winner, world.OnlySide),
+        [.. world.Bases.Select(b => new BaseCondition(Math.Round(b.Health, 1), HomeBase.MaxHealth, Math.Round(b.Shield, 1), HomeBase.StartShield, HomeBase.MaxShield, Math.Round(b.Healing)))],
+        world.WantedComputers, world.Difficulty,
         [.. world.Ships.Select(s => new ShipState(s.Id, s.Color, s.Level, Math.Round(s.X, 2), Math.Round(s.Y, 2), Math.Round(s.Angle, 4),
             s.Input.Thrust, s.Input.Brake && (s.VelocityX != 0 || s.VelocityY != 0),
             Math.Round(s.Health, 1), s.MaxHealth, Math.Round(s.Shield, 1), Math.Round(s.RespawnIn, 2), Math.Round(s.ProtectedFor, 2),
             s.Score, s.Coins, s.Weapon, s.Ammunition,
-            s.Side, s.InBase, s.CanShop, s.Owned, world.IsComputer(s)))],
+            s.Side, s.InBase, s.CanShop, s.Owned, world.IsComputer(s),
+            Math.Round(s.DamageDone), s.Kills, s.CanBuyStarters, s.Ready))],
         [.. world.Shots.Select(s => new ShotState(s.Kind, s.Color, Math.Round(s.X, 2), Math.Round(s.Y, 2),
             Math.Round(s.VelocityX, 1), Math.Round(s.VelocityY, 1), Math.Round(s.Age, 3)))],
         [.. world.Beams.Select(b => new BeamState(b.Color, Math.Round(b.X, 2), Math.Round(b.Y, 2), Math.Round(b.Angle, 4), b.Length, Math.Round(b.Age, 3)))],

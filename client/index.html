@@ -13,6 +13,10 @@
     <section id="panel" aria-label="Your stats" hidden>
       <button id="panel-toggle" type="button" aria-controls="panel-more"></button>
       <dl id="panel-main"></dl>
+      <div id="panel-base">
+        <div id="base-shield"><span>Base shield</span><b></b><u><i></i></u></div>
+        <div id="base-health"><span>Base health</span><b></b><u><i></i></u></div>
+      </div>
       <div id="panel-more">
         <dl id="panel-game"></dl>
         <h2>Weapons</h2>
@@ -45,6 +49,16 @@
       <h2>Your base</h2>
       <div id="shop-coins"></div>
       <div id="shop-items"></div>
+    </section>
+    <section id="results" aria-label="Results" hidden>
+      <h2></h2>
+      <p></p>
+      <table>
+        <thead><tr><th>Player</th><td>Team</td><td>Score</td><td>Damage</td><td>Kills</td></tr></thead>
+        <tbody></tbody>
+      </table>
+      <button id="results-ready" type="button"></button>
+      <div id="results-next"></div>
     </section>
     <p id="help">Turn with ← → or A D. Thrust with ↑ or W. Brake with ↓ or S. Fire with space. Weapons 1 to 5. Panel P. Sound M. Shop: stop in your base and press B.</p>
     <script type="module" src="/src/main.ts"></script>

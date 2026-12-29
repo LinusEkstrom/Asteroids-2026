@@ -5,6 +5,8 @@ import { test } from 'node:test';
 import { StateBuffer } from '../src/interpolation.ts';
 import { priceOf, refusal } from '../src/shop.ts';
 import { news } from '../src/panel.ts';
+import { clock, noteFor } from '../src/render.ts';
+import { outcome } from '../src/results.ts';
 import { listen } from '../src/sound.ts';
 import { viewFor } from '../src/view.ts';
 import { delta, wrap } from '../src/wrap.ts';
@@ -80,8 +82,10 @@ test('every window shape is filled and shows equally much of the world', () => {
 
 test('sounds follow from what changed between two states', () => {
   const world = { width: 3200, height: 1800, tickRate: 60 };
-  const own = { id: 1, color: 0, level: 0, x: 100, y: 0, maxHealth: 100, angle: 0, thrust: false, brake: false, health: 100, shield: 0, respawnIn: 0, protectedFor: 0, score: 0, coins: 60, weapon: 0, ammunition: [0, 0, 0, 0, 0], side: 0, inBase: false, canShop: false, owned: [0], computer: false };
-  const state = { type: 'state' as const, tick: 60, wave: 1, computers: [0, 0], difficulty: 0, ships: [own], shots: [], beams: [], rocks: [], pickups: [] };
+  const own = { id: 1, color: 0, level: 0, x: 100, y: 0, maxHealth: 100, angle: 0, thrust: false, brake: false, health: 100, shield: 0, respawnIn: 0, protectedFor: 0, score: 0, coins: 60, weapon: 0, ammunition: [0, 0, 0, 0, 0], side: 0, inBase: false, canShop: false, owned: [0], computer: false, damage: 0, kills: 0, canBuyStarters: false, ready: false };
+  const base = { health: 3000, maxHealth: 3000, shield: 1000, startShield: 1000, maxShield: 2000, healing: 0 };
+  const match = { number: 1, phase: 1, left: 100, baseSafeFor: 0, baseSales: true, winner: null, onlySide: null };
+  const state = { type: 'state' as const, tick: 60, wave: 1, nextWaveIn: 60, match, bases: [base, base], computers: [0, 0], difficulty: 0, ships: [own], shots: [], beams: [], rocks: [], pickups: [] };
   const names = (before: object, now: object) => listen({ ...state, ...before }, { ...state, tick: 63, ...now }, 1, world).map((h) => h.name).join();
   const shot = { kind: 0, color: 0, x: 3100, y: 0, vx: 0, vy: 0, age: 0 };
   const rock = { id: 7, size: 3, x: 0, y: 0, vx: 0, vy: 0, age: 0, health: 1 };
@@ -96,6 +100,34 @@ test('sounds follow from what changed between two states', () => {
   assert.equal(names({ ships: [{ ...own, shield: 10 }] }, { ships: [{ ...own, health: 90 }] }), 'shieldDown,hit');
   assert.equal(names({}, { ships: [{ ...own, health: 0 }] }), 'shipExplode');
   assert.equal(names({ ships: [{ ...own, health: 0 }] }, { ships: [{ ...own, inBase: true }] }), '');
+  assert.equal(names({}, { bases: [{ ...base, shield: 990 }, base] }), 'baseHit');
+  assert.equal(names({}, { bases: [base, { ...base, shield: 990 }] }), '');
+  assert.equal(names({}, { bases: [base, { ...base, health: 0 }], match: { ...match, phase: 2, winner: 0 } }), 'baseExplode,matchWon');
+  assert.equal(names({ rocks: [rock], wave: 3 }, { match: { ...match, number: 2, phase: 0 } }), '');
+  assert.equal(names({ match: { ...match, phase: 0, left: 2.02 } }, { match: { ...match, phase: 0, left: 1.97 } }), 'countdown');
   // Heard from the short way around, across the edge of the world.
   close(listen(state, { ...state, tick: 63, shots: [shot] }, 1, world)[0]!.dx!, -200);
+});
+
+test('a match is described from the side of the player', () => {
+  const match = { number: 1, phase: 2, left: 9, baseSafeFor: 0, baseSales: false, winner: 1, onlySide: null };
+  assert.equal(outcome(match, 1, 3).title, 'The Meteors win!');
+  assert.match(outcome(match, 0, 3).text, /lost/);
+  assert.equal(outcome({ ...match, winner: null }, 0, 3).title, 'A draw');
+  assert.equal(outcome({ ...match, onlySide: 0 }, 0, 6).title, 'Your base is destroyed');
+  assert.equal(clock(64.2), '1:05');
+  assert.match(noteFor({ ...match, phase: 1, baseSafeFor: 90 }, 0), /1:30/);
+  assert.match(noteFor({ ...match, phase: 1, onlySide: 0 }, 1), /nobody/);
+  assert.equal(noteFor({ ...match, phase: 1 }, 1), '');
+});
+
+test('things for the base are refused when they are no use or not for sale', () => {
+  const own = { owned: [0], level: 0, coins: 100, shield: 0, health: 100, maxHealth: 100, canBuyStarters: false } as unknown as Parameters<typeof refusal>[1];
+  const home = { health: 2000, maxHealth: 3000, shield: 2000, startShield: 1000, maxShield: 2000, healing: 0 };
+  assert.equal(refusal(8, own, 60, home), 'Full');
+  assert.equal(refusal(9, own, 75, home), null);
+  assert.equal(refusal(9, own, 75, { ...home, healing: 200 }), 'Healing');
+  assert.equal(refusal(9, own, 75, null), 'Too late');
+  assert.equal(refusal(10, own, 10, home), 'Too late');
+  assert.equal(refusal(10, { ...own, canBuyStarters: true }, 10, home), null);
 });
