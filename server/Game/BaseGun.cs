@@ -20,13 +20,28 @@ public sealed record GunClass(int Price, double ReloadSeconds, double Range, Sho
     public static int Best => All.Length;
 }
 
+/// <summary>How good the guns are on each difficulty, for both teams.</summary>
+/// <param name="AimError">How far off it may aim, in radians.</param>
+/// <param name="Lead">How much it aims ahead of a moving ship, from 0, at where the ship is now, to 1, at where it will be.</param>
+/// <param name="Slowness">What the reload times are multiplied by.</param>
+public sealed record GunSkill(double AimError, double Lead, double Slowness)
+{
+    private static readonly GunSkill[] All =
+    [
+        new(AimError: 0.2, Lead: 0, Slowness: 1.8),
+        new(AimError: 0.13, Lead: 0.5, Slowness: 1.4),
+        new(AimError: 0.08, Lead: 0.9, Slowness: 1.1),
+    ];
+
+    public static GunSkill Of(Difficulty difficulty) => All[(int)difficulty];
+}
+
 public sealed class BaseGun
 {
     /// <summary>Whoever just damaged the base is fired at from this far, which is as far as ordinary shots reach. So nobody can attack without being shot at.</summary>
     public const double AnswerRange = 900;
     public const double AnswerSeconds = 3;
     private const double TurnSpeed = 5; // radians per second
-    private const double AimError = 0.05;
 
     private double _reload;
 
@@ -40,18 +55,18 @@ public sealed class BaseGun
     public void Reset() => (Level, _reload) = (1, 0);
 
     /// <summary>Turns towards something that is (dx, dy) from the gun and moves. Returns the direction to fire in, or null when it can't fire yet.</summary>
-    public double? Step(double seconds, (double Dx, double Dy, double VelocityX, double VelocityY)? target, Random? random)
+    public double? Step(double seconds, (double Dx, double Dy, double VelocityX, double VelocityY)? target, GunSkill skill, Random? random)
     {
         _reload = Math.Max(0, _reload - seconds);
         if (target is not var (dx, dy, velocityX, velocityY)) return null;
 
-        // Aim where the target will be. A laser is there at once.
-        var flight = Class.Shot is { } shot ? (Math.Sqrt(dx * dx + dy * dy) - HomeBase.Size) / ShotClass.Of(shot).Speed : 0;
+        // A laser is there at once, so it needs no lead.
+        var flight = skill.Lead * (Class.Shot is { } shot ? (Math.Sqrt(dx * dx + dy * dy) - HomeBase.Size) / ShotClass.Of(shot).Speed : 0);
         var off = WrapMath.Delta(Angle, Math.Atan2(dy + velocityY * flight, dx + velocityX * flight), 2 * Math.PI);
         Angle = WrapMath.Delta(0, Angle + Math.Clamp(off, -TurnSpeed * seconds, TurnSpeed * seconds), 2 * Math.PI);
         if (_reload > 0 || Math.Abs(off) > 0.1) return null;
 
-        _reload = Class.ReloadSeconds;
-        return Angle + (random is null || Class.Shot is null ? 0 : (random.NextDouble() * 2 - 1) * AimError);
+        _reload = Class.ReloadSeconds * skill.Slowness;
+        return Angle + (random is null ? 0 : (random.NextDouble() * 2 - 1) * skill.AimError);
     }
 }

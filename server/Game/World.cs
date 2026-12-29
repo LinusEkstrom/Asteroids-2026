@@ -351,7 +351,7 @@ public sealed class World(double width, double height, Random? random = null, Ma
         var rock = OnlySide is null ? null : _rocks.Where(r => r.Alive && Away(r) < rockRange).MinBy(Away);
         (double, double, double, double)? target = opponent is not null ? Seen(opponent, opponent.VelocityX, opponent.VelocityY)
             : rock is not null ? Seen(rock, rock.VelocityX, rock.VelocityY) : null;
-        if (gun.Step(seconds, target, random) is not { } angle) return;
+        if (gun.Step(seconds, target, GunSkill.Of(Difficulty), random) is not { } angle) return;
 
         var (dirX, dirY) = (Math.Cos(angle), Math.Sin(angle));
         const double muzzle = HomeBase.Size + 10;

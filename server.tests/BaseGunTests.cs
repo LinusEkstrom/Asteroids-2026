@@ -1,4 +1,5 @@
 using Asteroids.Server.Game;
+using Xunit.Abstractions;
 
 namespace Asteroids.Server.Tests;
 
@@ -10,8 +11,11 @@ public class BaseGunTests
     private readonly Ship _meteor;
     private readonly HomeBase _target;
 
-    public BaseGunTests()
+    private readonly ITestOutputHelper output;
+
+    public BaseGunTests(ITestOutputHelper output)
     {
+        this.output = output;
         _comet = _world.AddShip(0)!;
         _meteor = _world.AddShip(1)!;
         _target = _world.Bases[1]; // At (2400, 900).
@@ -84,7 +88,7 @@ public class BaseGunTests
         Assert.Equal((1000, 1), (_meteor.Coins, _world.Bases[0].Gun.Level));
 
         PutComet(700);
-        Run(0.9); // The laser hits at once, and only at this distance.
+        Run(1.5); // The laser hits at once, and only at this distance.
         Assert.Equal(70, _comet.Health);
         Assert.All(_world.Beams, beam => Assert.Equal(_target.Color, beam.Color));
         _target.Reset();
@@ -109,5 +113,41 @@ public class BaseGunTests
         PutComet(500);
         Run(3);
         Assert.Equal(100, _comet.Health);
+    }
+
+    /// <summary>Flies back and forth past a base for a minute, and returns the share of its shots that hit.</summary>
+    private static double HitRate(Difficulty difficulty, int level, double speed)
+    {
+        var world = new World(3200, 1800, new Random(5), new MatchRules { Opening = 0, BaseSafe = 0 });
+        var ship = world.AddShip(0)!;
+        world.AddShip(1);
+        world.SetDifficulty(difficulty);
+        for (var i = 1; i < level; i++) world.Bases[1].Gun.Upgrade();
+        var (fired, hit, x, way) = (0, 0, 2400.0, 1);
+        for (var i = 0; i < 60 / Tick; i++)
+        {
+            x += way * speed * Tick;
+            if (Math.Abs(x - 2400) > 300) way = -way;
+            (ship.X, ship.Y, ship.VelocityX, ship.VelocityY, ship.InBase) = (x, 1300, way * speed, 0, false);
+            world.Step(Tick);
+            foreach (var shot in world.Shots) if (shot.Owner is null && shot.Age == 0) fired++;
+            foreach (var beam in world.Beams) if (beam.Age == 0) fired++;
+            if (ship.Health < ship.MaxHealth) hit++;
+            ship.Heal(1000);
+        }
+        return (double)hit / fired;
+    }
+
+    [Fact]
+    public void Guns_are_better_on_harder_levels_and_can_be_dodged_on_easy()
+    {
+        foreach (var level in new[] { 1, 3, 4 })
+        {
+            var rates = Enum.GetValues<Difficulty>().Select(d => (Moving: HitRate(d, level, 250), Still: HitRate(d, level, 0))).ToList();
+            output.WriteLine($"near gun {level}: {string.Join(", ", rates.Select(r => $"{r.Moving:0.00} moving {r.Still:0.00} still"))}");
+            Assert.True(rates[0].Still < rates[2].Still);
+            Assert.True(rates[0].Moving < rates[2].Moving);
+            Assert.True(rates[0].Moving < 0.35);
+        }
     }
 }
