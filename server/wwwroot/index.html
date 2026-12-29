@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Asteroids</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M16 3 26 28 16 23 6 28Z' fill='none' stroke='%237fdbff' stroke-width='3'/></svg>" />
-    <script type="module" crossorigin src="/assets/index-mN5JXYtX.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-CoIdIfuP.css">
+    <script type="module" crossorigin src="/assets/index-D64i7CJ-.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-D4EXil23.css">
   </head>
   <body>
     <canvas id="game"></canvas>
@@ -33,6 +33,13 @@
       <h2>Computer ships</h2>
       <div id="computers"></div>
       <div id="difficulty" role="group" aria-label="How good they are"></div>
+      <h2>Sound</h2>
+      <div id="sound">
+        <label for="music">Music</label><input id="music" type="range" min="0" max="100" />
+        <label for="effects">Effects</label><input id="effects" type="range" min="0" max="100" />
+      </div>
+      <div id="tracks" role="group" aria-label="Music"></div>
+      <button id="mute" type="button"></button>
     </section>
     <section id="shop" aria-label="Shop" hidden>
       <button id="shop-close" type="button" title="Close (B)" aria-label="Close (B)">×</button>
@@ -40,6 +47,6 @@
       <div id="shop-coins"></div>
       <div id="shop-items"></div>
     </section>
-    <p id="help">Turn with ← → or A D. Thrust with ↑ or W. Brake with ↓ or S. Fire with space. Weapons 1 to 5. Panel P. Shop: stop in your base and press B.</p>
+    <p id="help">Turn with ← → or A D. Thrust with ↑ or W. Brake with ↓ or S. Fire with space. Weapons 1 to 5. Panel P. Sound M. Shop: stop in your base and press B.</p>
   </body>
 </html>

@@ -24,7 +24,7 @@ export function refusal(item: number, own: ShipState, price: number): string | n
   return own.coins < price ? 'Too few coins' : null;
 }
 
-export interface ShopActions { buy: (item: number) => void; change: (level: number) => void }
+export interface ShopActions { buy: (item: number) => void; change: (level: number) => void; refuse: () => void }
 
 /** The list of things to buy, which only opens in your own base. */
 export class Shop {
@@ -98,7 +98,8 @@ export class Shop {
 
   private choose(item: number): void {
     const { own } = this;
-    if (!own || !ITEMS[item] || refusal(item, own, this.prices[item]!) !== null) return;
+    if (!own || !ITEMS[item]) return;
+    if (refusal(item, own, this.prices[item]!) !== null) return this.actions.refuse();
     const { level } = ITEMS[item]!;
     if (level !== undefined && own.owned.includes(level)) this.actions.change(level);
     else this.actions.buy(item);

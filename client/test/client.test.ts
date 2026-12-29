@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { StateBuffer } from '../src/interpolation.ts';
 import { refusal } from '../src/shop.ts';
 import { news } from '../src/panel.ts';
+import { listen } from '../src/sound.ts';
 import { viewFor } from '../src/view.ts';
 import { delta, wrap } from '../src/wrap.ts';
 
@@ -71,4 +72,26 @@ test('every window shape is filled and shows equally much of the world', () => {
     const view = viewFor(width, height);
     assert.ok(view.width <= 2600 && view.height <= 1700.001 && view.width > 0);
   }
+});
+
+test('sounds follow from what changed between two states', () => {
+  const world = { width: 3200, height: 1800, tickRate: 60 };
+  const own = { id: 1, color: 0, level: 0, x: 100, y: 0, maxHealth: 100, angle: 0, thrust: false, brake: false, health: 100, shield: 0, respawnIn: 0, protectedFor: 0, score: 0, coins: 60, weapon: 0, ammunition: [0, 0, 0, 0, 0], side: 0, inBase: false, canShop: false, owned: [0], computer: false };
+  const state = { type: 'state' as const, tick: 60, wave: 1, computers: [0, 0], difficulty: 0, ships: [own], shots: [], beams: [], rocks: [], pickups: [] };
+  const names = (before: object, now: object) => listen({ ...state, ...before }, { ...state, tick: 63, ...now }, 1, world).map((h) => h.name).join();
+  const shot = { kind: 0, color: 0, x: 3100, y: 0, vx: 0, vy: 0, age: 0 };
+  const rock = { id: 7, size: 3, x: 0, y: 0, vx: 0, vy: 0, age: 0, health: 1 };
+
+  assert.equal(names({}, {}), '');
+  assert.equal(names({}, { shots: [shot, { ...shot, age: 0.05 }] }), 'shoot');
+  assert.equal(names({}, { shots: Array(12).fill({ ...shot, kind: 3 }) }), 'clusterBomb');
+  assert.equal(names({ rocks: [rock] }, {}), 'rockBreak');
+  assert.equal(names({}, { ships: [{ ...own, coins: 65 }] }), 'coin');
+  assert.equal(names({}, { ships: [{ ...own, coins: 30, ammunition: [0, 40, 0, 0, 0] }] }), 'buy');
+  assert.equal(names({}, { ships: [{ ...own, ammunition: [0, 40, 0, 0, 0] }] }), 'powerUp');
+  assert.equal(names({ ships: [{ ...own, shield: 10 }] }, { ships: [{ ...own, health: 90 }] }), 'shieldDown,hit');
+  assert.equal(names({}, { ships: [{ ...own, health: 0 }] }), 'shipExplode');
+  assert.equal(names({ ships: [{ ...own, health: 0 }] }, { ships: [{ ...own, inBase: true }] }), '');
+  // Heard from the short way around, across the edge of the world.
+  close(listen(state, { ...state, tick: 63, shots: [shot] }, 1, world)[0]!.dx!, -200);
 });

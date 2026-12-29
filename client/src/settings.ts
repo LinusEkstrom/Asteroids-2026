@@ -1,5 +1,6 @@
 import type { Settings, ShipState, State } from './protocol.ts';
 import { COLORS } from './ships.ts';
+import { type Sound, TRACKS } from './sound.ts';
 import { TEAMS } from './teams.ts';
 
 const STORAGE_KEY = 'asteroids.settings';
@@ -42,7 +43,7 @@ export class SettingsPanel {
   private wanted: number[] = [0, 0];
   private shown = '';
 
-  constructor(actions: SettingsActions) {
+  constructor(actions: SettingsActions, sound: Sound) {
     const { toggle } = this;
 
     const button = (parent: string, action: () => void) => {
@@ -94,12 +95,54 @@ export class SettingsPanel {
       document.querySelector('#computers')!.append(count);
       return { fewer, count, more: add(1, 'One computer ship more') };
     });
+    this.addSound(sound);
     this.difficulties = DIFFICULTIES.map((name, i) => {
       const element = button('#difficulty', () => actions.computers({ difficulty: i }));
       element.textContent = name;
       return element;
     });
   }
+
+  /** Volumes, music and the mute button. */
+  private addSound(sound: Sound): void {
+    const { settings } = sound;
+    for (const kind of ['music', 'effects'] as const) {
+      const slider = document.querySelector<HTMLInputElement>(`#${kind}`)!;
+      slider.value = String(Math.round(settings[kind] * 100));
+      slider.oninput = () => sound.change({ [kind]: Number(slider.value) / 100 });
+      slider.onchange = () => {
+        slider.blur(); // Or the arrow keys would change the volume instead of steering.
+        if (kind === 'effects') sound.play('coin');
+      };
+    }
+    const tracks = TRACKS.map((track, i) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = track.name;
+      button.onclick = () => {
+        button.blur();
+        sound.change({ track: i });
+        this.showSound();
+      };
+      document.querySelector('#tracks')!.append(button);
+      return button;
+    });
+    const mute = document.querySelector<HTMLButtonElement>('#mute')!;
+    mute.onclick = () => {
+      mute.blur();
+      sound.change({ muted: !settings.muted });
+      this.showSound();
+    };
+    this.showSound = () => {
+      tracks.forEach((button, i) => button.setAttribute('aria-pressed', String(i === settings.track)));
+      mute.textContent = settings.muted ? 'Sound is off (M)' : 'Turn sound off (M)';
+      mute.setAttribute('aria-pressed', String(settings.muted));
+    };
+    this.showSound();
+  }
+
+  /** Shows the sound settings again, after M has changed them. */
+  showSound: () => void = () => {};
 
   show(visible: boolean): void {
     this.panel.hidden = !visible;

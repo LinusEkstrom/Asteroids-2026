@@ -46,7 +46,7 @@ Anyone on that network can join, so only use it on a network you trust. If the o
 | `client/` | The browser part: drawing, keyboard, smoothing |
 | `testcases/` | Examples that the C# and TypeScript wrapping code must both pass |
 
-Speed, turning and drag are constants at the top of `server/Game/Ship.cs`. How computer ships fly and how good they are is in `server/Game/ComputerPilot.cs`, prices are in `server/Game/Shop.cs`, weapons in `server/Game/Weapon.cs`, rock sizes, points and how often they leave something in `server/Game/Rock.cs`, and bounce and crash damage in `server/Game/Collisions.cs`.
+Speed, turning and drag are constants at the top of `server/Game/Ship.cs`. What makes which sound is in `client/src/sound.ts`, how computer ships fly and how good they are is in `server/Game/ComputerPilot.cs`, prices are in `server/Game/Shop.cs`, weapons in `server/Game/Weapon.cs`, rock sizes, points and how often they leave something in `server/Game/Rock.cs`, and bounce and crash damage in `server/Game/Collisions.cs`.
 
 The browser part needs [Node.js](https://nodejs.org) 22.18 or later, but only when you change it:
 
@@ -60,6 +60,10 @@ npm run build    # updates the page that the server serves, in server/wwwroot
 The built page is committed, so playing doesn't require Node.js. Run `npm run build` before committing a browser change.
 
 Tests: `dotnet test` in the main folder and `npm test` in `client`.
+
+## Sound
+
+Press M to turn the sound on or off, and use "Game" for the volumes and the music. Only the window in front makes sound. [CREDITS.md](CREDITS.md) says where the sounds come from.
 
 ## License
 

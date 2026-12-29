@@ -8,7 +8,7 @@ const controls: Record<string, keyof Input> = {
   Space: 'fire',
 };
 
-/** Calls onChange each time the set of pressed controls changes, onNumber for the keys 1 to 9, and onLetter for P and B. */
+/** Calls onChange each time the set of pressed controls changes, onNumber for the keys 1 to 9, and onLetter for P, B and M. */
 export function listenToKeyboard(onChange: (input: Input) => void, onNumber: (number: number) => void, onLetter: (letter: string) => void): void {
   const held = new Set<string>();
   let last = '';
@@ -26,7 +26,7 @@ export function listenToKeyboard(onChange: (input: Input) => void, onNumber: (nu
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const number = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);
     if (number && !e.repeat) onNumber(Number(number[1]));
-    if ((e.code === 'KeyP' || e.code === 'KeyB') && !e.repeat) onLetter(e.code.slice(3));
+    if (/^Key[PBM]$/.test(e.code) && !e.repeat) onLetter(e.code.slice(3));
     if (!(e.code in controls)) return;
     e.preventDefault();
     held.add(e.code);

@@ -1,0 +1,214 @@
+import type { ShipState, State } from './protocol.ts';
+import { delta } from './wrap.ts';
+
+/** One file for each thing that is heard, with a gain that evens out how loud they are. CREDITS.md says where they come from. */
+const FILES = {
+  shoot: ['laserRetro_000', 0.35], strongShot: ['laser4', 0.5], laser: ['laserLarge_000', 0.55], clusterBomb: ['lowFrequency_explosion_000', 0.9],
+  hit: ['impactMetal_003', 0.8], shieldHit: ['forceField_000', 0.7], shieldDown: ['phaserDown1', 0.8], shieldUp: ['phaserUp3', 0.7],
+  rockBreak: ['explosionCrunch_000', 0.6], shipExplode: ['explosionCrunch_003', 1], coin: ['jingles_NES09', 0.55], powerUp: ['powerUp3', 0.6],
+  buy: ['handleCoins', 1], refused: ['error_006', 0.6], enterBase: ['doorOpen_000', 1], click: ['click_001', 0.5],
+  wave: ['jingles_NES12', 0.6], computerJoins: ['zapTwoTone', 0.35], engine: ['spaceEngineSmall_000', 0.3],
+} as const;
+export type SoundName = keyof typeof FILES;
+
+export const TRACKS = [{ name: 'Synthwave', file: 'synthwave' }, { name: 'Arcade', file: 'arcade' }];
+/** The music files are much louder than the effects, so this brings them down to the background. */
+const MUSIC_GAIN = 0.45;
+/** Seconds between two copies of the same sound, so that many at once don't become noise. */
+const APART = 0.045;
+/** World units until something can't be heard. */
+const HEARING = 1500;
+
+/** Something to play. Things that happen to other ships and rocks have a distance, from your own ship. */
+export interface Heard { name: SoundName; rate?: number; dx?: number; dy?: number }
+
+/** Works out what there is to hear by comparing two states that follow each other. */
+export function listen(before: State, now: State, ownId: number, world: { width: number; height: number; tickRate: number }): Heard[] {
+  const heard: Heard[] = [];
+  const own = now.ships.find((s) => s.id === ownId);
+  const ownBefore = before.ships.find((s) => s.id === ownId);
+  if (!own) return heard;
+  const at = (thing: { x: number; y: number }) => ({ dx: delta(own.x, thing.x, world.width), dy: delta(own.y, thing.y, world.height) });
+
+  // Shots and beams have no id, but their age tells which ones are new.
+  const since = (now.tick - before.tick - 0.5) / world.tickRate;
+  let burst = false;
+  for (const shot of now.shots) {
+    if (shot.age > since) continue;
+    if (shot.kind === 0) heard.push({ name: 'shoot', ...at(shot) });
+    else if (shot.kind === 1) heard.push({ name: 'strongShot', ...at(shot) });
+    else if (shot.kind === 2) heard.push({ name: 'strongShot', rate: 0.6, ...at(shot) });
+    else if (!burst) {
+      burst = true;
+      heard.push({ name: 'clusterBomb', ...at(shot) });
+    }
+  }
+  for (const beam of now.beams) if (beam.age <= since) heard.push({ name: 'laser', rate: beam.length > 300 ? 0.9 : 1.2, ...at(beam) });
+
+  const rocks = new Set(now.rocks.map((r) => r.id));
+  for (const rock of before.rocks) if (!rocks.has(rock.id)) heard.push({ name: 'rockBreak', rate: [0.65, 0.85, 1.15, 1.45][rock.size]!, ...at(rock) });
+  if (now.wave > before.wave) heard.push({ name: 'wave' });
+
+  for (const ship of now.ships) {
+    const last = before.ships.find((s) => s.id === ship.id);
+    if (!last) {
+      if (ship.computer) heard.push({ name: 'computerJoins' });
+    } else if (last.health > 0 && ship.health <= 0) heard.push({ name: 'shipExplode', ...at(ship) });
+    else if (ship !== own && last.level === ship.level && ship.health < last.health) heard.push({ name: 'hit', rate: 1.3, ...at(ship) });
+  }
+  if (ownBefore) heard.push(...listenToOwn(ownBefore, own));
+  return heard;
+}
+
+function listenToOwn(before: ShipState, own: ShipState): Heard[] {
+  if (before.health <= 0 || own.health <= 0) return [];
+  const heard: Heard[] = [];
+  const coins = own.coins - before.coins;
+  if (coins < 0) heard.push({ name: 'buy' });
+  if (coins > 0) heard.push({ name: 'coin', rate: coins >= 25 ? 1.26 : coins >= 10 ? 1 : 0.84 });
+  if (own.shield > before.shield) heard.push({ name: 'shieldUp' });
+  else if (own.shield < before.shield) heard.push({ name: own.shield === 0 ? 'shieldDown' : 'shieldHit' });
+  // Changing to another ship changes the health too, and that isn't damage.
+  if (own.level === before.level && own.health < before.health) heard.push({ name: 'hit' });
+  const found = own.ammunition.some((left, i) => left > before.ammunition[i]!) || (own.level === before.level && own.health > before.health);
+  if (found && coins >= 0) heard.push({ name: 'powerUp' });
+  if (own.inBase && !before.inBase) heard.push({ name: 'enterBase' });
+  return heard;
+}
+
+export interface SoundSettings { music: number; effects: number; track: number; muted: boolean }
+const SAVED = 'asteroids.sound';
+
+/** Plays effects and music. Only the window in front makes sound, so that two on one computer don't play over each other. */
+export class Sound {
+  readonly settings: SoundSettings = { music: 0.5, effects: 0.8, track: 0, muted: false, ...load() };
+  private context: AudioContext | null = null;
+  private readonly buffers = new Map<string, AudioBuffer>();
+  private readonly lastPlayed = new Map<SoundName, number>();
+  private master!: GainNode;
+  private effects!: GainNode;
+  private music!: GainNode;
+  private engine!: GainNode;
+  private playing: { track: number; source: AudioBufferSourceNode } | null = null;
+  private before: State | null = null;
+
+  constructor() {
+    // Browsers only allow sound after a key or a click.
+    const wake = () => {
+      if (!this.context) void this.start();
+      else if (this.context.state === 'suspended') void this.context.resume();
+    };
+    addEventListener('keydown', wake);
+    addEventListener('pointerdown', wake);
+    addEventListener('focus', () => this.applyVolume());
+    addEventListener('blur', () => this.applyVolume());
+  }
+
+  change(change: Partial<SoundSettings>): void {
+    Object.assign(this.settings, change);
+    try { localStorage.setItem(SAVED, JSON.stringify(this.settings)); } catch { /* Not remembered, then. */ }
+    this.applyVolume();
+    void this.playMusic();
+  }
+
+  hear(state: State, ownId: number, world: { width: number; height: number; tickRate: number }): void {
+    if (this.context && this.before) {
+      for (const { name, rate, dx, dy } of listen(this.before, state, ownId, world)) this.play(name, rate, dx, dy);
+      const own = state.ships.find((s) => s.id === ownId);
+      this.engine.gain.setTargetAtTime(own && own.health > 0 && own.thrust ? FILES.engine[1] : 0, this.context.currentTime, 0.06);
+    }
+    this.before = state;
+  }
+
+  /** Forgets the game, for when the server is gone. */
+  stop(): void {
+    this.before = null;
+    if (this.context) this.engine.gain.setTargetAtTime(0, this.context.currentTime, 0.06);
+  }
+
+  play(name: SoundName, rate = 1, dx = 0, dy = 0): void {
+    const { context } = this;
+    const buffer = this.buffers.get(FILES[name][0]);
+    const volume = Math.max(0, 1 - Math.hypot(dx, dy) / HEARING) ** 1.5;
+    if (!context || context.state !== 'running' || !buffer || volume < 0.02) return;
+    if (context.currentTime - (this.lastPlayed.get(name) ?? -1) < APART) return;
+    this.lastPlayed.set(name, context.currentTime);
+
+    const source = context.createBufferSource();
+    const gain = context.createGain();
+    const pan = context.createStereoPanner();
+    source.buffer = buffer;
+    // A little variation keeps repeated sounds from being tiring.
+    source.playbackRate.value = rate * (0.97 + Math.random() * 0.06);
+    gain.gain.value = FILES[name][1] * volume;
+    pan.pan.value = Math.max(-0.7, Math.min(0.7, dx / 1100));
+    source.connect(gain).connect(pan).connect(this.effects);
+    source.start();
+  }
+
+  private async start(): Promise<void> {
+    const context = this.context = new AudioContext();
+    const limiter = context.createDynamicsCompressor();
+    this.master = context.createGain();
+    this.effects = context.createGain();
+    this.music = context.createGain();
+    this.engine = context.createGain();
+    this.master.gain.value = this.engine.gain.value = 0;
+    this.effects.connect(this.master);
+    this.music.connect(this.master);
+    this.engine.connect(this.effects);
+    this.master.connect(limiter).connect(context.destination);
+    this.applyVolume();
+
+    await Promise.all(Object.values(FILES).map(([file]) => this.load(`${file}.mp3`, file)));
+    const engine = this.buffers.get(FILES.engine[0]);
+    if (engine) this.loop(engine, this.engine);
+    await this.playMusic();
+  }
+
+  private async load(file: string, name: string): Promise<void> {
+    try {
+      const answer = await fetch(`/sounds/${file}`);
+      if (answer.ok) this.buffers.set(name, await this.context!.decodeAudioData(await answer.arrayBuffer()));
+    } catch { /* The game works without it. */ }
+  }
+
+  private loop(buffer: AudioBuffer, output: AudioNode): AudioBufferSourceNode {
+    const source = this.context!.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    source.connect(output);
+    source.start();
+    return source;
+  }
+
+  private async playMusic(): Promise<void> {
+    const track = TRACKS[this.settings.track] ? this.settings.track : 0;
+    if (!this.context || this.playing?.track === track) return;
+    const { file } = TRACKS[track]!;
+    if (!this.buffers.has(file)) await this.load(`${file}.ogg`, file);
+    const buffer = this.buffers.get(file);
+    // The choice can have changed, or the same track can have started, while the file was loading.
+    if (!buffer || this.settings.track !== track || this.playing?.track === track) return;
+    this.playing?.source.stop();
+    this.playing = { track, source: this.loop(buffer, this.music) };
+  }
+
+  private applyVolume(): void {
+    if (!this.context) return;
+    const { music, effects, muted } = this.settings;
+    const now = this.context.currentTime;
+    this.master.gain.setTargetAtTime(muted || !document.hasFocus() ? 0 : 1, now, 0.08);
+    // Squared, because that is closer to how loud it seems.
+    this.effects.gain.setTargetAtTime(effects ** 2, now, 0.03);
+    this.music.gain.setTargetAtTime(MUSIC_GAIN * music ** 2, now, 0.03);
+  }
+}
+
+function load(): Partial<SoundSettings> {
+  try {
+    return JSON.parse(localStorage.getItem(SAVED) ?? '{}') ?? {};
+  } catch {
+    return {};
+  }
+}

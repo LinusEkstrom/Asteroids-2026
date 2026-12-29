@@ -52,12 +52,16 @@ button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 #shop-items small { font-size: 12px; color: #9fb0cc; }
 @media (max-width: 800px) { #help { font-size: 12px; } }
 #settings h2 { margin: 12px 0 8px; font-size: 13px; font-weight: 600; color: #9fb0cc; }
-#teams, #difficulty { display: flex; gap: 8px; }
-#teams button, #difficulty button { flex: 1; padding: 8px 0; font-weight: 600; background: rgba(255, 255, 255, 0.05); border: 1px solid transparent; border-radius: 8px; }
-#teams button[aria-pressed='true'], #difficulty button[aria-pressed='true'] { border-color: currentColor; }
+#teams, #difficulty, #tracks { display: flex; gap: 8px; }
+#teams button, #difficulty button, #tracks button, #mute { flex: 1; padding: 8px 0; font-weight: 600; background: rgba(255, 255, 255, 0.05); border: 1px solid transparent; border-radius: 8px; }
+#teams button[aria-pressed='true'], #difficulty button[aria-pressed='true'], #tracks button[aria-pressed='true'], #mute[aria-pressed='true'] { border-color: currentColor; }
 #panel-players li.team { margin-top: 6px; font-weight: 600; }
 #computers { display: grid; grid-template-columns: 1fr 30px 24px 30px; align-items: center; gap: 6px; margin-bottom: 10px; }
 #computers span { font-weight: 600; }
 #computers b { text-align: center; font-variant-numeric: tabular-nums; }
 #computers button { height: 28px; padding: 0; background: rgba(255, 255, 255, 0.08); border: 0; border-radius: 6px; }
 #computers button:disabled { opacity: 0.35; cursor: default; }
+#settings { max-height: calc(100vh - 90px); overflow-y: auto; }
+#sound { display: grid; grid-template-columns: 60px 1fr; align-items: center; gap: 6px 10px; margin-bottom: 10px; }
+#sound input { width: 100%; margin: 0; accent-color: #6ff0c0; }
+#mute { width: 100%; margin-top: 8px; color: inherit; font-size: inherit; }
