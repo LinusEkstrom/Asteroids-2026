@@ -6,6 +6,23 @@ public static class Collisions
     private const double DamagePerSpeed = 0.06;   // a head-on crash at full speed costs about 60 health
     private const double HarmlessSpeed = 40.0;    // gentle bumps cost nothing
 
+    /// <summary>
+    /// How far along a straight move, from 0 to 1, a point first comes within radius of a circle's centre,
+    /// or null if it never does. The centre is given relative to where the point starts.
+    /// </summary>
+    public static double? FirstTouch(double centerX, double centerY, double moveX, double moveY, double radius)
+    {
+        var c = centerX * centerX + centerY * centerY - radius * radius;
+        if (c <= 0) return 0; // Already touching.
+
+        var a = moveX * moveX + moveY * moveY;
+        var b = centerX * moveX + centerY * moveY;
+        var d = b * b - a * c;
+        if (b <= 0 || d < 0) return null; // Moving away, or passing by.
+        var along = (b - Math.Sqrt(d)) / a;
+        return along <= 1 ? along : null;
+    }
+
     /// <summary>Makes two overlapping ships bounce apart and hurts both, more the harder they hit.</summary>
     public static void Bounce(Ship a, Ship b, double worldWidth, double worldHeight)
     {

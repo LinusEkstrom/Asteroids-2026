@@ -91,6 +91,8 @@ public sealed class GameHost(ILogger<GameHost> logger) : BackgroundService
             .Select(s => new ShipState(s.Id, s.Color, s.Level, Math.Round(s.X, 2), Math.Round(s.Y, 2), Math.Round(s.Angle, 4), s.Input.Thrust,
                 s.Input.Brake && (s.VelocityX != 0 || s.VelocityY != 0),
                 Math.Round(s.Health, 1), s.MaxHealth, Math.Round(s.Shield, 1), Math.Round(s.RespawnIn, 1), s.ProtectedFor > 0))
+            .ToList(), _world.Shots
+            .Select(s => new ShotState(s.Color, Math.Round(s.X, 2), Math.Round(s.Y, 2), Math.Round(s.VelocityX, 1), Math.Round(s.VelocityY, 1), Math.Round(s.Age, 3)))
             .ToList()));
         foreach (var player in _players) player.Outbox.Writer.TryWrite(state);
     }

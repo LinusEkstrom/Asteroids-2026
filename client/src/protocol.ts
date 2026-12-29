@@ -1,7 +1,9 @@
 // The JSON messages. server/Messages.cs describes the same ones.
 
 export interface Welcome { type: 'welcome'; id: number; width: number; height: number; tickRate: number }
-export interface State { type: 'state'; tick: number; ships: ShipState[] }
+export interface State { type: 'state'; tick: number; ships: ShipState[]; shots: ShotState[] }
+/** vx and vy are units per second, and age is in seconds. */
+export interface ShotState { color: number; x: number; y: number; vx: number; vy: number; age: number }
 export interface ShipState {
   id: number; color: number; level: number; x: number; y: number; angle: number; thrust: boolean; brake: boolean;
   /** From 0 to maxHealth. A ship with no health left is destroyed until respawnIn, in seconds, has passed. */
@@ -9,6 +11,6 @@ export interface ShipState {
   /** Just came back and can't be hurt for a moment. */
   protected: boolean;
 }
-export interface Input { left: boolean; right: boolean; thrust: boolean; brake: boolean }
+export interface Input { left: boolean; right: boolean; thrust: boolean; brake: boolean; fire: boolean }
 /** Sent as { type: 'settings' }. null leaves the choice to the server, which also refuses a color that is taken. */
 export interface Settings { color: number | null; level: number | null }

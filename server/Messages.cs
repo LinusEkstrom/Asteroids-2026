@@ -9,7 +9,7 @@ public sealed record WelcomeMessage(int Id, double Width, double Height, int Tic
     public string Type => "welcome";
 }
 
-public sealed record StateMessage(long Tick, IReadOnlyList<ShipState> Ships)
+public sealed record StateMessage(long Tick, IReadOnlyList<ShipState> Ships, IReadOnlyList<ShotState> Shots)
 {
     public string Type => "state";
 }
@@ -17,8 +17,11 @@ public sealed record StateMessage(long Tick, IReadOnlyList<ShipState> Ships)
 public sealed record ShipState(int Id, int Color, int Level, double X, double Y, double Angle, bool Thrust, bool Brake,
     double Health, double MaxHealth, double Shield, double RespawnIn, bool Protected);
 
+/// <summary>Vx and Vy are units per second, and Age is in seconds.</summary>
+public sealed record ShotState(int Color, double X, double Y, double Vx, double Vy, double Age);
+
 /// <summary>From the browser. Type "input" holds the pressed controls, and "settings" the wanted color and level.</summary>
-public sealed record ClientMessage(string? Type, bool Left, bool Right, bool Thrust, bool Brake, int? Color, int? Level);
+public sealed record ClientMessage(string? Type, bool Left, bool Right, bool Thrust, bool Brake, bool Fire, int? Color, int? Level);
 
 public static class Json
 {

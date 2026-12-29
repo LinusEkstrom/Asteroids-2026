@@ -1,4 +1,5 @@
-import type { ShipState } from './protocol.ts';
+import { drawShot, Explosions } from './effects.ts';
+import type { ShipState, ShotState } from './protocol.ts';
 import { COLORS, drawShip } from './ships.ts';
 import { Space } from './space.ts';
 import { delta } from './wrap.ts';
@@ -11,6 +12,7 @@ export class Renderer {
   private readonly world: { width: number; height: number };
   private readonly ctx: CanvasRenderingContext2D;
   private readonly space: Space;
+  private readonly explosions = new Explosions();
   /** When each ship last lost health or shield, and what it had left. */
   private readonly hits = new Map<number, { left: number; at: number }>();
 
@@ -21,7 +23,7 @@ export class Renderer {
     this.space = new Space(world);
   }
 
-  draw(ships: ShipState[], ownId: number, now: number): void {
+  draw({ ships, shots }: { ships: ShipState[]; shots: ShotState[] }, ownId: number, now: number): void {
     const own = ships.find((s) => s.id === ownId);
     if (!own) return;
     const { ctx, canvas, world } = this;
@@ -44,11 +46,19 @@ export class Renderer {
     ctx.clip();
     this.space.draw(ctx, own, VIEW, now);
 
+    // Everything is placed by its shortest distance from our own ship. That is the whole wrapping trick.
+    const place = (x: number, y: number): [number, number] => [delta(own.x, x, world.width), delta(own.y, y, world.height)];
+
+    for (const shot of shots) {
+      ctx.save();
+      ctx.translate(...place(shot.x, shot.y));
+      drawShot(ctx, shot);
+      ctx.restore();
+    }
     for (const ship of ships) {
+      this.explosions.watch(ship, now);
       if (ship.health <= 0) continue;
-      // Everything is placed by its shortest distance from our own ship. That is the whole wrapping trick.
-      const x = ship === own ? 0 : delta(own.x, ship.x, world.width);
-      const y = ship === own ? 0 : delta(own.y, ship.y, world.height);
+      const [x, y] = place(ship.x, ship.y);
       if (Math.abs(x) > VIEW.width / 2 || Math.abs(y) > VIEW.height / 2) {
         this.drawPointer(x, y, ship);
         continue;
@@ -59,6 +69,7 @@ export class Renderer {
       drawShip(ctx, { ...ship, hit: this.wasJustHit(ship, now), faded: ship.protected && now % 240 < 110 }, now);
       ctx.restore();
     }
+    this.explosions.draw(ctx, now, place);
     ctx.restore();
   }
 

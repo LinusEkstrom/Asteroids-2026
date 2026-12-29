@@ -55,7 +55,7 @@ public static class PlayerConnection
 
             var message = JsonSerializer.Deserialize<ClientMessage>(buffer.AsSpan(0, length), Json.Options);
             if (message?.Type == "input")
-                game.SetInput(player, new ShipInput(message.Left, message.Right, message.Thrust, message.Brake));
+                game.SetInput(player, new ShipInput(message.Left, message.Right, message.Thrust, message.Brake, message.Fire));
             else if (message?.Type == "settings")
                 game.SetLook(player, message.Color, message.Level);
         }

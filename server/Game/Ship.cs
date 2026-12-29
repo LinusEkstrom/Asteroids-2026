@@ -4,7 +4,7 @@ namespace Asteroids.Server.Game;
 /// The controls held down right now. The game steers a ship only through this,
 /// so an AI pilot can fill it in just as a player's browser does.
 /// </summary>
-public readonly record struct ShipInput(bool Left, bool Right, bool Thrust, bool Brake = false);
+public readonly record struct ShipInput(bool Left, bool Right, bool Thrust, bool Brake = false, bool Fire = false);
 
 /// <summary>What sets one level of ship apart. Bigger ships last longer, but are slower to steer and easier to hit.</summary>
 /// <param name="Health">Full health.</param>
@@ -35,7 +35,20 @@ public sealed class Ship(int id, int color)
     public int Level { get; private set; }
     public ShipClass Class => ShipClass.Levels[Level];
     public double MaxHealth => Class.Health;
-    public ShipInput Input { get; set; }
+
+    /// <summary>The controls held down now. A quick tap on fire is remembered until the next tick.</summary>
+    public ShipInput Input
+    {
+        get;
+        set
+        {
+            field = value;
+            _wantsToFire |= value.Fire;
+        }
+    }
+
+    private bool _wantsToFire;
+    private double _reload;
 
     public double X { get; set; }
     public double Y { get; set; }
@@ -87,6 +100,22 @@ public sealed class Ship(int id, int color)
     {
         (X, Y, VelocityX, VelocityY, Angle) = (x, y, 0, 0, -Math.PI / 2);
         (Health, Shield, RespawnIn, ProtectedFor) = (MaxHealth, 0, 0, ProtectedSeconds);
+    }
+
+    /// <summary>Returns a new shot if the ship is firing and has reloaded.</summary>
+    public Shot? TryFire(double seconds, double worldWidth, double worldHeight)
+    {
+        _reload = Math.Max(0, _reload - seconds);
+        var fires = Alive && _reload < 1e-9 && (_wantsToFire || Input.Fire);
+        if (fires || !Alive) _wantsToFire = false;
+        if (!fires) return null;
+
+        _reload = Shot.ReloadSeconds;
+        var (x, y) = (Math.Cos(Angle), Math.Sin(Angle));
+        var nose = Class.Radius + 6;
+        return new Shot(this,
+            WrapMath.Wrap(X + x * nose, worldWidth), WrapMath.Wrap(Y + y * nose, worldHeight),
+            VelocityX + x * Shot.Speed, VelocityY + y * Shot.Speed);
     }
 
     public void Step(double seconds, double worldWidth, double worldHeight)

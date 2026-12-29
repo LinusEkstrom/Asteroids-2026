@@ -1,0 +1,82 @@
+import type { ShipState, ShotState } from './protocol.ts';
+import { COLORS } from './ships.ts';
+
+interface Piece { angle: number; speed: number; size: number; color: string }
+interface Explosion { x: number; y: number; start: number; pieces: Piece[] }
+
+const EXPLOSION_MS = 900;
+
+/** Draws a shot at (0, 0) of ctx as a streak of light. */
+export function drawShot(ctx: CanvasRenderingContext2D, shot: ShotState): void {
+  const color = COLORS[shot.color % COLORS.length]!.value;
+  ctx.save();
+  ctx.rotate(Math.atan2(shot.vy, shot.vx));
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.lineCap = 'round';
+  for (const [width, alpha, line] of [[10, 0.18, color], [5, 0.6, color], [2, 1, '#ffffff']] as const) {
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = line;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.moveTo(-9, 0);
+    ctx.lineTo(4, 0);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** Notices when a ship is destroyed and plays an explosion there. */
+export class Explosions {
+  private readonly alive = new Map<number, boolean>();
+  private playing: Explosion[] = [];
+
+  watch(ship: ShipState, now: number): void {
+    const alive = ship.health > 0;
+    if (!alive && this.alive.get(ship.id)) this.start(ship, now);
+    this.alive.set(ship.id, alive);
+  }
+
+  private start(ship: ShipState, now: number): void {
+    const colors = ['#ffffff', '#ffd27a', '#ff8a3c', COLORS[ship.color % COLORS.length]!.value];
+    this.playing.push({
+      x: ship.x, y: ship.y, start: now,
+      pieces: Array.from({ length: 46 }, (_, i) => ({
+        angle: Math.random() * 2 * Math.PI,
+        speed: 30 + Math.random() * 190,
+        size: 1.5 + Math.random() * 3.5,
+        color: colors[i % colors.length]!,
+      })),
+    });
+  }
+
+  /** place turns a position in the world into a position on the screen. */
+  draw(ctx: CanvasRenderingContext2D, now: number, place: (x: number, y: number) => [number, number]): void {
+    this.playing = this.playing.filter((e) => now - e.start < EXPLOSION_MS);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (const explosion of this.playing) {
+      const t = (now - explosion.start) / EXPLOSION_MS;
+      const eased = 1 - (1 - t) ** 3;
+      const [x, y] = place(explosion.x, explosion.y);
+
+      const radius = 30 + 90 * eased;
+      const flash = ctx.createRadialGradient(x, y, 0, x, y, radius);
+      flash.addColorStop(0, `rgba(255, 240, 210, ${0.9 * (1 - t) ** 3})`);
+      flash.addColorStop(0.4, `rgba(255, 140, 50, ${0.45 * (1 - t) ** 2})`);
+      flash.addColorStop(1, 'rgba(255, 80, 20, 0)');
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = flash;
+      ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+
+      ctx.globalAlpha = (1 - t) ** 1.5;
+      for (const piece of explosion.pieces) {
+        const distance = piece.speed * eased;
+        ctx.fillStyle = piece.color;
+        ctx.beginPath();
+        ctx.arc(x + Math.cos(piece.angle) * distance, y + Math.sin(piece.angle) * distance, piece.size * (1 - t * 0.6), 0, 2 * Math.PI);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+}

@@ -1,6 +1,6 @@
 # Asteroids-2026
 
-A multiplayer Asteroids game for the browser with a C# server. So far: up to 8 ships flying in one wrapping world. Ships that collide bounce off each other and lose health, more the harder they hit. Pick your color and one of three ships (the tougher it is, the bigger and slower) under "Your ship". No rocks or shooting yet.
+A multiplayer Asteroids game for the browser with a C# server. So far: up to 8 ships flying in one wrapping world. Ships that collide bounce off each other and lose health, more the harder they hit. Pick your color and one of three ships (the tougher it is, the bigger and slower) under "Your ship". Shots cost 10 health each. No rocks yet.
 
 ## Play
 
@@ -8,7 +8,7 @@ You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). `
 
 1. Double-click `start.cmd`, or run `dotnet run --project server`.
 2. Open http://localhost:3000 in two browser windows side by side.
-3. Click a window and fly: turn with ← → or A D, thrust with ↑ or W, brake with ↓ or S.
+3. Click a window and fly: turn with ← → or A D, thrust with ↑ or W, brake with ↓ or S, fire with space.
 
 The world has no edges: fly far enough in one direction and you come back to where you started. Only your own computer can reach the game for now.
 

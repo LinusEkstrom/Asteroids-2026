@@ -10,7 +10,7 @@ const health = document.querySelector<HTMLElement>('#health')!;
 const notice = document.querySelector<HTMLElement>('#notice')!;
 
 let socket: WebSocket | null = null;
-let input: Input = { left: false, right: false, thrust: false, brake: false };
+let input: Input = { left: false, right: false, thrust: false, brake: false, fire: false };
 let game: { id: number; buffer: StateBuffer; renderer: Renderer } | null = null;
 
 function connect(): void {

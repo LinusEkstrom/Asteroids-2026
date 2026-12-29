@@ -7,12 +7,14 @@ public sealed class World(double width, double height)
     private const double SpawnRadius = 250;
 
     private readonly List<Ship> _ships = [];
+    private readonly List<Shot> _shots = [];
     private int _nextId = 1;
 
     public double Width { get; } = width;
     public double Height { get; } = height;
     public long Tick { get; private set; }
     public IReadOnlyList<Ship> Ships => _ships;
+    public IReadOnlyList<Shot> Shots => _shots;
 
     /// <summary>Adds a ship near the middle of the world, or returns null when the game is full.</summary>
     public Ship? AddShip()
@@ -56,6 +58,12 @@ public sealed class World(double width, double height)
         for (var i = 0; i < _ships.Count; i++)
         for (var j = i + 1; j < _ships.Count; j++)
             Collisions.Bounce(_ships[i], _ships[j], Width, Height);
+
+        _shots.RemoveAll(shot => !shot.Step(seconds, _ships, Width, Height));
+        foreach (var ship in _ships)
+        {
+            if (ship.TryFire(seconds, Width, Height) is { } shot) _shots.Add(shot);
+        }
     }
 
     private (double X, double Y) StartingPlace(int color)

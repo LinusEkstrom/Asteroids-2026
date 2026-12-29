@@ -3,7 +3,7 @@ using Asteroids.Server.Game;
 
 namespace Asteroids.Server.Tests;
 
-/// <summary>Runs the same examples as client/test/wrap.test.ts.</summary>
+/// <summary>Runs the same examples as client/test/client.test.ts.</summary>
 public class WrapMathTests
 {
     private static readonly JsonElement Cases =
