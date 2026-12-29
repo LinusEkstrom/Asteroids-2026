@@ -7,7 +7,7 @@ const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
 const status = document.querySelector<HTMLElement>('#status')!;
 
 let socket: WebSocket | null = null;
-let input: Input = { left: false, right: false, thrust: false };
+let input: Input = { left: false, right: false, thrust: false, brake: false };
 let game: { id: number; buffer: StateBuffer; renderer: Renderer } | null = null;
 
 function connect(): void {

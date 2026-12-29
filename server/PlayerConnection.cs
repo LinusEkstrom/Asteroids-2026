@@ -54,7 +54,7 @@ public static class PlayerConnection
             } while (!part.EndOfMessage);
 
             var input = JsonSerializer.Deserialize<InputMessage>(buffer.AsSpan(0, length), Json.Options);
-            if (input is not null) game.SetInput(player, new ShipInput(input.Left, input.Right, input.Thrust));
+            if (input is not null) game.SetInput(player, new ShipInput(input.Left, input.Right, input.Thrust, input.Brake));
         }
     }
 

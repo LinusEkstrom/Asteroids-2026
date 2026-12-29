@@ -18,7 +18,7 @@ test('delta matches the shared examples', () => {
 
 test('a ship crossing an edge moves the short way between two states', () => {
   const buffer = new StateBuffer({ width: 3200, height: 1800, tickRate: 60 });
-  const ship = { id: 1, color: 0, y: 900, angle: 0, thrust: false };
+  const ship = { id: 1, color: 0, y: 900, angle: 0, thrust: false, brake: false };
   buffer.add({ type: 'state', tick: 60, ships: [{ ...ship, x: 3190 }] }, 1000);
   buffer.add({ type: 'state', tick: 63, ships: [{ ...ship, x: 20 }] }, 1050);
   // Drawn 75 ms late: at 1100 ms we are halfway between the two.

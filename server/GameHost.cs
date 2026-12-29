@@ -79,7 +79,8 @@ public sealed class GameHost(ILogger<GameHost> logger) : BackgroundService
         if (_world.Tick % TicksPerState != 0 || _players.Count == 0) return;
 
         var state = Json.Write(new StateMessage(_world.Tick, _world.Ships
-            .Select(s => new ShipState(s.Id, s.Color, Math.Round(s.X, 2), Math.Round(s.Y, 2), Math.Round(s.Angle, 4), s.Input.Thrust))
+            .Select(s => new ShipState(s.Id, s.Color, Math.Round(s.X, 2), Math.Round(s.Y, 2), Math.Round(s.Angle, 4), s.Input.Thrust,
+                s.Input.Brake && (s.VelocityX != 0 || s.VelocityY != 0)))
             .ToList()));
         foreach (var player in _players) player.Outbox.Writer.TryWrite(state);
     }

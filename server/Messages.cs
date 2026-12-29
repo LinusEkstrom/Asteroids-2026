@@ -14,9 +14,9 @@ public sealed record StateMessage(long Tick, IReadOnlyList<ShipState> Ships)
     public string Type => "state";
 }
 
-public sealed record ShipState(int Id, int Color, double X, double Y, double Angle, bool Thrust);
+public sealed record ShipState(int Id, int Color, double X, double Y, double Angle, bool Thrust, bool Brake);
 
-public sealed record InputMessage(bool Left, bool Right, bool Thrust);
+public sealed record InputMessage(bool Left, bool Right, bool Thrust, bool Brake);
 
 public static class Json
 {

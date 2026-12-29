@@ -4,6 +4,7 @@ const controls: Record<string, keyof Input> = {
   ArrowLeft: 'left', KeyA: 'left',
   ArrowRight: 'right', KeyD: 'right',
   ArrowUp: 'thrust', KeyW: 'thrust',
+  ArrowDown: 'brake', KeyS: 'brake',
 };
 
 /** Calls onChange each time the set of pressed controls changes. */
@@ -12,7 +13,7 @@ export function listenToKeyboard(onChange: (input: Input) => void): void {
   let last = '';
 
   const update = () => {
-    const input: Input = { left: false, right: false, thrust: false };
+    const input: Input = { left: false, right: false, thrust: false, brake: false };
     for (const key of held) input[controls[key]!] = true;
     const text = JSON.stringify(input);
     if (text === last) return;

@@ -97,6 +97,17 @@ export class Renderer {
       ctx.stroke();
     }
 
+    if (ship.brake) {
+      const length = 8 + 5 * Math.abs(Math.sin(now / 35));
+      ctx.strokeStyle = '#ff9f43';
+      ctx.beginPath();
+      for (const side of [-1, 1]) {
+        ctx.moveTo(14, 7 * side);
+        ctx.lineTo(14 + length, 9 * side);
+      }
+      ctx.stroke();
+    }
+
     ctx.strokeStyle = COLORS[ship.color % COLORS.length]!;
     ctx.beginPath();
     ctx.moveTo(20, 0);

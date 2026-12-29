@@ -28,6 +28,24 @@ public class WorldTests
     }
 
     [Fact]
+    public void Braking_slows_the_ship_to_a_standstill_and_never_reverses_it()
+    {
+        var ship = _world.AddShip()!;
+        (ship.VelocityX, ship.VelocityY) = (-300, 200); // Not the way the ship points.
+        ship.Input = new ShipInput(false, false, false, Brake: true);
+        var speed = double.MaxValue;
+        for (var i = 0; i < 120; i++)
+        {
+            _world.Step(Tick);
+            var now = Math.Sqrt(ship.VelocityX * ship.VelocityX + ship.VelocityY * ship.VelocityY);
+            Assert.True(now < speed || now == 0);
+            Assert.True(ship.VelocityX <= 0 && ship.VelocityY >= 0);
+            speed = now;
+        }
+        Assert.Equal(0, speed);
+    }
+
+    [Fact]
     public void Speed_never_exceeds_the_maximum()
     {
         var ship = _world.AddShip()!;

@@ -8,7 +8,7 @@ You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). `
 
 1. Double-click `start.cmd`, or run `dotnet run --project server`.
 2. Open http://localhost:3000 in two browser windows side by side.
-3. Click a window and fly: turn with ← → or A D, thrust with ↑ or W.
+3. Click a window and fly: turn with ← → or A D, thrust with ↑ or W, brake with ↓ or S.
 
 The dashed line marks where the world's edges meet. Only your own computer can reach the game for now.
 
