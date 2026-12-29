@@ -64,7 +64,7 @@ function picture(level: number, color: string): HTMLCanvasElement {
   return image;
 }
 
-export interface ShipLook { level: number; color: number; thrust: boolean; brake: boolean; shield: number; hit: boolean; ghost: boolean; protectedFor: number }
+export interface ShipLook { level: number; color: number; thrust: boolean; brake: boolean; shield: number; hit: boolean; protectedFor: number }
 
 /** Seconds, as in server/Game/Ship.cs. */
 const PROTECTED_SECONDS = 3;
@@ -76,20 +76,6 @@ export function drawShip(ctx: CanvasRenderingContext2D, look: ShipLook, now: num
   ctx.save();
   ctx.scale(design.scale, design.scale);
   ctx.imageSmoothingQuality = 'high';
-  if (look.ghost) {
-    // Pale and see-through: this ship isn't here yet.
-    ctx.globalAlpha = 0.55 + 0.15 * Math.sin(now / 130);
-    ctx.drawImage(picture(look.level, '#b9dcff'), -REACH, -REACH, REACH * 2, REACH * 2);
-    ctx.globalAlpha = 0.6;
-    ctx.strokeStyle = '#b9dcff';
-    ctx.lineWidth = 1.5;
-    ctx.setLineDash([5, 6]);
-    ctx.beginPath();
-    ctx.arc(0, 0, 37, now / 700, now / 700 + 2 * Math.PI);
-    ctx.stroke();
-    ctx.restore();
-    return;
-  }
   if (look.protectedFor > 0) {
     // A ring that runs out together with the protection.
     ctx.strokeStyle = color;
@@ -97,7 +83,7 @@ export function drawShip(ctx: CanvasRenderingContext2D, look: ShipLook, now: num
     ctx.beginPath();
     ctx.arc(0, 0, 37, 0, (2 * Math.PI * Math.min(look.protectedFor, PROTECTED_SECONDS)) / PROTECTED_SECONDS);
     ctx.stroke();
-    ctx.globalAlpha = 0.75 + 0.25 * Math.sin(now / 90);
+    ctx.globalAlpha = Math.sin(now / 80) > 0 ? 1 : 0.35;
   }
 
   ctx.globalCompositeOperation = 'lighter';

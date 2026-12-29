@@ -28,18 +28,16 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
     public const double Drag = 0.35;           // share of the speed lost per second, roughly
     public const double MaxSpeed = 520.0;      // units per second
 
-    // A destroyed ship first stays away for a moment, then shows its new place as a ghost, and then starts protected.
-    public const double RespawnSeconds = 3.0;  // the first two together
-    public const double GhostSeconds = 2.0;
-    public const double ProtectedSeconds = 3.0;
+    public const double RespawnSeconds = 2.0;    // until a destroyed ship is back in its base
+    public const double ProtectedSeconds = 3.0;  // after it has left the base again
 
     public const int Points = 250;             // score for destroying a ship
     public const double ShieldPerPowerUp = 50;
     public const double MaxShield = 100;
 
     public int Id { get; } = id;
-    /// <summary>Its team, which is also the half of the world where it starts and comes back: 0 is left and 1 is right.</summary>
-    public int Side { get; private set; } = side;
+    /// <summary>Its team: 0 has its base in the left half of the world, and 1 in the right half.</summary>
+    public int Side { get; set; } = side;
     public int Color { get; set; } = color;
     public int Level { get; private set; }
     public ShipClass Class => ShipClass.Levels[Level];
@@ -98,7 +96,7 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
     /// <summary>Seconds until a destroyed ship comes back.</summary>
     public double RespawnIn { get; private set; }
 
-    /// <summary>Seconds left during which the ship can't be hurt, right after coming back.</summary>
+    /// <summary>Seconds left during which a ship that came back can't be hurt. They only count outside the base.</summary>
     public double ProtectedFor { get; private set; }
 
     private readonly HashSet<int> _owned = [0];
@@ -125,7 +123,6 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
         if (Alive) return;
 
         RespawnIn = RespawnSeconds;
-        _healthOnReturn = null;
         Shield = 0;
         VelocityX = VelocityY = 0;
         JustDestroyed = true;
@@ -138,9 +135,6 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
     /// <summary>Set until the world has dealt with it.</summary>
     public bool JustDestroyed { get; set; }
 
-    /// <summary>Destroyed, but already waiting at the place where it will come back.</summary>
-    public bool Ghost { get; private set; }
-
     public bool Solid => Alive && ProtectedFor <= 0 && !InBase;
 
     /// <summary>Safe inside the home base of its own side.</summary>
@@ -148,45 +142,21 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
 
     public bool CanShop => Alive && InBase && VelocityX * VelocityX + VelocityY * VelocityY <= Shop.MaxSpeed * Shop.MaxSpeed;
 
-    /// <summary>Counts down while the ship is destroyed, and brings it back at the end.</summary>
-    /// <param name="findPlace">Called once, to choose where it comes back.</param>
-    public void WaitForRespawn(double seconds, Func<(double X, double Y)> findPlace)
+    /// <summary>Counts down while the ship is destroyed. Returns true when it is time to come back.</summary>
+    public bool WaitForRespawn(double seconds)
     {
-        RespawnIn -= seconds;
-        if (!Ghost && RespawnIn <= GhostSeconds)
-        {
-            (X, Y) = findPlace();
-            Angle = -Math.PI / 2;
-            Ghost = true;
-        }
-        if (RespawnIn > 0) return;
-
-        Ghost = false;
-        (Health, RespawnIn, ProtectedFor) = ((_healthOnReturn ?? 1) * MaxHealth, 0, ProtectedSeconds);
-        _healthOnReturn = null;
+        RespawnIn = Math.Max(0, RespawnIn - seconds);
+        if (RespawnIn > 0) return false;
+        Health = MaxHealth;
+        ProtectedFor = ProtectedSeconds;
+        return true;
     }
 
-    /// <summary>What share of its health a ship that changed team still has. Null after being destroyed: then it is as good as new.</summary>
-    private double? _healthOnReturn;
-
-    /// <summary>Changes team. The ship waits as a ghost in the other half, and keeps what it has, damage included.</summary>
-    public void ChangeSide(int side)
+    /// <summary>Puts the ship in its base, standing still.</summary>
+    public void PlaceInBase(double x, double y, double angle)
     {
-        if (side == Side || side is not (0 or 1)) return;
-        Side = side;
-        if (Alive)
-        {
-            _healthOnReturn = Health / MaxHealth;
-            Health = 0;
-            VelocityX = VelocityY = 0;
-            RespawnIn = GhostSeconds;
-        }
-        else if (Ghost)
-        {
-            // It was already waiting in the wrong half, so find a new place.
-            Ghost = false;
-            RespawnIn = GhostSeconds;
-        }
+        (X, Y, Angle, VelocityX, VelocityY) = (x, y, angle, 0, 0);
+        InBase = true;
     }
 
     /// <summary>Keeps a ship protected a little longer, so that it never turns solid inside something.</summary>
@@ -208,7 +178,7 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
 
     public void Step(double seconds, double worldWidth, double worldHeight)
     {
-        ProtectedFor = Math.Max(0, ProtectedFor - seconds);
+        if (!InBase) ProtectedFor = Math.Max(0, ProtectedFor - seconds);
 
         if (Input.Left) Angle -= TurnSpeed * seconds;
         if (Input.Right) Angle += TurnSpeed * seconds;

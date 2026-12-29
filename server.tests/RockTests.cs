@@ -97,30 +97,6 @@ public class RockTests
     }
 
     [Fact]
-    public void A_destroyed_ship_comes_back_somewhere_new_with_room_around_it()
-    {
-        var ship = _world.AddShip()!;
-        var other = _world.AddShip()!;
-        while (_world.Wave == 0) _world.Step(Tick);
-
-        var places = new HashSet<(double, double)>();
-        for (var i = 0; i < 5; i++)
-        {
-            // Damage does nothing until the ship is solid again.
-            while (!ship.Solid) _world.Step(Tick);
-            ship.TakeDamage(1000);
-            while (!ship.Ghost) _world.Step(Tick);
-            places.Add((ship.X, ship.Y));
-            foreach (var thing in _world.Rocks.Append<ITarget>(other))
-            {
-                var distance = Math.Sqrt(Math.Pow(WrapMath.Delta(thing.X, ship.X, 3200), 2) + Math.Pow(WrapMath.Delta(thing.Y, ship.Y, 1800), 2));
-                Assert.True(distance > 250, $"only {distance} away");
-            }
-        }
-        Assert.Equal(5, places.Count);
-    }
-
-    [Fact]
     public void The_game_starts_over_when_everyone_has_left()
     {
         var ship = _world.AddShip()!;

@@ -10,7 +10,7 @@ public class WorldTests
     [Fact]
     public void Thrust_moves_a_new_ship_upwards()
     {
-        var ship = _world.AddShip()!;
+        var ship = _world.AddShipInSpace();
         var (x, y) = (ship.X, ship.Y);
         ship.Input = new ShipInput(false, false, Thrust: true);
         for (var i = 0; i < 30; i++) _world.Step(Tick);
@@ -21,7 +21,7 @@ public class WorldTests
     [Fact]
     public void A_ship_keeps_drifting_after_thrust_stops_but_slows_down()
     {
-        var ship = _world.AddShip()!;
+        var ship = _world.AddShipInSpace();
         ship.VelocityX = 200;
         _world.Step(Tick);
         Assert.InRange(ship.VelocityX, 190, 199.99);
@@ -30,7 +30,7 @@ public class WorldTests
     [Fact]
     public void Braking_slows_the_ship_to_a_standstill_and_never_reverses_it()
     {
-        var ship = _world.AddShip()!;
+        var ship = _world.AddShipInSpace();
         (ship.VelocityX, ship.VelocityY) = (-300, 200); // Not the way the ship points.
         ship.Input = new ShipInput(false, false, false, Brake: true);
         var speed = double.MaxValue;
@@ -48,7 +48,7 @@ public class WorldTests
     [Fact]
     public void Speed_never_exceeds_the_maximum()
     {
-        var ship = _world.AddShip()!;
+        var ship = _world.AddShipInSpace();
         ship.Input = new ShipInput(false, false, Thrust: true);
         for (var i = 0; i < 600; i++)
         {
@@ -64,7 +64,7 @@ public class WorldTests
     [InlineData(1600, 1, 0, -300)]
     public void Crossing_an_edge_brings_the_ship_in_on_the_other_side(double x, double y, double vx, double vy)
     {
-        var ship = _world.AddShip()!;
+        var ship = _world.AddShipInSpace();
         (ship.X, ship.Y, ship.VelocityX, ship.VelocityY) = (x, y, vx, vy);
         _world.Step(Tick);
         Assert.InRange(ship.X, 0, 3199.999);
@@ -86,8 +86,8 @@ public class WorldTests
     [Fact]
     public void Two_ships_never_get_the_same_color()
     {
-        var a = _world.AddShip()!;
-        var b = _world.AddShip()!;
+        var a = _world.AddShipInSpace();
+        var b = _world.AddShipInSpace();
         Assert.False(_world.TrySetColor(b, a.Color));
         Assert.True(_world.TrySetColor(b, 5));
         Assert.True(_world.TrySetColor(b, 5)); // Keeping your own color is fine.
@@ -101,7 +101,7 @@ public class WorldTests
     [Fact]
     public void A_higher_level_has_more_health_and_switching_does_not_repair()
     {
-        var ship = _world.AddShip()!;
+        var ship = _world.AddShipInSpace();
         ship.TakeDamage(50);
         ship.SetLevel(2);
         Assert.Equal((100, 200), (ship.Health, ship.MaxHealth));

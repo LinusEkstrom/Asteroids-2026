@@ -11,8 +11,8 @@ public class HomeBaseTests
 
     public HomeBaseTests()
     {
-        _home = _world.AddShip()!;
-        _enemy = _world.AddShip()!;
+        _home = _world.AddShipInSpace();
+        _enemy = _world.AddShipInSpace();
         (_home.X, _home.Y) = (800, 900); // In the middle of its own base.
         (_enemy.X, _enemy.Y) = (800, 1300); // Points up, at the base.
         _world.Step(Tick);
@@ -123,5 +123,42 @@ public class HomeBaseTests
         Run(4);
         Assert.True(_home.Alive);
         Assert.Equal(2, _home.Level);
+    }
+
+    [Fact]
+    public void Everyone_starts_apart_in_their_own_base()
+    {
+        for (var seed = 0; seed < 20; seed++)
+        {
+            var world = new World(3200, 1800, new Random(seed));
+            for (var i = 0; i < World.MaxShips; i++) world.AddShip();
+            foreach (var ship in world.Ships)
+            {
+                Assert.True(ship.InBase && !ship.Solid);
+                Assert.True(world.Bases[ship.Side].Shelters(ship, 3200, 1800));
+                foreach (var other in world.Ships.Where(o => o != ship))
+                    Assert.True(Math.Sqrt(Math.Pow(ship.X - other.X, 2) + Math.Pow(ship.Y - other.Y, 2)) > 70);
+            }
+        }
+    }
+
+    [Fact]
+    public void A_destroyed_ship_comes_back_in_its_base_and_is_protected_for_a_moment_after_leaving()
+    {
+        (_enemy.X, _enemy.Y) = (1600, 100);
+        _enemy.TakeDamage(1000);
+        Run(Ship.RespawnSeconds - 0.1);
+        Assert.False(_enemy.Alive);
+        Run(0.2);
+        Assert.True(_enemy.Alive && _enemy.InBase && _enemy.CanShop);
+
+        Run(10); // Take all the time you need.
+        Assert.Equal(Ship.ProtectedSeconds, _enemy.ProtectedFor);
+        _enemy.Input = new ShipInput(false, false, Thrust: true);
+        while (_enemy.InBase) _world.Step(Tick);
+        Assert.False(_enemy.Solid);
+        _enemy.Input = default;
+        Run(Ship.ProtectedSeconds + 0.1);
+        Assert.True(_enemy.Solid);
     }
 }

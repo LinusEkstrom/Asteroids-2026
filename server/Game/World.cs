@@ -1,15 +1,13 @@
 namespace Asteroids.Server.Game;
 
 /// <summary>The game rules. Knows nothing about networking and is not thread-safe; GameHost does the locking.</summary>
-/// <param name="random">Decides where rocks and returning ships appear. Leave it out for a predictable world without rocks.</param>
+/// <param name="random">Decides where rocks appear. Leave it out for a predictable world without rocks.</param>
 public sealed class World(double width, double height, Random? random = null)
 {
     public const int MaxShips = 8;
     public const double WaveDelay = 3.0; // seconds
-    private const double SpawnRadius = 250; // Only used without random numbers.
-    private const double SafeDistance = 350; // Kept free around rocks and ships that appear.
+    private const double SafeDistance = 350; // Kept free around rocks that appear.
     private const int MaxRocksPerWave = 12;
-    private const double StartMargin = 0.2; // Share of a half that is kept free along each of its edges.
 
     private readonly List<Ship> _ships = [];
     private readonly List<Shot> _shots = [];
@@ -53,8 +51,8 @@ public sealed class World(double width, double height, Random? random = null)
     {
         var color = Enumerable.Range(0, MaxShips).First(c => _ships.All(s => s.Color != c));
         var ship = new Ship(_nextId++, color, side);
-        (ship.X, ship.Y) = StartingPlace(ship);
         _ships.Add(ship);
+        PlaceInBase(ship);
         return ship;
     }
 
@@ -151,7 +149,7 @@ public sealed class World(double width, double height, Random? random = null)
             else
             {
                 ship.InBase = false;
-                ship.WaitForRespawn(seconds, () => StartingPlace(ship));
+                if (ship.WaitForRespawn(seconds)) PlaceInBase(ship);
             }
         }
 
@@ -285,20 +283,20 @@ public sealed class World(double width, double height, Random? random = null)
     private Rock NewRock(Random random)
     {
         var size = RockSize.All[0];
-        var (x, y) = SafePlace(random, [.. _ships, .. Bases], (0, 0, Width, Height));
+        var (x, y) = SafePlace(random, [.. _ships, .. Bases]);
         var direction = random.NextDouble() * 2 * Math.PI;
         var speed = size.MinSpeed + random.NextDouble() * (size.MaxSpeed - size.MinSpeed);
         return new Rock(_nextRockId++, 0, x, y, Math.Cos(direction) * speed, Math.Sin(direction) * speed);
     }
 
-    /// <summary>A random place in the area that is far from the things to avoid, or the best of many tries when the world is crowded.</summary>
-    private (double X, double Y) SafePlace(Random random, IReadOnlyCollection<ITarget> avoid, (double X, double Y, double Width, double Height) area)
+    /// <summary>A random place far from the things to avoid, or the best of many tries when the world is crowded.</summary>
+    private (double X, double Y) SafePlace(Random random, IReadOnlyCollection<ITarget> avoid)
     {
         (double X, double Y) best = default;
         var most = double.MinValue;
         for (var tries = 0; tries < 200 && most < SafeDistance; tries++)
         {
-            var (x, y) = (area.X + random.NextDouble() * area.Width, area.Y + random.NextDouble() * area.Height);
+            var (x, y) = (random.NextDouble() * Width, random.NextDouble() * Height);
             var room = avoid.Where(t => t.Solid).Select(t => Room(t, x, y)).DefaultIfEmpty(double.MaxValue).Min();
             if (room > most) (best, most) = ((x, y), room);
         }
@@ -314,22 +312,26 @@ public sealed class World(double width, double height, Random? random = null)
         return Math.Sqrt(dx * dx + dy * dy) - target.Radius;
     }
 
-    /// <summary>
-    /// Ships start in the middle part of their own half, so the two sides are always well apart,
-    /// and as far as possible from other ships and rocks there.
-    /// </summary>
-    private (double X, double Y) StartingPlace(Ship ship)
+    /// <summary>Puts a ship near the edge of its base, pointing out, as far as possible from the others in there.</summary>
+    private void PlaceInBase(Ship ship)
     {
-        if (random is not null)
-        {
-            var half = Width / 2;
-            return SafePlace(random, [.. Targets().Where(t => t != ship)],
-                (half * (ship.Side + StartMargin), Height * StartMargin, half * (1 - 2 * StartMargin), Height * (1 - 2 * StartMargin)));
-        }
+        const int places = 12;
+        const double fromMiddle = HomeBase.Size - 38;
+        var home = Bases[ship.Side];
+        var others = _ships.Where(s => s != ship && s.Alive).ToList();
+        var first = random?.Next(places) ?? 0;
+        var best = Enumerable.Range(first, places)
+            .Select(i => i * 2 * Math.PI / places)
+            .Select(angle => (Angle: angle, X: home.X + Math.Cos(angle) * fromMiddle, Y: home.Y + Math.Sin(angle) * fromMiddle))
+            .MaxBy(place => others.Select(s => Room(s, place.X, place.Y)).DefaultIfEmpty(0).Min());
+        ship.PlaceInBase(best.X, best.Y, WrapMath.Delta(0, best.Angle, 2 * Math.PI));
+    }
 
-        // Without random numbers, the colors stand in a ring.
-        var direction = Math.PI + ship.Color * 5 * (2 * Math.PI / MaxShips);
-        return (WrapMath.Wrap(Width / 2 + Math.Cos(direction) * SpawnRadius, Width),
-                WrapMath.Wrap(Height / 2 + Math.Sin(direction) * SpawnRadius, Height));
+    /// <summary>Changes team. The ship moves to the other base and keeps what it has, damage included.</summary>
+    public void ChangeSide(Ship ship, int side)
+    {
+        if (side == ship.Side || side is not (0 or 1)) return;
+        ship.Side = side;
+        if (ship.Alive) PlaceInBase(ship);
     }
 }

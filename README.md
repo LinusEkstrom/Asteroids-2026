@@ -16,7 +16,7 @@ There are two teams, the Comets and the Meteors. New players join the smaller on
 
 Playing alone? Add computer ships to either team under "Game", and choose easy, moderate or hard. They make room when more players join.
 
-Each team has a home base in its half of the world. The house at the edge of your screen points to yours. Nothing can hurt you inside it, but you can't fire from there. Slow down and press B, or click the base, to buy weapons, a shield, repairs or a bigger ship. Bought ships are kept when you are destroyed.
+Each team has a home base in its half of the world. The house at the edge of your screen points to yours. You start there, and come back there when you are destroyed. Nothing can hurt you inside it, but you can't fire from there. Slow down and press B, or click the base, to buy weapons, a shield, repairs or a bigger ship. Bought ships are kept when you are destroyed.
 
 ## Play
 

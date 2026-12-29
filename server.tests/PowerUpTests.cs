@@ -12,8 +12,8 @@ public class PowerUpTests
 
     public PowerUpTests()
     {
-        _shooter = _world.AddShip()!;
-        _target = _world.AddShip()!;
+        _shooter = _world.AddShipInSpace();
+        _target = _world.AddShipInSpace();
         (_shooter.X, _shooter.Y) = (1000, 900); // Points up.
         (_target.X, _target.Y) = (2500, 900);
     }
@@ -69,7 +69,7 @@ public class PowerUpTests
     [Fact]
     public void A_laser_goes_through_one_ship_into_the_next_and_across_the_edge()
     {
-        var third = _world.AddShip(wantedSide: 1)!;
+        var third = _world.AddShipInSpace(1);
         (_shooter.X, _shooter.Y) = (1000, 100);
         (_target.X, _target.Y) = (1000, 20);
         (third.X, third.Y) = (1000, 1650);
@@ -159,28 +159,6 @@ public class PowerUpTests
         world.Rocks.First(r => r.Size == 0).TakeDamage(1000, ship);
         world.Step(Tick);
         Assert.Equal(RockSize.All[0].Points, ship.Score);
-    }
-
-    [Fact]
-    public void Ships_start_apart_in_the_middle_of_their_own_half()
-    {
-        for (var seed = 0; seed < 50; seed++)
-        {
-            var world = new World(3200, 1800, new Random(seed));
-            for (var i = 0; i < World.MaxShips; i++) world.AddShip();
-            foreach (var ship in world.Ships)
-            {
-                Assert.InRange(ship.X - ship.Side * 1600, 320, 1280);
-                Assert.InRange(ship.Y, 360, 1440);
-                foreach (var other in world.Ships.Where(o => o != ship))
-                {
-                    var distance = Math.Sqrt(Math.Pow(WrapMath.Delta(ship.X, other.X, 3200), 2) + Math.Pow(WrapMath.Delta(ship.Y, other.Y, 1800), 2));
-                    Assert.True(distance > (ship.Side == other.Side ? 250 : 600), $"seed {seed}: only {distance} apart");
-                }
-            }
-            Assert.Equal(4, world.Ships.Count(s => s.Side == 0));
-            Assert.NotEqual(world.Ships[0].Side, world.Ships[1].Side);
-        }
     }
 
     [Fact]

@@ -17,8 +17,6 @@ export interface ShipState {
   id: number; color: number; level: number; x: number; y: number; angle: number; thrust: boolean; brake: boolean;
   /** From 0 to maxHealth. A ship with no health left is destroyed until respawnIn, in seconds, has passed. */
   health: number; maxHealth: number; shield: number; respawnIn: number;
-  /** Destroyed, but already shown at the place where it will come back. */
-  ghost: boolean;
   /** Seconds left in which nothing can hit a ship that just came back. */
   protectedFor: number;
   score: number; coins: number;

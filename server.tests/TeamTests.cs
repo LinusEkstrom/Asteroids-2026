@@ -27,9 +27,9 @@ public class TeamTests
     [InlineData(Weapon.ClusterBomb)]
     public void Weapons_do_not_hurt_teammates_but_reach_the_opponent_behind(Weapon weapon)
     {
-        var shooter = _world.AddShip(0)!;
-        var friend = _world.AddShip(0)!;
-        var opponent = _world.AddShip(1)!;
+        var shooter = _world.AddShipInSpace(0);
+        var friend = _world.AddShipInSpace(0);
+        var opponent = _world.AddShipInSpace(1);
         (shooter.X, shooter.Y) = (1600, 900); // Points up.
         (friend.X, friend.Y) = (1600, 800);
         (opponent.X, opponent.Y) = (1600, 600);
@@ -45,8 +45,8 @@ public class TeamTests
     [Fact]
     public void Teammates_bounce_without_damage()
     {
-        var a = _world.AddShip(0)!;
-        var b = _world.AddShip(0)!;
+        var a = _world.AddShipInSpace(0);
+        var b = _world.AddShipInSpace(0);
         (a.X, a.Y, a.VelocityX) = (1500, 300, 400);
         (b.X, b.Y, b.VelocityX) = (1600, 300, -400);
         Run(0.5);
@@ -65,13 +65,11 @@ public class TeamTests
         ship.TakeDamage(80); // 50 goes to the shield.
         ship.AddShield();
         ship.AddAmmunition(Weapon.Heavy);
-        ship.ChangeSide(1);
-        ship.ChangeSide(7); // Doesn't exist.
+        world.ChangeSide(ship, 1);
+        world.ChangeSide(ship, 7); // Doesn't exist.
         world.Step(Tick);
-        Assert.True(ship.Ghost);
+        Assert.True(ship.Alive && ship.InBase);
         Assert.InRange(ship.X, 1600, 3200);
-        for (var i = 0; i < 130; i++) world.Step(Tick);
-        Assert.True(ship.Alive && ship.ProtectedFor > 0);
         Assert.Equal((70, 50, 80, 40), (ship.Health, ship.Shield, ship.Coins, ship.Ammunition[(int)Weapon.Heavy]));
         Assert.Equal((1, 0), (ship.Side, other.Score));
         Assert.Empty(world.Pickups);
@@ -80,9 +78,9 @@ public class TeamTests
     [Fact]
     public void A_ship_destroyed_after_changing_team_comes_back_as_good_as_new()
     {
-        var ship = _world.AddShip(0)!;
+        var ship = _world.AddShipInSpace(0);
         ship.TakeDamage(60);
-        ship.ChangeSide(1);
+        _world.ChangeSide(ship, 1);
         Run(6);
         Assert.Equal(40, ship.Health, 6);
         ship.TakeDamage(1000);

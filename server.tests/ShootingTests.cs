@@ -12,8 +12,8 @@ public class ShootingTests
 
     public ShootingTests()
     {
-        _shooter = _world.AddShip()!;
-        _target = _world.AddShip()!;
+        _shooter = _world.AddShipInSpace();
+        _target = _world.AddShipInSpace();
         Place(_shooter, 1000, 900);
         Place(_target, 1000, 1500); // Behind the shooter, who points up.
     }

@@ -75,8 +75,7 @@ export class Explosions {
 
   watch(ship: ShipState, now: number): void {
     const alive = ship.health > 0;
-    // A ship that changes team becomes a ghost at once, without being destroyed.
-    if (!alive && !ship.ghost && this.alive.get(ship.id)) {
+    if (!alive && this.alive.get(ship.id)) {
       const colors = ['#ffffff', '#ffd27a', '#ff8a3c', COLORS[ship.color % COLORS.length]!.value];
       this.start(ship.x, ship.y, now, { count: 46, size: 1, glow: 1, colors });
     }

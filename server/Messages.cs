@@ -19,7 +19,7 @@ public sealed record StateMessage(long Tick, int Wave, IReadOnlyList<int> Comput
 }
 
 public sealed record ShipState(int Id, int Color, int Level, double X, double Y, double Angle, bool Thrust, bool Brake,
-    double Health, double MaxHealth, double Shield, double RespawnIn, bool Ghost, double ProtectedFor,
+    double Health, double MaxHealth, double Shield, double RespawnIn, double ProtectedFor,
     int Score, int Coins, Weapon Weapon, IReadOnlyList<int> Ammunition,
     int Side, bool InBase, bool CanShop, IEnumerable<int> Owned, bool Computer);
 

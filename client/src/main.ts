@@ -55,11 +55,10 @@ function connect(): void {
 }
 
 function showNotice(own: ShipState): void {
-  if (own.ghost) notice.textContent = `You start here in ${Math.max(1, Math.ceil(own.respawnIn))}…`;
-  else if (own.health <= 0) notice.textContent = 'Your ship was destroyed';
+  if (own.health <= 0) notice.textContent = `Your ship was destroyed. Back in your base in ${Math.max(1, Math.ceil(own.respawnIn))}…`;
+  else if (own.canShop) notice.textContent = shop.isOpen ? '' : 'Safe in your base. Press B or click it to shop';
+  else if (own.inBase) notice.textContent = 'Slow down to shop';
   else if (own.protectedFor > 0) notice.textContent = `Nothing can hit you for ${Math.ceil(own.protectedFor)}…`;
-  else if (own.canShop && !shop.isOpen) notice.textContent = 'Press B or click your base to buy things';
-  else if (own.inBase && !own.canShop) notice.textContent = 'Slow down to buy things';
   else notice.textContent = '';
 }
 

@@ -11,8 +11,8 @@ public class CollisionTests
 
     public CollisionTests()
     {
-        _a = _world.AddShip()!;
-        _b = _world.AddShip()!;
+        _a = _world.AddShipInSpace();
+        _b = _world.AddShipInSpace();
     }
 
     private void Meet(double aX, double bX, double aSpeed, double bSpeed)
@@ -72,26 +72,6 @@ public class CollisionTests
         Assert.Equal((100, 20), (_a.Health, _a.Shield));
         _a.TakeDamage(30);
         Assert.Equal((90, 0), (_a.Health, _a.Shield));
-    }
-
-    [Fact]
-    public void A_destroyed_ship_waits_as_a_ghost_and_then_starts_protected()
-    {
-        _a.TakeDamage(1000);
-        Run(0.5);
-        Assert.False(_a.Alive || _a.Ghost);
-
-        Run(1);
-        Assert.True(_a.Ghost);
-        var place = (_a.X, _a.Y);
-        _a.Input = new ShipInput(false, false, Thrust: true);
-        Run(Ship.GhostSeconds - 0.6);
-        Assert.Equal(place, (_a.X, _a.Y)); // A ghost can't fly.
-
-        Run(0.2);
-        Assert.True(_a.Alive);
-        Assert.False(_a.Solid);
-        Assert.Equal(100, _a.Health);
     }
 
     [Fact]

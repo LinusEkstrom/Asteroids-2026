@@ -93,7 +93,7 @@ export class Renderer {
     }
     for (const ship of ships) {
       this.explosions.watch(ship, now);
-      if (ship.health <= 0 && !ship.ghost) continue;
+      if (ship.health <= 0) continue;
       const [x, y] = place(ship.x, ship.y);
       if (Math.abs(x) > view.width / 2 || Math.abs(y) > view.height / 2) {
         this.drawPointer(x, y, ship);

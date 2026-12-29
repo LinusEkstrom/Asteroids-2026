@@ -78,6 +78,7 @@ public class ComputerTests(ITestOutputHelper output)
                 var (health, alive) = (player.Health, true);
                 for (var i = 0; i < 90 / Tick; i++)
                 {
+                    if (player.InBase) (player.X, player.Y) = (1600, 900); // Or it would sit safely at home.
                     world.Step(Tick);
                     hits += Math.Max(0, health - player.Health);
                     health = player.Health;
@@ -90,8 +91,9 @@ public class ComputerTests(ITestOutputHelper output)
             return (hits, score);
         }).ToList();
         Assert.True(results[0].score > 0);
-        Assert.True(results[1].score > results[0].score && results[2].score > results[1].score);
-        Assert.True(results[2].hits > results[0].hits);
+        // Hard ones hunt ships more than rocks, so damage tells them apart better than points do.
+        Assert.True(results[1].hits > results[0].hits && results[2].hits > results[1].hits);
+        Assert.True(results[1].score > results[0].score && results[2].score > results[0].score);
     }
 
     [Theory]
