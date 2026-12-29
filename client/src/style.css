@@ -3,8 +3,7 @@ canvas { display: block; width: 100vw; height: 100vh; }
 p { position: fixed; left: 0; right: 0; margin: 0; text-align: center; color: #b8c4d6; font: 15px system-ui, sans-serif; pointer-events: none; }
 #status { top: 14px; }
 #help { bottom: 14px; }
-#health { top: 14px; left: 18px; text-align: left; }
-#health.low { color: #ff7f7f; }
+#news { top: 38%; font-size: 18px; color: #ffe38a; }
 #notice { top: 30%; font-size: 22px; }
 
 button { font: inherit; color: inherit; cursor: pointer; }
@@ -21,3 +20,26 @@ button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 #ships button { flex: 1; padding: 6px 0 8px; background: rgba(255, 255, 255, 0.05); border: 1px solid transparent; border-radius: 8px; }
 #ships button[aria-pressed='true'] { border-color: #fff; }
 #ships canvas { display: block; width: 84px; height: 84px; margin: 0 auto; }
+
+#panel { position: fixed; top: 10px; left: 10px; width: 200px; padding: 10px 14px 12px; box-sizing: border-box; color: #d7e0ee; font: 14px system-ui, sans-serif; background: rgba(14, 20, 38, 0.62); border: 1px solid rgba(140, 165, 215, 0.3); border-radius: 10px; }
+#panel[hidden] { display: none; }
+#panel.small { width: 150px; }
+#panel.small #panel-more { display: none; }
+#panel-toggle { position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; padding: 0; line-height: 1; background: none; border: 0; border-radius: 6px; }
+#panel-toggle:hover { background: rgba(255, 255, 255, 0.12); }
+#panel dl { display: grid; grid-template-columns: 1fr auto; gap: 5px 8px; margin: 0; }
+#panel #panel-main { padding-right: 24px; }
+#panel #panel-game { margin-top: 5px; padding-right: 24px; }
+#panel dt { color: #9fb0cc; }
+#panel dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+#panel dd.low { color: #ff7f7f; }
+#panel h2 { margin: 12px 0 5px; font-size: 12px; font-weight: 600; color: #9fb0cc; }
+#panel-weapons button { display: flex; gap: 8px; width: 100%; padding: 3px 6px; text-align: left; background: none; border: 1px solid transparent; border-radius: 6px; }
+#panel-weapons button[aria-pressed='true'] { border-color: #ffe38a; }
+#panel-weapons button:disabled { opacity: 0.4; cursor: default; }
+#panel-weapons b { margin-left: auto; font-variant-numeric: tabular-nums; }
+#panel-players { margin: 0; padding: 0; list-style: none; }
+#panel-players li { display: flex; align-items: center; gap: 8px; padding: 2px 0; }
+#panel-players li.own { font-weight: 600; }
+#panel-players i { width: 10px; height: 10px; border-radius: 50%; }
+#panel-players b { margin-left: auto; font-variant-numeric: tabular-nums; }

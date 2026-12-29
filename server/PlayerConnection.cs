@@ -58,6 +58,8 @@ public static class PlayerConnection
                 game.SetInput(player, new ShipInput(message.Left, message.Right, message.Thrust, message.Brake, message.Fire));
             else if (message?.Type == "settings")
                 game.SetLook(player, message.Color, message.Level);
+            else if (message is { Type: "weapon", Weapon: { } weapon })
+                game.SelectWeapon(player, (Weapon)weapon);
         }
     }
 

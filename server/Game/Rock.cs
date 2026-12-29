@@ -4,15 +4,25 @@ namespace Asteroids.Server.Game;
 /// <param name="ShipDamage">Health a ship loses by crashing into it.</param>
 /// <param name="MinSpeed">Slowest drift, in units per second.</param>
 /// <param name="MaxSpeed">Fastest drift, in units per second.</param>
-public sealed record RockSize(double Radius, int Hits, double ShipDamage, double MinSpeed, double MaxSpeed)
+/// <param name="Points">Score for breaking it.</param>
+/// <param name="CoinChance">How often it leaves a coin, from 0 to 1.</param>
+/// <param name="Coin25Chance">How often that coin is worth 25.</param>
+/// <param name="Coin5Chance">How often that coin is worth 5. The rest are worth 1.</param>
+/// <param name="PowerUpChance">How often it leaves a power-up.</param>
+public sealed record RockSize(double Radius, int Hits, double ShipDamage, double MinSpeed, double MaxSpeed, int Points,
+    double CoinChance, double Coin25Chance, double Coin5Chance, double PowerUpChance)
 {
     /// <summary>From huge to tiny. Each breaks into two of the next.</summary>
     public static readonly RockSize[] All =
     [
-        new(Radius: 60, Hits: 4, ShipDamage: 60, MinSpeed: 25, MaxSpeed: 60),
-        new(Radius: 35, Hits: 2, ShipDamage: 40, MinSpeed: 45, MaxSpeed: 100),
-        new(Radius: 18, Hits: 1, ShipDamage: 20, MinSpeed: 70, MaxSpeed: 140),
-        new(Radius: 9, Hits: 1, ShipDamage: 10, MinSpeed: 90, MaxSpeed: 180),
+        new(Radius: 60, Hits: 4, ShipDamage: 60, MinSpeed: 25, MaxSpeed: 60, Points: 20,
+            CoinChance: 1.0, Coin25Chance: 0.3, Coin5Chance: 0.5, PowerUpChance: 0.10),
+        new(Radius: 35, Hits: 2, ShipDamage: 40, MinSpeed: 45, MaxSpeed: 100, Points: 50,
+            CoinChance: 0.6, Coin25Chance: 0.1, Coin5Chance: 0.4, PowerUpChance: 0.06),
+        new(Radius: 18, Hits: 1, ShipDamage: 20, MinSpeed: 70, MaxSpeed: 140, Points: 100,
+            CoinChance: 0.4, Coin25Chance: 0.03, Coin5Chance: 0.27, PowerUpChance: 0.04),
+        new(Radius: 9, Hits: 1, ShipDamage: 10, MinSpeed: 90, MaxSpeed: 180, Points: 200,
+            CoinChance: 0.25, Coin25Chance: 0, Coin5Chance: 0.15, PowerUpChance: 0.02),
     ];
 }
 
@@ -33,7 +43,15 @@ public sealed class Rock(int id, int size, double x, double y, double velocityX,
     public bool Alive => Health > 0;
     public bool Solid => Alive;
 
-    public void TakeDamage(double amount) => Health -= amount;
+    /// <summary>Whose shot broke it, if it was a shot.</summary>
+    public Ship? BrokenBy { get; private set; }
+
+    public void TakeDamage(double amount, Ship? by = null)
+    {
+        if (!Alive) return;
+        Health -= amount;
+        if (!Alive) BrokenBy = by;
+    }
 
     public void Step(double seconds, double worldWidth, double worldHeight)
     {

@@ -1,9 +1,13 @@
 // The JSON messages. server/Messages.cs describes the same ones.
 
 export interface Welcome { type: 'welcome'; id: number; width: number; height: number; tickRate: number }
-export interface State { type: 'state'; tick: number; wave: number; ships: ShipState[]; shots: ShotState[]; rocks: RockState[] }
+export interface State { type: 'state'; tick: number; wave: number; ships: ShipState[]; shots: ShotState[]; beams: BeamState[]; rocks: RockState[]; pickups: PickupState[] }
 /** vx and vy are units per second, and age is in seconds. */
-export interface ShotState { color: number; x: number; y: number; vx: number; vy: number; age: number }
+export interface ShotState { kind: number; color: number; x: number; y: number; vx: number; vy: number; age: number }
+/** A laser beam. x and y are where it starts. */
+export interface BeamState { color: number; x: number; y: number; angle: number; length: number; age: number }
+/** kind counts as PICKUPS in pickups.ts does, and value is what a coin is worth. */
+export interface PickupState { id: number; kind: number; value: number; x: number; y: number; vx: number; vy: number; age: number }
 /** size goes from 0, huge, to 3, tiny. */
 export interface RockState { id: number; size: number; x: number; y: number; vx: number; vy: number; age: number; health: number }
 export interface ShipState {
@@ -14,6 +18,9 @@ export interface ShipState {
   ghost: boolean;
   /** Seconds left in which nothing can hit a ship that just came back. */
   protectedFor: number;
+  score: number; coins: number;
+  /** From 0, the basic gun, to 4. ammunition has what is left for each, but the basic gun never runs out. */
+  weapon: number; ammunition: number[];
 }
 export interface Input { left: boolean; right: boolean; thrust: boolean; brake: boolean; fire: boolean }
 /** Sent as { type: 'settings' }. null leaves the choice to the server, which also refuses a color that is taken. */

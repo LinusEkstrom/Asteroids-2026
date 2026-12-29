@@ -1,17 +1,34 @@
 namespace Asteroids.Server.Game;
 
-/// <summary>A shot in flight. It keeps its speed and direction until it hits something or burns out.</summary>
-public sealed class Shot(Ship owner, double x, double y, double velocityX, double velocityY)
+/// <summary>A cluster bomb bursts into fragments.</summary>
+public enum ShotKind { Basic, Heavy, Bomb, Fragment }
+
+/// <param name="Speed">Units per second, on top of the speed of whatever fired it.</param>
+/// <param name="Lifetime">Seconds until it burns out.</param>
+public sealed record ShotClass(double Speed, double Lifetime, double Damage, double Radius)
 {
-    public const double Speed = 750.0;       // units per second, on top of the ship's own speed
-    public const double Lifetime = 1.0;      // seconds
+    private static readonly ShotClass[] All =
+    [
+        new(Speed: 750, Lifetime: 1.0, Damage: Shot.Damage, Radius: 4),
+        new(Speed: 750, Lifetime: 1.0, Damage: 3 * Shot.Damage, Radius: 6),
+        new(Speed: 380, Lifetime: 1.1, Damage: 2 * Shot.Damage, Radius: 9),
+        new(Speed: 420, Lifetime: 0.6, Damage: Shot.Damage, Radius: 4),
+    ];
+
+    public static ShotClass Of(ShotKind kind) => All[(int)kind];
+}
+
+/// <summary>A shot in flight. It keeps its speed and direction until it hits something or burns out.</summary>
+public sealed class Shot(Ship owner, double x, double y, double velocityX, double velocityY, ShotKind kind = ShotKind.Basic)
+{
+    /// <summary>Damage of an ordinary shot. Rocks count their strength in these.</summary>
     public const double Damage = 10.0;
-    public const double Radius = 4.0;
-    public const double ReloadSeconds = 0.2;
 
     public Ship Owner { get; } = owner;
     /// <summary>Kept here so that a shot doesn't change when its owner picks another color.</summary>
     public int Color { get; } = owner.Color;
+    public ShotKind Kind { get; } = kind;
+    public ShotClass Class => ShotClass.Of(Kind);
     public double X { get; private set; } = x;
     public double Y { get; private set; } = y;
     public double VelocityX { get; } = velocityX;
@@ -23,21 +40,48 @@ public sealed class Shot(Ship owner, double x, double y, double velocityX, doubl
     {
         var (moveX, moveY) = (VelocityX * seconds, VelocityY * seconds);
         ITarget? hit = null;
-        var first = double.MaxValue;
+        var first = 1.0;
         foreach (var target in targets)
         {
             if (target == Owner || !target.Solid) continue;
             // Check the whole path of this tick, because a fast shot could otherwise jump past its target.
             var along = Collisions.FirstTouch(
                 WrapMath.Delta(X, target.X, worldWidth), WrapMath.Delta(Y, target.Y, worldHeight),
-                moveX, moveY, target.Radius + Radius);
-            if (along is { } distance && distance < first) (hit, first) = (target, distance);
+                moveX, moveY, target.Radius + Class.Radius);
+            if (along is { } distance && (hit is null || distance < first)) (hit, first) = (target, distance);
         }
 
-        X = WrapMath.Wrap(X + moveX, worldWidth);
-        Y = WrapMath.Wrap(Y + moveY, worldHeight);
+        // Stop where it hit, so that a bomb bursts outside its target.
+        X = WrapMath.Wrap(X + moveX * first, worldWidth);
+        Y = WrapMath.Wrap(Y + moveY * first, worldHeight);
         Age += seconds;
-        hit?.TakeDamage(Damage);
-        return hit is null && Age < Lifetime;
+        hit?.TakeDamage(Class.Damage, Owner);
+        return hit is null && Age < Class.Lifetime;
     }
+
+    /// <summary>What is left when it is gone: fragments in all directions from a bomb, and otherwise nothing.</summary>
+    public IEnumerable<Shot> Burst()
+    {
+        const int fragments = 12;
+        if (Kind != ShotKind.Bomb) yield break;
+        for (var i = 0; i < fragments; i++)
+        {
+            var angle = i * 2 * Math.PI / fragments;
+            var speed = ShotClass.Of(ShotKind.Fragment).Speed;
+            yield return new Shot(Owner, X, Y, Math.Cos(angle) * speed, Math.Sin(angle) * speed, ShotKind.Fragment);
+        }
+    }
+}
+
+/// <summary>A laser beam. It hits everything in its way at once, and is only kept so that players see it.</summary>
+public sealed class Beam(int color, double x, double y, double angle, double length)
+{
+    public const double Lifetime = 0.2;
+
+    public int Color { get; } = color;
+    public double X { get; } = x;
+    public double Y { get; } = y;
+    public double Angle { get; } = angle;
+    public double Length { get; } = length;
+    public double Age { get; set; }
 }

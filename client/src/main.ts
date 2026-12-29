@@ -1,12 +1,12 @@
 import { StateBuffer } from './interpolation.ts';
 import { listenToKeyboard } from './keyboard.ts';
+import { Panel } from './panel.ts';
 import type { Input, Settings, ShipState, State, Welcome } from './protocol.ts';
 import { Renderer } from './render.ts';
 import { savedSettings, SettingsPanel } from './settings.ts';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
 const status = document.querySelector<HTMLElement>('#status')!;
-const health = document.querySelector<HTMLElement>('#health')!;
 const notice = document.querySelector<HTMLElement>('#notice')!;
 
 let socket: WebSocket | null = null;
@@ -29,11 +29,11 @@ function connect(): void {
       sendInput();
     } else {
       game?.buffer.add(message, performance.now());
-      const players = message.ships.length === 1 ? '1 player' : `${message.ships.length} players`;
-      status.textContent = message.wave === 0 ? `${players} · Rocks are coming` : `${players} · Wave ${message.wave}`;
+      status.textContent = message.wave === 0 ? 'Rocks are coming' : `Wave ${message.wave}`;
       const own = message.ships.find((s) => s.id === game?.id);
       if (own) {
-        showCondition(own);
+        showNotice(own);
+        panel.update(message.ships, own, message.wave);
         settingsPanel.update(message.ships, own);
       }
     }
@@ -42,15 +42,14 @@ function connect(): void {
   ws.onclose = (event) => {
     if (game) wasPlaying = true;
     game = null;
+    panel.hide();
     notice.textContent = '';
     status.textContent = event.reason === 'full' ? 'The game is full. Trying again…' : 'Lost the server. Trying again…';
     setTimeout(connect, 1500);
   };
 }
 
-function showCondition(own: ShipState): void {
-  health.textContent = `Health ${Math.ceil(own.health)} of ${own.maxHealth}${own.shield > 0 ? ` · Shield ${Math.ceil(own.shield)}` : ''}`;
-  health.classList.toggle('low', own.health <= own.maxHealth * 0.3);
+function showNotice(own: ShipState): void {
   if (own.ghost) notice.textContent = `You start here in ${Math.max(1, Math.ceil(own.respawnIn))}…`;
   else if (own.health <= 0) notice.textContent = 'Your ship was destroyed';
   else if (own.protectedFor > 0) notice.textContent = `Nothing can hit you for ${Math.ceil(own.protectedFor)}…`;
@@ -61,16 +60,21 @@ function sendInput(): void {
   if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'input', ...input }));
 }
 
+function selectWeapon(weapon: number): void {
+  if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'weapon', weapon }));
+}
+
 function sendSettings(settings: Settings): void {
   if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'settings', ...settings }));
 }
 
 const settingsPanel = new SettingsPanel(sendSettings);
+const panel = new Panel(selectWeapon);
 
 listenToKeyboard((changed) => {
   input = changed;
   sendInput();
-});
+}, selectWeapon, () => panel.toggle());
 
 function frame(now: number): void {
   if (game) game.renderer.draw(game.buffer.at(now), game.id, now);

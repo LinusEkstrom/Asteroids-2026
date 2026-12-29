@@ -53,6 +53,11 @@ public sealed class GameHost(ILogger<GameHost> logger) : BackgroundService
         lock (_lock) player.Ship.Input = input;
     }
 
+    public void SelectWeapon(Player player, Weapon weapon)
+    {
+        lock (_lock) player.Ship.SelectWeapon(weapon);
+    }
+
     public void SetLook(Player player, int? color, int? level)
     {
         lock (_lock)
@@ -87,15 +92,20 @@ public sealed class GameHost(ILogger<GameHost> logger) : BackgroundService
         _world.Step(1.0 / TickRate);
         if (_world.Tick % TicksPerState != 0 || _players.Count == 0) return;
 
-        var state = Json.Write(new StateMessage(_world.Tick, _world.Wave, _world.Ships
-            .Select(s => new ShipState(s.Id, s.Color, s.Level, Math.Round(s.X, 2), Math.Round(s.Y, 2), Math.Round(s.Angle, 4), s.Input.Thrust,
-                s.Input.Brake && (s.VelocityX != 0 || s.VelocityY != 0),
-                Math.Round(s.Health, 1), s.MaxHealth, Math.Round(s.Shield, 1), Math.Round(s.RespawnIn, 2), s.Ghost, Math.Round(s.ProtectedFor, 2)))
-            .ToList(), _world.Shots
-            .Select(s => new ShotState(s.Color, Math.Round(s.X, 2), Math.Round(s.Y, 2), Math.Round(s.VelocityX, 1), Math.Round(s.VelocityY, 1), Math.Round(s.Age, 3)))
-            .ToList(), _world.Rocks
-            .Select(r => new RockState(r.Id, r.Size, Math.Round(r.X, 1), Math.Round(r.Y, 1), Math.Round(r.VelocityX, 1), Math.Round(r.VelocityY, 1), Math.Round(r.Age, 3), r.Health))
-            .ToList()));
+        var state = Json.Write(Describe(_world));
         foreach (var player in _players) player.Outbox.Writer.TryWrite(state);
     }
+
+    private static StateMessage Describe(World world) => new(world.Tick, world.Wave,
+        [.. world.Ships.Select(s => new ShipState(s.Id, s.Color, s.Level, Math.Round(s.X, 2), Math.Round(s.Y, 2), Math.Round(s.Angle, 4),
+            s.Input.Thrust, s.Input.Brake && (s.VelocityX != 0 || s.VelocityY != 0),
+            Math.Round(s.Health, 1), s.MaxHealth, Math.Round(s.Shield, 1), Math.Round(s.RespawnIn, 2), s.Ghost, Math.Round(s.ProtectedFor, 2),
+            s.Score, s.Coins, s.Weapon, s.Ammunition))],
+        [.. world.Shots.Select(s => new ShotState(s.Kind, s.Color, Math.Round(s.X, 2), Math.Round(s.Y, 2),
+            Math.Round(s.VelocityX, 1), Math.Round(s.VelocityY, 1), Math.Round(s.Age, 3)))],
+        [.. world.Beams.Select(b => new BeamState(b.Color, Math.Round(b.X, 2), Math.Round(b.Y, 2), Math.Round(b.Angle, 4), b.Length, Math.Round(b.Age, 3)))],
+        [.. world.Rocks.Select(r => new RockState(r.Id, r.Size, Math.Round(r.X, 1), Math.Round(r.Y, 1),
+            Math.Round(r.VelocityX, 1), Math.Round(r.VelocityY, 1), Math.Round(r.Age, 3), r.Health))],
+        [.. world.Pickups.Select(p => new PickupState(p.Id, p.Kind, p.Value, Math.Round(p.X, 1), Math.Round(p.Y, 1),
+            Math.Round(p.VelocityX, 1), Math.Round(p.VelocityY, 1), Math.Round(p.Age, 3)))]);
 }

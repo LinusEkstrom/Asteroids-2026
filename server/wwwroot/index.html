@@ -5,13 +5,24 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Asteroids</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M16 3 26 28 16 23 6 28Z' fill='none' stroke='%237fdbff' stroke-width='3'/></svg>" />
-    <script type="module" crossorigin src="/assets/index-DtfutPJy.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-DI77sY8A.css">
+    <script type="module" crossorigin src="/assets/index-CD8SdCyU.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-sLXO1Puo.css">
   </head>
   <body>
     <canvas id="game"></canvas>
     <p id="status" role="status">Connecting…</p>
-    <p id="health"></p>
+    <section id="panel" aria-label="Your stats" hidden>
+      <button id="panel-toggle" type="button" aria-controls="panel-more"></button>
+      <dl id="panel-main"></dl>
+      <div id="panel-more">
+        <dl id="panel-game"></dl>
+        <h2>Weapons</h2>
+        <div id="panel-weapons"></div>
+        <h2>Players</h2>
+        <ol id="panel-players"></ol>
+      </div>
+    </section>
+    <p id="news" role="status"></p>
     <p id="notice" role="status"></p>
     <button id="settings-button" type="button" aria-expanded="false" aria-controls="settings">Your ship</button>
     <section id="settings" aria-label="Your ship" hidden>
@@ -20,6 +31,6 @@
       <h2>Ship</h2>
       <div id="ships"></div>
     </section>
-    <p id="help">Turn with ← → or A D. Thrust with ↑ or W. Brake with ↓ or S. Fire with space.</p>
+    <p id="help">Turn with ← → or A D. Thrust with ↑ or W. Brake with ↓ or S. Fire with space. Weapons 1 to 5. Panel P.</p>
   </body>
 </html>

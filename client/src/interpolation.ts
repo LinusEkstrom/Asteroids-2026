@@ -1,11 +1,11 @@
-import type { RockState, ShipState, ShotState, State } from './protocol.ts';
+import type { BeamState, PickupState, RockState, ShipState, ShotState, State } from './protocol.ts';
 import { delta, wrap } from './wrap.ts';
 
 /** How far behind the server we draw, so that there is normally a newer state to move towards. */
 const DELAY_MS = 75;
 
 /** Everything that moves, at one moment. */
-export interface Scene { ships: ShipState[]; shots: ShotState[]; rocks: RockState[] }
+export interface Scene { ships: ShipState[]; shots: ShotState[]; beams: BeamState[]; rocks: RockState[]; pickups: PickupState[] }
 
 /** Turns 20 state messages a second into smooth movement. */
 export class StateBuffer {
@@ -24,7 +24,8 @@ export class StateBuffer {
     this.clockOffset = this.clockOffset === null || offset > this.clockOffset
       ? offset
       : this.clockOffset + (offset - this.clockOffset) * 0.02;
-    this.states.push({ time, ships: state.ships, shots: state.shots, rocks: state.rocks });
+    const { ships, shots, beams, rocks, pickups } = state;
+    this.states.push({ time, ships, shots, beams, rocks, pickups });
     if (this.states.length > 20) this.states.shift();
   }
 
@@ -32,14 +33,14 @@ export class StateBuffer {
   at(now: number): Scene {
     const time = now + (this.clockOffset ?? 0) - DELAY_MS;
     const next = this.states.findIndex((s) => s.time > time);
-    if (next === -1) return this.states.at(-1) ?? { ships: [], shots: [], rocks: [] };
+    if (next === -1) return this.states.at(-1) ?? { ships: [], shots: [], beams: [], rocks: [], pickups: [] };
     const to = this.states[next]!;
     const from = this.states[next - 1];
     if (!from) return to;
 
     const t = (time - from.time) / (to.time - from.time);
     const { width, height } = this.world;
-    // Shots and rocks move in straight lines, so go back along their path, but not to before they existed.
+    // Shots, rocks and pickups move in straight lines, so go back along their path, but not to before they existed.
     const seconds = (to.time - time) / 1000;
     const rewind = <T extends { x: number; y: number; vx: number; vy: number; age: number }>(things: T[]): T[] =>
       things.filter((o) => o.age >= seconds).map((o) => ({
@@ -58,6 +59,9 @@ export class StateBuffer {
         angle: a.angle + delta(a.angle, b.angle, 2 * Math.PI) * t,
       };
     });
-    return { ships, shots: rewind(to.shots), rocks: rewind(to.rocks) };
+    return {
+      ships, shots: rewind(to.shots), rocks: rewind(to.rocks), pickups: rewind(to.pickups),
+      beams: to.beams.filter((b) => b.age >= seconds).map((b) => ({ ...b, age: b.age - seconds })),
+    };
   }
 }

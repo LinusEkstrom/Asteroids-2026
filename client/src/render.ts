@@ -1,5 +1,6 @@
-import { drawShot, Explosions } from './effects.ts';
+import { drawBeam, drawShot, Explosions } from './effects.ts';
 import type { Scene } from './interpolation.ts';
+import { drawPickup } from './pickups.ts';
 import type { ShipState } from './protocol.ts';
 import { drawRock, ROCK_RADIUS } from './rocks.ts';
 import { COLORS, drawShip } from './ships.ts';
@@ -25,7 +26,7 @@ export class Renderer {
     this.space = new Space(world);
   }
 
-  draw({ ships, shots, rocks }: Scene, ownId: number, now: number): void {
+  draw({ ships, shots, beams, rocks, pickups }: Scene, ownId: number, now: number): void {
     const own = ships.find((s) => s.id === ownId);
     if (!own) return;
     const { ctx, canvas, world } = this;
@@ -60,6 +61,18 @@ export class Renderer {
       ctx.save();
       ctx.translate(x, y);
       drawRock(ctx, rock, now, hit);
+      ctx.restore();
+    }
+    for (const pickup of pickups) {
+      ctx.save();
+      ctx.translate(...place(pickup.x, pickup.y));
+      drawPickup(ctx, pickup, now);
+      ctx.restore();
+    }
+    for (const beam of beams) {
+      ctx.save();
+      ctx.translate(...place(beam.x, beam.y));
+      drawBeam(ctx, beam);
       ctx.restore();
     }
     for (const shot of shots) {

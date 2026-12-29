@@ -1,4 +1,4 @@
-import type { RockState, ShipState, ShotState } from './protocol.ts';
+import type { BeamState, RockState, ShipState, ShotState } from './protocol.ts';
 import { ROCK_RADIUS } from './rocks.ts';
 import { COLORS } from './ships.ts';
 
@@ -7,11 +7,52 @@ interface Explosion { x: number; y: number; start: number; size: number; glow: n
 
 const EXPLOSION_MS = 900;
 
-/** Draws a shot at (0, 0) of ctx as a streak of light. */
+/** Size of a shot by its kind: basic, heavy, bomb and fragment. */
+const SHOT_SIZE = [1, 1.8, 1, 0.8];
+/** Seconds that a beam is seen, as in server/Game/Shot.cs. */
+const BEAM_LIFETIME = 0.2;
+
+/** Draws a laser beam from (0, 0) of ctx. It fades quickly. */
+export function drawBeam(ctx: CanvasRenderingContext2D, beam: BeamState): void {
+  const left = Math.max(0, 1 - beam.age / BEAM_LIFETIME);
+  const color = COLORS[beam.color % COLORS.length]!.value;
+  ctx.rotate(beam.angle);
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.lineCap = 'round';
+  for (const [width, alpha, line] of [[18, 0.2, color], [8, 0.6, color], [3, 1, '#ffffff']] as const) {
+    ctx.globalAlpha = alpha * left;
+    ctx.strokeStyle = line;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(beam.length, 0);
+    ctx.stroke();
+  }
+}
+
+function drawBomb(ctx: CanvasRenderingContext2D, color: string, age: number): void {
+  ctx.fillStyle = '#20263a';
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.arc(0, 0, 9, 0, 2 * Math.PI);
+  ctx.fill();
+  ctx.stroke();
+  // The light blinks faster and faster.
+  ctx.fillStyle = Math.sin(age * age * 40) > 0 ? '#ffffff' : '#ff4040';
+  ctx.beginPath();
+  ctx.arc(0, 0, 3.5, 0, 2 * Math.PI);
+  ctx.fill();
+}
+
+/** Draws a shot at (0, 0) of ctx, as a streak of light unless it is a bomb. */
 export function drawShot(ctx: CanvasRenderingContext2D, shot: ShotState): void {
   const color = COLORS[shot.color % COLORS.length]!.value;
+  if (shot.kind === 2) return drawBomb(ctx, color, shot.age);
+  const size = SHOT_SIZE[shot.kind] ?? 1;
   ctx.save();
   ctx.rotate(Math.atan2(shot.vy, shot.vx));
+  ctx.scale(size, size);
   ctx.globalCompositeOperation = 'lighter';
   ctx.lineCap = 'round';
   for (const [width, alpha, line] of [[10, 0.18, color], [5, 0.6, color], [2, 1, '#ffffff']] as const) {

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { StateBuffer } from '../src/interpolation.ts';
+import { news } from '../src/panel.ts';
 import { delta, wrap } from '../src/wrap.ts';
 
 const cases = JSON.parse(readFileSync(new URL('../../testcases/wrap.json', import.meta.url), 'utf8'));
@@ -18,20 +19,30 @@ test('delta matches the shared examples', () => {
 
 test('a ship crossing an edge moves the short way between two states', () => {
   const buffer = new StateBuffer({ width: 3200, height: 1800, tickRate: 60 });
-  const ship = { id: 1, color: 0, level: 0, maxHealth: 100, y: 900, angle: 0, thrust: false, brake: false, health: 100, shield: 0, respawnIn: 0, ghost: false, protectedFor: 0 };
-  buffer.add({ type: 'state', tick: 60, ships: [{ ...ship, x: 3190 }], shots: [], rocks: [], wave: 0 }, 1000);
-  buffer.add({ type: 'state', tick: 63, ships: [{ ...ship, x: 20 }], shots: [], rocks: [], wave: 0 }, 1050);
+  const ship = { id: 1, color: 0, level: 0, maxHealth: 100, y: 900, angle: 0, thrust: false, brake: false, health: 100, shield: 0, respawnIn: 0, ghost: false, protectedFor: 0, score: 0, coins: 0, weapon: 0, ammunition: [0, 0, 0, 0, 0] };
+  buffer.add({ type: 'state', tick: 60, ships: [{ ...ship, x: 3190 }], shots: [], beams: [], pickups: [], rocks: [], wave: 0 }, 1000);
+  buffer.add({ type: 'state', tick: 63, ships: [{ ...ship, x: 20 }], shots: [], beams: [], pickups: [], rocks: [], wave: 0 }, 1050);
   // Drawn 75 ms late: at 1100 ms we are halfway between the two.
   close(buffer.at(1100).ships[0]!.x, 5);
 });
 
 test('a shot is drawn along its path, and not before it was fired', () => {
   const buffer = new StateBuffer({ width: 3200, height: 1800, tickRate: 60 });
-  const shot = { color: 0, y: 900, vx: 1000, vy: 0 };
-  buffer.add({ type: 'state', tick: 60, ships: [], shots: [], rocks: [], wave: 0 }, 1000);
-  buffer.add({ type: 'state', tick: 63, ships: [], shots: [{ ...shot, x: 10, age: 0.04 }, { ...shot, x: 500, age: 0.01 }], rocks: [], wave: 0 }, 1050);
+  const shot = { kind: 0, color: 0, y: 900, vx: 1000, vy: 0 };
+  buffer.add({ type: 'state', tick: 60, ships: [], shots: [], beams: [], pickups: [], rocks: [], wave: 0 }, 1000);
+  buffer.add({ type: 'state', tick: 63, ships: [], shots: [{ ...shot, x: 10, age: 0.04 }, { ...shot, x: 500, age: 0.01 }], beams: [], pickups: [], rocks: [], wave: 0 }, 1050);
   // Halfway between the states is 25 ms before the second one. Only the first shot existed then.
   const { shots } = buffer.at(1100);
   assert.equal(shots.length, 1);
   close(shots[0]!.x, 3185);
+});
+
+test('collecting something is announced, but losing it is not', () => {
+  const ship = { id: 1, color: 0, level: 0, x: 0, y: 0, maxHealth: 100, angle: 0, thrust: false, brake: false, health: 100, shield: 0, respawnIn: 0, ghost: false, protectedFor: 0, score: 0, coins: 3, weapon: 0, ammunition: [0, 0, 0, 0, 0] };
+  assert.equal(news(ship, ship), null);
+  assert.equal(news(ship, { ...ship, coins: 28 }), '+25 coins');
+  assert.equal(news(ship, { ...ship, coins: 4 }), '+1 coin');
+  assert.equal(news(ship, { ...ship, ammunition: [0, 0, 15, 0, 0] }), 'Short laser. Press 3 to use it');
+  assert.equal(news({ ...ship, shield: 50, ammunition: [0, 9, 0, 0, 0] }, { ...ship, coins: 1 }), null);
+  assert.equal(news({ ...ship, health: 0 }, ship), null);
 });

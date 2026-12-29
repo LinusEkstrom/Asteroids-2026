@@ -6,15 +6,19 @@ public sealed class World(double width, double height, Random? random = null)
 {
     public const int MaxShips = 8;
     public const double WaveDelay = 3.0; // seconds
-    private const double SpawnRadius = 250;
+    private const double SpawnRadius = 250; // Only used without random numbers.
     private const double SafeDistance = 350; // Kept free around rocks and ships that appear.
     private const int MaxRocksPerWave = 12;
+    private const double StartMargin = 0.2; // Share of a half that is kept free along each of its edges.
 
     private readonly List<Ship> _ships = [];
     private readonly List<Shot> _shots = [];
+    private readonly List<Beam> _beams = [];
     private readonly List<Rock> _rocks = [];
+    private readonly List<Pickup> _pickups = [];
     private int _nextId = 1;
     private int _nextRockId = 1;
+    private int _nextPickupId = 1;
     private double _untilWave = WaveDelay;
 
     public double Width { get; } = width;
@@ -22,18 +26,20 @@ public sealed class World(double width, double height, Random? random = null)
     public long Tick { get; private set; }
     public IReadOnlyList<Ship> Ships => _ships;
     public IReadOnlyList<Shot> Shots => _shots;
+    public IReadOnlyList<Beam> Beams => _beams;
     public IReadOnlyList<Rock> Rocks => _rocks;
+    public IReadOnlyList<Pickup> Pickups => _pickups;
     public int Wave { get; private set; }
 
-    /// <summary>Adds a ship near the middle of the world, or returns null when the game is full.</summary>
+    /// <summary>Adds a ship in the half of the world with the fewest ships, or returns null when the game is full.</summary>
     public Ship? AddShip()
     {
         if (_ships.Count >= MaxShips) return null;
 
-        // The lowest free colour also decides the starting place, so ships never start on the same spot.
         var color = Enumerable.Range(0, MaxShips).First(c => _ships.All(s => s.Color != c));
-        var (x, y) = StartingPlace(color);
-        var ship = new Ship(_nextId++, color) { X = x, Y = y };
+        var side = _ships.Count(s => s.Side == 0) <= _ships.Count(s => s.Side == 1) ? 0 : 1;
+        var ship = new Ship(_nextId++, color) { Side = side };
+        (ship.X, ship.Y) = StartingPlace(ship);
         _ships.Add(ship);
         return ship;
     }
@@ -62,7 +68,7 @@ public sealed class World(double width, double height, Random? random = null)
             }
             else
             {
-                ship.WaitForRespawn(seconds, () => random is null ? StartingPlace(ship.Color) : SafePlace(random, Targets()));
+                ship.WaitForRespawn(seconds, () => StartingPlace(ship));
             }
         }
 
@@ -76,14 +82,83 @@ public sealed class World(double width, double height, Random? random = null)
             foreach (var ship in _ships) Collisions.Bounce(ship, rock, Width, Height);
         }
 
-        var targets = Targets();
-        _shots.RemoveAll(shot => !shot.Step(seconds, targets, Width, Height));
+        MoveShots(seconds);
         foreach (var ship in _ships)
         {
-            if (ship.TryFire(seconds, Width, Height) is { } shot) _shots.Add(shot);
+            if (ship.TryFire(seconds) is { } weapon) Fire(ship, WeaponClass.Of(weapon));
         }
 
+        MovePickups(seconds);
+        foreach (var ship in _ships.Where(s => s.JustDestroyed))
+        {
+            ship.JustDestroyed = false;
+            DropCoins(ship);
+        }
         if (random is not null) UpdateRocks(random, seconds);
+    }
+
+    private void MoveShots(double seconds)
+    {
+        foreach (var beam in _beams) beam.Age += seconds;
+        _beams.RemoveAll(beam => beam.Age >= Beam.Lifetime);
+
+        var targets = Targets();
+        var gone = _shots.Where(shot => !shot.Step(seconds, targets, Width, Height)).ToHashSet();
+        _shots.RemoveAll(gone.Contains);
+        foreach (var shot in gone) _shots.AddRange(shot.Burst());
+    }
+
+    private void Fire(Ship ship, WeaponClass weapon)
+    {
+        var (dirX, dirY) = (Math.Cos(ship.Angle), Math.Sin(ship.Angle));
+        var nose = ship.Radius + 6;
+        var x = WrapMath.Wrap(ship.X + dirX * nose, Width);
+        var y = WrapMath.Wrap(ship.Y + dirY * nose, Height);
+
+        if (weapon.Shot is { } kind)
+        {
+            var speed = ShotClass.Of(kind).Speed;
+            _shots.Add(new Shot(ship, x, y, ship.VelocityX + dirX * speed, ship.VelocityY + dirY * speed, kind));
+            return;
+        }
+
+        // A laser goes straight through, so everything along it is hit.
+        _beams.Add(new Beam(ship.Color, x, y, ship.Angle, weapon.BeamLength));
+        foreach (var target in Targets())
+        {
+            if (target == ship || !target.Solid) continue;
+            if (Collisions.FirstTouch(WrapMath.Delta(x, target.X, Width), WrapMath.Delta(y, target.Y, Height),
+                    dirX * weapon.BeamLength, dirY * weapon.BeamLength, target.Radius + 2) is not null)
+                target.TakeDamage(weapon.BeamDamage, ship);
+        }
+    }
+
+    private void MovePickups(double seconds)
+    {
+        foreach (var pickup in _pickups) pickup.Step(seconds, Width, Height);
+        _pickups.RemoveAll(pickup =>
+        {
+            if (pickup.Age >= Pickup.Lifetime) return true;
+            var finder = _ships.FirstOrDefault(s => s.Alive && Room(s, pickup.X, pickup.Y) < Pickup.Radius);
+            if (finder is null) return false;
+            pickup.GiveTo(finder);
+            return true;
+        });
+    }
+
+    /// <summary>A destroyed ship loses half its coins, in at most eight pieces that anyone can take.</summary>
+    private void DropCoins(Ship ship)
+    {
+        const int maxPieces = 8;
+        var left = ship.Coins / 2;
+        ship.Coins -= left;
+        for (var piece = 0; left > 0; piece++)
+        {
+            var value = piece == maxPieces - 1 ? left : left >= 25 ? 25 : left >= 5 ? 5 : 1;
+            left -= value;
+            var angle = piece * 2 * Math.PI / maxPieces;
+            _pickups.Add(new Pickup(_nextPickupId++, PickupKind.Coin, value, ship.X, ship.Y, Math.Cos(angle) * 40, Math.Sin(angle) * 40));
+        }
     }
 
     private void UpdateRocks(Random random, double seconds)
@@ -92,6 +167,7 @@ public sealed class World(double width, double height, Random? random = null)
         {
             // Nobody is playing, so the next player starts from the beginning.
             _rocks.Clear();
+            _pickups.Clear();
             Wave = 0;
             _untilWave = WaveDelay;
             return;
@@ -99,7 +175,16 @@ public sealed class World(double width, double height, Random? random = null)
 
         var broken = _rocks.Where(r => !r.Alive).ToList();
         _rocks.RemoveAll(r => !r.Alive);
-        foreach (var rock in broken) _rocks.AddRange(rock.Split(() => _nextRockId++, random, Width, Height));
+        foreach (var rock in broken)
+        {
+            _rocks.AddRange(rock.Split(() => _nextRockId++, random, Width, Height));
+            if (rock.BrokenBy is { } ship) ship.Score += rock.Class.Points;
+            foreach (var (kind, value) in Pickup.Drops(rock.Class, random))
+            {
+                var angle = random.NextDouble() * 2 * Math.PI;
+                _pickups.Add(new Pickup(_nextPickupId++, kind, value, rock.X, rock.Y, Math.Cos(angle) * 20, Math.Sin(angle) * 20));
+            }
+        }
 
         if (_rocks.Count > 0) return;
         _untilWave -= seconds;
@@ -113,20 +198,20 @@ public sealed class World(double width, double height, Random? random = null)
     private Rock NewRock(Random random)
     {
         var size = RockSize.All[0];
-        var (x, y) = SafePlace(random, _ships);
+        var (x, y) = SafePlace(random, _ships, (0, 0, Width, Height));
         var direction = random.NextDouble() * 2 * Math.PI;
         var speed = size.MinSpeed + random.NextDouble() * (size.MaxSpeed - size.MinSpeed);
         return new Rock(_nextRockId++, 0, x, y, Math.Cos(direction) * speed, Math.Sin(direction) * speed);
     }
 
-    /// <summary>A random place far from the things to avoid, or the best of many tries when the world is crowded.</summary>
-    private (double X, double Y) SafePlace(Random random, IReadOnlyCollection<ITarget> avoid)
+    /// <summary>A random place in the area that is far from the things to avoid, or the best of many tries when the world is crowded.</summary>
+    private (double X, double Y) SafePlace(Random random, IReadOnlyCollection<ITarget> avoid, (double X, double Y, double Width, double Height) area)
     {
         (double X, double Y) best = default;
         var most = double.MinValue;
         for (var tries = 0; tries < 200 && most < SafeDistance; tries++)
         {
-            var (x, y) = (random.NextDouble() * Width, random.NextDouble() * Height);
+            var (x, y) = (area.X + random.NextDouble() * area.Width, area.Y + random.NextDouble() * area.Height);
             var room = avoid.Where(t => t.Solid).Select(t => Room(t, x, y)).DefaultIfEmpty(double.MaxValue).Min();
             if (room > most) (best, most) = ((x, y), room);
         }
@@ -142,9 +227,21 @@ public sealed class World(double width, double height, Random? random = null)
         return Math.Sqrt(dx * dx + dy * dy) - target.Radius;
     }
 
-    private (double X, double Y) StartingPlace(int color)
+    /// <summary>
+    /// Ships start in the middle part of their own half, so the two sides are always well apart,
+    /// and as far as possible from other ships and rocks there.
+    /// </summary>
+    private (double X, double Y) StartingPlace(Ship ship)
     {
-        var direction = Math.PI + color * 5 * (2 * Math.PI / MaxShips);
+        if (random is not null)
+        {
+            var half = Width / 2;
+            return SafePlace(random, [.. Targets().Where(t => t != ship)],
+                (half * (ship.Side + StartMargin), Height * StartMargin, half * (1 - 2 * StartMargin), Height * (1 - 2 * StartMargin)));
+        }
+
+        // Without random numbers, the colors stand in a ring.
+        var direction = Math.PI + ship.Color * 5 * (2 * Math.PI / MaxShips);
         return (WrapMath.Wrap(Width / 2 + Math.Cos(direction) * SpawnRadius, Width),
                 WrapMath.Wrap(Height / 2 + Math.Sin(direction) * SpawnRadius, Height));
     }

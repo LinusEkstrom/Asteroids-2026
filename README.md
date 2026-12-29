@@ -1,6 +1,16 @@
 # Asteroids-2026
 
-A multiplayer Asteroids game for the browser with a C# server. So far: up to 8 ships flying in one wrapping world. Ships that collide bounce off each other and lose health, more the harder they hit. Pick your color and one of three ships (the tougher it is, the bigger and slower) under "Your ship". Shots cost 10 health each. Rocks arrive in waves and split into smaller ones when they break. No coins or power-ups yet.
+A multiplayer Asteroids game for the browser with a C# server. So far: up to 8 ships flying in one wrapping world. Ships that collide bounce off each other and lose health, more the harder they hit. Pick your color and one of three ships (the tougher it is, the bigger and slower) under "Your ship". Shots cost 10 health each. Rocks arrive in waves and split into smaller ones when they break. Breaking rocks and destroying ships gives points, and rocks can leave coins and power-ups: fly over them to take them. A destroyed ship loses half its coins and its extra weapons.
+
+| Key | Weapon | One power-up holds |
+| --- | --- | --- |
+| 1 | Basic gun | Never runs out |
+| 2 | Heavy shots, three times the damage | 40 shots |
+| 3 | Short laser, goes through everything in its way | 15 beams |
+| 4 | Long laser, reaches further and hurts more | 10 beams |
+| 5 | Cluster bomb, bursts into 12 fragments | 3 bombs |
+
+Other power-ups give you a shield or repair your ship. P or a click makes the stats panel smaller. There is nothing to buy with the coins yet.
 
 ## Play
 
@@ -8,9 +18,17 @@ You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). `
 
 1. Double-click `start.cmd`, or run `dotnet run --project server`.
 2. Open http://localhost:3000 in two browser windows side by side.
-3. Click a window and fly: turn with ← → or A D, thrust with ↑ or W, brake with ↓ or S, fire with space.
+3. Click a window and fly: turn with ← → or A D, thrust with ↑ or W, brake with ↓ or S, fire with space, and choose a weapon with 1 to 5.
 
-The world has no edges: fly far enough in one direction and you come back to where you started. Only your own computer can reach the game for now.
+The world has no edges: fly far enough in one direction and you come back to where you started. With `start.cmd`, only your own computer can reach the game.
+
+### Play with others at home
+
+1. Double-click `start-wifi.cmd` instead, or run `dotnet run --project server -- --wifi`.
+2. If Windows Firewall asks, allow private networks only.
+3. The window shows an address such as `http://192.168.1.20:3000`. Others on the same Wi-Fi open it in their browser.
+
+Anyone on that network can join, so only use it on a network you trust. If the other computer can't connect, check that both are on the same Wi-Fi (not a guest network), that Windows has your Wi-Fi set to Private network, and that Asteroids.Server is allowed for private networks in Windows Firewall.
 
 ## Change it
 
@@ -22,7 +40,7 @@ The world has no edges: fly far enough in one direction and you come back to whe
 | `client/` | The browser part: drawing, keyboard, smoothing |
 | `testcases/` | Examples that the C# and TypeScript wrapping code must both pass |
 
-Speed, turning and drag are constants at the top of `server/Game/Ship.cs`. Rock sizes are in `server/Game/Rock.cs`, and bounce and crash damage in `server/Game/Collisions.cs`.
+Speed, turning and drag are constants at the top of `server/Game/Ship.cs`. Weapons are in `server/Game/Weapon.cs`, rock sizes, points and how often they leave something in `server/Game/Rock.cs`, and bounce and crash damage in `server/Game/Collisions.cs`.
 
 The browser part needs [Node.js](https://nodejs.org) 22.18 or later, but only when you change it:
 

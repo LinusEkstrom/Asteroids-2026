@@ -33,7 +33,13 @@ public sealed class Ship(int id, int color) : ITarget
     public const double GhostSeconds = 2.0;
     public const double ProtectedSeconds = 3.0;
 
+    public const int Points = 250;             // score for destroying a ship
+    public const double ShieldPerPowerUp = 50;
+    public const double MaxShield = 100;
+
     public int Id { get; } = id;
+    /// <summary>The half of the world where it starts and comes back: 0 is left and 1 is right.</summary>
+    public int Side { get; init; }
     public int Color { get; set; } = color;
     public int Level { get; private set; }
     public ShipClass Class => ShipClass.Levels[Level];
@@ -64,8 +70,28 @@ public sealed class Ship(int id, int color) : ITarget
 
     public double Health { get; private set; } = ShipClass.Levels[0].Health;
 
-    /// <summary>Takes damage before the ship does. Nothing hands out shields yet; power-ups will.</summary>
+    /// <summary>Takes damage before the ship does. Comes from power-ups.</summary>
     public double Shield { get; set; }
+
+    /// <summary>Only goes up, and decides who did best. Coins are for spending.</summary>
+    public int Score { get; set; }
+    public int Coins { get; set; }
+
+    public Weapon Weapon { get; private set; }
+
+    /// <summary>What is left for each weapon. The basic gun, the first one, never runs out.</summary>
+    public IReadOnlyList<int> Ammunition => _ammunition;
+    private readonly int[] _ammunition = new int[WeaponClass.Count];
+
+    /// <summary>Switches weapon, unless that one is empty.</summary>
+    public void SelectWeapon(Weapon weapon)
+    {
+        if (weapon == Weapon.Basic || (Enum.IsDefined(weapon) && _ammunition[(int)weapon] > 0)) Weapon = weapon;
+    }
+
+    public void AddAmmunition(Weapon weapon) => _ammunition[(int)weapon] += WeaponClass.Of(weapon).Ammunition;
+    public void AddShield() => Shield = Math.Min(MaxShield, Shield + ShieldPerPowerUp);
+    public void Repair() => Health = MaxHealth;
 
     public bool Alive => Health > 0;
 
@@ -84,7 +110,7 @@ public sealed class Ship(int id, int color) : ITarget
         Health = share * MaxHealth;
     }
 
-    public void TakeDamage(double amount)
+    public void TakeDamage(double amount, Ship? by = null)
     {
         if (!Alive || ProtectedFor > 0) return;
 
@@ -95,7 +121,15 @@ public sealed class Ship(int id, int color) : ITarget
 
         RespawnIn = RespawnSeconds;
         VelocityX = VelocityY = 0;
+        JustDestroyed = true;
+        // The extra weapons are lost with the ship.
+        Array.Clear(_ammunition);
+        Weapon = Weapon.Basic;
+        if (by is not null && by != this) by.Score += Points;
     }
+
+    /// <summary>Set until the world has dealt with it.</summary>
+    public bool JustDestroyed { get; set; }
 
     /// <summary>Destroyed, but already waiting at the place where it will come back.</summary>
     public bool Ghost { get; private set; }
@@ -122,20 +156,18 @@ public sealed class Ship(int id, int color) : ITarget
     /// <summary>Keeps a ship protected a little longer, so that it never turns solid inside something.</summary>
     public void ExtendProtection(double seconds) => ProtectedFor = Math.Max(ProtectedFor, seconds);
 
-    /// <summary>Returns a new shot if the ship is firing and has reloaded.</summary>
-    public Shot? TryFire(double seconds, double worldWidth, double worldHeight)
+    /// <summary>Returns the weapon that goes off now, or null if the ship isn't firing or hasn't reloaded.</summary>
+    public Weapon? TryFire(double seconds)
     {
         _reload = Math.Max(0, _reload - seconds);
         var fires = Alive && _reload < 1e-9 && (_wantsToFire || Input.Fire);
         if (fires || !Alive) _wantsToFire = false;
         if (!fires) return null;
 
-        _reload = Shot.ReloadSeconds;
-        var (x, y) = (Math.Cos(Angle), Math.Sin(Angle));
-        var nose = Class.Radius + 6;
-        return new Shot(this,
-            WrapMath.Wrap(X + x * nose, worldWidth), WrapMath.Wrap(Y + y * nose, worldHeight),
-            VelocityX + x * Shot.Speed, VelocityY + y * Shot.Speed);
+        var fired = Weapon;
+        _reload = WeaponClass.Of(fired).ReloadSeconds;
+        if (fired != Weapon.Basic && --_ammunition[(int)fired] == 0) Weapon = Weapon.Basic;
+        return fired;
     }
 
     public void Step(double seconds, double worldWidth, double worldHeight)

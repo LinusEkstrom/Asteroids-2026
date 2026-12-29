@@ -62,7 +62,7 @@ public class ShootingTests
     {
         _shooter.Input = Fire;
         _shooter.Input = default;
-        Run(Shot.Lifetime + 0.1);
+        Run(ShotClass.Of(ShotKind.Basic).Lifetime + 0.1);
         Assert.Empty(_world.Shots);
         Assert.Equal(100, _target.Health);
     }
