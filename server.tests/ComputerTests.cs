@@ -112,4 +112,35 @@ public class ComputerTests(ITestOutputHelper output)
         Run(world, 25);
         Assert.Equal((100, 5), (computer.Health, computer.Coins));
     }
+
+    [Theory]
+    [InlineData(Difficulty.Easy)]
+    [InlineData(Difficulty.Moderate)]
+    [InlineData(Difficulty.Hard)]
+    public void Computers_on_different_teams_fight_when_they_meet(Difficulty difficulty)
+    {
+        var longest = 0.0;
+        for (var seed = 0; seed < 4; seed++)
+        {
+            var world = new World(3200, 1800, new Random(seed));
+            world.SetDifficulty(difficulty);
+            world.SetComputers(0, 1);
+            world.SetComputers(1, 1);
+            world.AddShip(0);
+            var pair = world.Ships.Where(world.IsComputer).ToList();
+            var quiet = 0.0; // Seconds side by side without a shot at each other.
+            for (var i = 0; i < 180 / Tick; i++)
+            {
+                world.Step(Tick);
+                var dx = WrapMath.Delta(pair[0].X, pair[1].X, world.Width);
+                var dy = WrapMath.Delta(pair[0].Y, pair[1].Y, world.Height);
+                var near = pair.All(s => s.Alive) && dx * dx + dy * dy < 300 * 300;
+                bool ShootsAt(Ship ship, double x, double y) =>
+                    ship.Input.Fire && Math.Abs(WrapMath.Delta(ship.Angle, Math.Atan2(y, x), 2 * Math.PI)) < 0.5;
+                quiet = near && !ShootsAt(pair[0], dx, dy) && !ShootsAt(pair[1], -dx, -dy) ? quiet + Tick : 0;
+                longest = Math.Max(longest, quiet);
+            }
+        }
+        Assert.True(longest < 7, $"{longest:0.0} seconds without a shot");
+    }
 }

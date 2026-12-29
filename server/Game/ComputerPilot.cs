@@ -26,6 +26,9 @@ public sealed record PilotSkill(double Reaction, double AimError, double Trigger
 public sealed class ComputerPilot(Ship ship, Random random)
 {
     private const double KeepDistance = 260;
+    private const double Threat = 380;           // An opponent this near is always the target.
+    private const double TooClose = 120;
+    private const double RoomToTurn = 240;
     private const double DodgeAhead = 0.9;       // seconds
     private const double ShoppingPause = 20;     // seconds
 
@@ -37,6 +40,7 @@ public sealed class ComputerPilot(Ship ship, Random random)
     private double _aimError;
     private bool _mayFire;
     private bool _wantsShip;
+    private bool _makingRoom;
 
     public void Steer(World world, double seconds)
     {
@@ -75,14 +79,24 @@ public sealed class ComputerPilot(Ship ship, Random random)
 
         var opponent = world.Ships.Where(s => s.Side != Ship.Side && s.Alive && !s.InBase).MinBy(s => Distance(world, s.X, s.Y));
         var rock = world.Rocks.Where(r => r.Alive).MinBy(r => Distance(world, r.X, r.Y));
-        var near = opponent is not null && Distance(world, opponent.X, opponent.Y) < skill.Sight;
-        ITarget? target = near && _wantsShip || rock is null ? opponent : rock;
+        var opponentAway = opponent is null ? double.MaxValue : Distance(world, opponent.X, opponent.Y);
+        var threatened = opponentAway < Threat;
+        ITarget? target = threatened || opponentAway < skill.Sight && _wantsShip || rock is null ? opponent : rock;
 
         if (Dodge(world, target) is { } dodge) return dodge;
 
         var pickup = world.Pickups.Where(p => p.Age < Pickup.Lifetime - 3).MinBy(p => Distance(world, p.X, p.Y));
-        if (pickup is not null && Distance(world, pickup.X, pickup.Y) < 420)
+        if (pickup is not null && Distance(world, pickup.X, pickup.Y) < (threatened ? 150 : 420))
             return FlyTowards(world, pickup.X, pickup.Y, Math.Min(skill.Speed, 60 + Distance(world, pickup.X, pickup.Y)));
+
+        // Two ships that end up side by side would only turn around each other, so fly off a bit and come back shooting.
+        _makingRoom = opponentAway < (_makingRoom ? RoomToTurn : TooClose);
+        if (_makingRoom)
+        {
+            var (dx, dy) = Towards(world, opponent!.X, opponent.Y);
+            var sideways = Math.Atan2(-dy, -dx) + 0.6;
+            return FlyTowards(world, Ship.X + Math.Cos(sideways) * 200, Ship.Y + Math.Sin(sideways) * 200, skill.Speed) with { Fire = _mayFire && Hits(world, opponent) };
+        }
 
         return target is null ? new ShipInput(false, false, false, Brake: true) : Attack(world, skill, target);
     }
@@ -113,6 +127,13 @@ public sealed class ComputerPilot(Ship ship, Random random)
             Thrust: Math.Abs(off) < 0.4 && (Ship.InBase || !close && closing < skill.Speed),
             Brake: !Ship.InBase && close && closing > 20,
             Fire: _mayFire && target.Solid && distance < reach && Math.Abs(off) < 0.12 + target.Radius / Math.Max(distance, 1));
+    }
+
+    /// <summary>Whether the ship points at the target right now.</summary>
+    private bool Hits(World world, ITarget target)
+    {
+        var (dx, dy) = Towards(world, target.X, target.Y);
+        return target.Solid && Math.Abs(TurnTo(Math.Atan2(dy, dx))) < 0.12 + target.Radius / Math.Max(Math.Sqrt(dx * dx + dy * dy), 1);
     }
 
     private void ChooseWeapon(PilotSkill skill, double distance)
@@ -154,7 +175,7 @@ public sealed class ComputerPilot(Ship ship, Random random)
             Check(rock.X, rock.Y, rock.VelocityX, rock.VelocityY, rock.Radius);
         }
         foreach (var other in world.Ships)
-            if (other != Ship && other.Solid) Check(other.X, other.Y, other.VelocityX, other.VelocityY, other.Radius);
+            if (other != Ship && other.Solid && (other != target || Distance(world, other.X, other.Y) < TooClose)) Check(other.X, other.Y, other.VelocityX, other.VelocityY, other.Radius);
         foreach (var home in world.Bases)
             if (home.Side != Ship.Side) Check(home.X, home.Y, 0, 0, home.Radius);
 
