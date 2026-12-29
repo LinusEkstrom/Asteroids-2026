@@ -8,34 +8,31 @@ export function relationTo(side: number, ownSide: number): Relation {
 }
 
 /**
- * Shows whether another ship is on our team, with a shape and a word as well as the color of its team:
- * a triangle over teammates, and the corners of a square around opponents. Shields and protection are round.
+ * Shows whether another ship is on our team, with a small shape and a word as well as the color of its team:
+ * a triangle over teammates and a diamond over opponents. Faint, so that it doesn't draw attention from the ship.
  */
 export function drawMark(ctx: CanvasRenderingContext2D, relation: Relation, side: number, reach: number): void {
   ctx.save();
-  ctx.fillStyle = ctx.strokeStyle = TEAMS[side]!.color;
+  ctx.globalAlpha = 0.75;
+  ctx.fillStyle = TEAMS[side]!.color;
+  ctx.translate(0, -reach - 4);
+  ctx.beginPath();
   if (relation === 'teammate') {
-    ctx.beginPath();
-    ctx.moveTo(0, -reach + 3);
-    ctx.lineTo(-10, -reach - 12);
-    ctx.lineTo(10, -reach - 12);
-    ctx.fill();
+    ctx.moveTo(0, 5);
+    ctx.lineTo(-7, -5);
+    ctx.lineTo(7, -5);
   } else {
-    ctx.lineWidth = 3;
-    ctx.lineCap = ctx.lineJoin = 'round';
-    ctx.beginPath();
-    for (const [h, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) {
-      ctx.moveTo(h * reach, v * (reach - 12));
-      ctx.lineTo(h * reach, v * reach);
-      ctx.lineTo(h * (reach - 12), v * reach);
-    }
-    ctx.stroke();
+    ctx.moveTo(0, 7);
+    ctx.lineTo(-6, 0);
+    ctx.lineTo(0, -7);
+    ctx.lineTo(6, 0);
   }
-  ctx.font = '600 12px system-ui, sans-serif';
+  ctx.fill();
+  ctx.font = '500 11px system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.shadowColor = '#000';
   ctx.shadowBlur = 4;
-  ctx.fillText(relation === 'teammate' ? 'Teammate' : 'Opponent', 0, reach + 17);
+  ctx.fillText(relation === 'teammate' ? 'Teammate' : 'Opponent', 0, 2 * reach + 17);
   ctx.restore();
 }
 
@@ -45,12 +42,8 @@ export function markIcon(relation: Relation): SVGElement {
   const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
   svg.setAttribute('viewBox', '0 0 14 14');
   svg.setAttribute('aria-hidden', 'true');
-  path.setAttribute('d', relation === 'teammate' ? 'M1 2h12L7 12z' : 'M1 5V1h4M9 1h4v4M13 9v4H9M5 13H1V9');
-  path.setAttribute(relation === 'teammate' ? 'fill' : 'stroke', 'currentColor');
-  if (relation === 'opponent') {
-    path.setAttribute('fill', 'none');
-    path.setAttribute('stroke-width', '2');
-  }
+  path.setAttribute('d', relation === 'teammate' ? 'M1 2h12L7 12z' : 'M7 0l6 7-6 7-6-7z');
+  path.setAttribute('fill', 'currentColor');
   svg.append(path);
   return svg;
 }
