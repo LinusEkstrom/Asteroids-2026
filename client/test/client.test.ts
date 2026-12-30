@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { levelGain, whyNoSkill } from '../src/heroes.ts';
+import { droneNews, dronesOf } from '../src/drones.ts';
 import { StateBuffer } from '../src/interpolation.ts';
 import { fly, type Flight } from '../src/flight.ts';
 import { OwnShip } from '../src/own-ship.ts';
@@ -35,6 +36,8 @@ import { delta, wrap } from '../src/wrap.ts';
 
 const cases = JSON.parse(readFileSync(new URL('../../testcases/wrap.json', import.meta.url), 'utf8'));
 const close = (actual: number, expected: number) => assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} is not ${expected}`);
+
+const NO_DRONES = { installed: false, waiting: 0, nextIn: 0, most: 5, price: 15, flying: [] };
 
 test('wrap matches the shared examples', () => {
   for (const c of cases.wrap) close(wrap(c.value, c.size), c.expected);
@@ -119,7 +122,7 @@ test('movement is smooth again right after the server has paused', () => {
 
 test('the gun of a base is drawn as late as its shots, and turns the short way', () => {
   const buffer = new StateBuffer({ width: 3200, height: 1800, tickRate: 60 });
-  const state = (tick: number, angle: number) => ({ tick, bases: [{ gun: { angle } }], ships: [], shots: [], beams: [], pickups: [], monsters: [], rocks: [] }) as unknown as State;
+  const state = (tick: number, angle: number) => ({ tick, bases: [{ gun: { angle }, drones: NO_DRONES }], ships: [], shots: [], beams: [], pickups: [], monsters: [], rocks: [] }) as unknown as State;
   buffer.add(state(60, 3.1), 1000);
   buffer.add(state(63, -3.1), 1050);
   close(delta(buffer.at(1100).guns[0]!, Math.PI, 2 * Math.PI), 0);
@@ -223,10 +226,37 @@ test('every window shape is filled and shows equally much of the world', () => {
   }
 });
 
+test('missing drones cost less than the system, and as many are bought as the coins are enough for', () => {
+  const own = { coins: 200 } as unknown as Parameters<typeof refusal>[1];
+  const home = (drones: object) => ({ drones: { ...NO_DRONES, ...drones } }) as unknown as NonNullable<Parameters<typeof refusal>[3]>;
+  const item = ITEMS.findIndex((i) => i.name === 'Drone defense');
+  const prices = ITEMS.map(() => 150);
+  const flying = (count: number) => Array.from({ length: count }, (_, id) => ({ id, x: 0, y: 0, angle: 0, health: 30, maxHealth: 30 }));
+  assert.equal(priceOf(item, own, prices, home({})), 150);
+  assert.equal(refusal(item, own, 150, null), 'Too late');
+  const lost = home({ installed: true, flying: flying(2) });
+  assert.equal(priceOf(item, own, prices, lost), 45);
+  assert.equal(priceOf(item, { ...own, coins: 35 }, prices, lost), 30);
+  assert.equal(priceOf(item, { ...own, coins: 5 }, prices, lost), 15);
+  assert.equal(refusal(item, { ...own, coins: 5 }, 15, lost), 'Too few coins');
+  assert.equal(refusal(item, own, 15, home({ installed: true, waiting: 2, nextIn: 6.3, flying: flying(3) })), 'Next in 7 s');
+  assert.equal(refusal(item, own, 15, home({ installed: true, flying: flying(5) })), 'All flying');
+});
+
+test('drones are told about when they are bought and when all are lost', () => {
+  const state = (own: object, other: object = {}) => ({ match: { number: 1, phase: 1, baseSales: true }, bases: [{ drones: { ...NO_DRONES, ...own } }, { drones: { ...NO_DRONES, ...other } }] }) as unknown as State;
+  assert.match(droneNews(state({}), state({ installed: true, waiting: 5 }), 0)!, /^Your base has drone defense/);
+  assert.match(droneNews(state({}), state({ installed: true, waiting: 5 }), 1)!, /^The Comets have drones/);
+  const one = { installed: true, flying: [{ id: 1 }] };
+  assert.match(droneNews(state(one), state({ installed: true }), 0)!, /lost/);
+  assert.equal(droneNews(state(one), state(one), 0), null);
+  assert.deepEqual(dronesOf(state(one, one).bases).map((d) => [d.id, d.side]), [[2, 0], [3, 1]]);
+});
+
 test('sounds follow from what changed between two states', () => {
   const world = { width: 3200, height: 1800, tickRate: 60 };
   const own = { id: 1, color: 0, level: 0, x: 100, y: 0, maxHealth: 100, angle: 0, thrust: false, brake: false, health: 100, shield: 0, respawnIn: 0, protectedFor: 0, score: 0, coins: 60, weapon: 0, ammunition: [0, 0, 0, 0, 0], side: 0, inBase: false, canShop: false, upgradePrice: 150, upgrading: 0, shieldComing: 0, computer: false, damage: 0, kills: 0, deaths: 0, canBuyStarters: false, ready: false, savedHealth: [], savedShield: [], hero: 0, skillReadyIn: 0, dashing: false, experience: 0, heroLevel: 1, bigReadyIn: 0, ghost: false, umbrella: false, repairing: 0, canPickHero: false };
-  const base = { health: 3000, maxHealth: 3000, shield: 1000, maxShield: 1000, healing: 0, shieldComing: 0, underAttack: false, gun: { level: 1, angle: 0, range: 600, nextPrice: 100 } };
+  const base = { health: 3000, maxHealth: 3000, shield: 1000, maxShield: 1000, healing: 0, shieldComing: 0, underAttack: false, gun: { level: 1, angle: 0, range: 600, nextPrice: 100 }, drones: NO_DRONES };
   const match = { number: 1, phase: 1, left: 100, baseSafeFor: 0, baseSales: true, winner: null, onlySide: null };
   const state = { type: 'state' as const, tick: 60, wave: 1, nextWaveIn: 60, match, bases: [base, base], room: { startsIn: null, host: 1, teamSize: 4, computers: null }, ships: [own], shots: [], beams: [], rocks: [], pickups: [], crashes: [], holes: [], monsters: [] };
   const names = (before: object, now: object) => listen({ ...state, ...before }, { ...state, tick: 63, ...now }, 1, world).map((h) => h.name).join();
@@ -276,7 +306,7 @@ test('a match is described from the side of the player', () => {
 
 test('things for the base are refused when they are no use or not for sale', () => {
   const own = { upgradePrice: 150, upgrading: 0, shieldComing: 0, level: 0, coins: 100, shield: 0, health: 100, maxHealth: 100, canBuyStarters: false } as unknown as Parameters<typeof refusal>[1];
-  const home = { health: 2000, maxHealth: 3000, shield: 1000, maxShield: 1000, healing: 0, shieldComing: 0, underAttack: false, gun: { level: 1, angle: 0, range: 600, nextPrice: 100 } };
+  const home = { health: 2000, maxHealth: 3000, shield: 1000, maxShield: 1000, healing: 0, shieldComing: 0, underAttack: false, gun: { level: 1, angle: 0, range: 600, nextPrice: 100 }, drones: NO_DRONES };
   assert.equal(refusal(8, own, 60, home), 'Full');
   assert.equal(refusal(8, own, 60, { ...home, shield: 400, shieldComing: 500 }), null);
   assert.equal(refusal(8, own, 60, { ...home, shield: 500, shieldComing: 500 }), 'Full');

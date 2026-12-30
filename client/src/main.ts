@@ -11,6 +11,7 @@ import { clock, Renderer } from './render.ts';
 import { showStatistics } from './statistics.ts';
 import { Results } from './results.ts';
 import { WaitingRoom } from './room.ts';
+import { droneNews } from './drones.ts';
 import { stationNews, STATION_NAME } from './station.ts';
 import { Shop } from './shop.ts';
 import { Sound } from './sound.ts';
@@ -109,6 +110,7 @@ function connect(newGame: Exclude<Choice, string> | null = null, chosen = newGam
         if (before && !isNewMatch) {
           tellAbout(before.match, message.match);
           tellAboutStation(before, message);
+          tellAboutDrones(before, message);
           tellAboutMonsters(before, message);
         }
       }
@@ -186,12 +188,18 @@ function tellAbout(before: MatchState, now: MatchState): void {
   if (now.phase !== 1) return;
   if (before.phase === 0) panel.say(now.onlySide === null ? 'Go! Destroy the other base to win' : 'Go! Protect your base from the rocks');
   else if (before.baseSafeFor > 0 && now.baseSafeFor <= 0) panel.say(now.onlySide === null ? 'Bases can be damaged now' : 'Rocks can damage your base now');
-  else if (before.baseSales && !now.baseSales) panel.say('No more shield or repairs for bases');
+  else if (before.baseSales && !now.baseSales) panel.say('The shop has nothing more for bases now');
 }
 
 /** Says what happens with the neutral station. */
 function tellAboutStation(before: State, now: State): void {
   const news = stationNews(before, now);
+  if (news) panel.say(news);
+}
+
+function tellAboutDrones(before: State, now: State): void {
+  const own = now.ships.find((s) => s.id === game?.id);
+  const news = own && droneNews(before, now, own.side);
   if (news) panel.say(news);
 }
 
@@ -342,6 +350,7 @@ listenToKeyboard((changed) => {
     if (shop.isOpen) shop.press(letter);
     else if (!shop.hasJustClosed) useSaved(letter === 'Q' ? 'health' : 'shield');
   }
+  else if (letter === 'R' && shop.isOpen) shop.press(letter);
   else if (letter === 'R' || letter === 'F') useSkill(letter === 'F');
   else if (letter === 'M') {
     sound.change({ muted: !sound.settings.muted });

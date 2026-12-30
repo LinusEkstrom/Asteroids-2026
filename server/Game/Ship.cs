@@ -78,7 +78,7 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
         {
             Rock => hero.Rocks * (NearHome ? hero.HomeRocks : 1),
             MonsterPart => hero.Monsters,
-            Ship or HomeBase => hero.Opponents * (NearHome ? hero.HomeOpponents : 1),
+            Ship or HomeBase or Drone => hero.Opponents * (NearHome ? hero.HomeOpponents : 1),
             _ => 1,
         };
     }

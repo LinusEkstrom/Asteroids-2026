@@ -43,9 +43,9 @@ export interface HoleState { x: number; y: number; age: number }
 /** Two things that ran into each other. strength goes from 0 to 1, and ships are the ids of those in it. */
 export interface CrashState { id: number; x: number; y: number; strength: number; ships: number[] }
 /** arrivesIn is in seconds, and guns has where each of them points. */
-export interface StationState { x: number; y: number; shield: number; maxShield: number; health: number; maxHealth: number; arrivesIn: number; /** Somebody has just attacked it. */ angry: boolean; guns: number[]; stingers: StingerState[] }
-/** A small fighter that defends the station. */
-export interface StingerState { id: number; x: number; y: number; angle: number; health: number; maxHealth: number }
+export interface StationState { x: number; y: number; shield: number; maxShield: number; health: number; maxHealth: number; arrivesIn: number; /** Somebody has just attacked it. */ angry: boolean; guns: number[]; stingers: FighterState[] }
+/** A Stinger of the station, or a drone of a base. */
+export interface FighterState { id: number; x: number; y: number; angle: number; health: number; maxHealth: number }
 export interface MatchState {
   /** Goes up by one with every match. */
   number: number;
@@ -59,7 +59,9 @@ export interface MatchState {
   onlySide: number | null;
 }
 /** healing and shieldComing are paid for but still to come. */
-export interface BaseCondition { health: number; maxHealth: number; shield: number; maxShield: number; healing: number; shieldComing: number; /** Whether shots have just hit it, and not only rocks. */ underAttack: boolean; /** Healing and new shield wait while it is attacked. */ workPaused: boolean; gun: GunState; /** Seconds of double damage, after the other team beat the Star Kraken. */ weakFor: number }
+export interface BaseCondition { health: number; maxHealth: number; shield: number; maxShield: number; healing: number; shieldComing: number; /** Whether shots have just hit it, and not only rocks. */ underAttack: boolean; /** Healing and new shield wait while it is attacked. */ workPaused: boolean; gun: GunState; /** Seconds of double damage, after the other team beat the Star Kraken. */ weakFor: number; drones: DronesState }
+/** installed tells whether the team has bought the system. waiting is how many are still to be launched, the next one in nextIn seconds. price is for each new drone, once it is installed. */
+export interface DronesState { installed: boolean; waiting: number; nextIn: number; most: number; price: number; flying: FighterState[] }
 /** level goes from 1, range is from the middle of the base, and nextPrice is null for the best gun. */
 export interface GunState { level: number; angle: number; range: number; nextPrice: number | null }
 /** vx and vy are units per second, and age is in seconds. */

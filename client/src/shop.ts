@@ -1,6 +1,6 @@
 import { icon, type IconName, paintShip } from './icons.ts';
 import { usesLetters } from './keyboard.ts';
-import type { BaseCondition, ShipState } from './protocol.ts';
+import type { BaseCondition, DronesState, ShipState } from './protocol.ts';
 
 /** In the order of ShopItem in server/Game/Shop.cs. part is set for what isn't always there. */
 export const ITEMS: { name: string; amount: string; /** The next ship has its own picture instead. */ icon?: IconName; part?: 'base' | 'starters'; /** Buys it while the shop is open. See keyOf. */ key?: string }[] = [
@@ -17,6 +17,7 @@ export const ITEMS: { name: string; amount: string; /** The next ship has its ow
   { name: 'Short laser', amount: '×3', icon: 'short', part: 'starters' },
   { name: 'Small shield', amount: '+20', icon: 'shield', part: 'starters' },
   { name: 'Better gun', amount: '', icon: 'gun', part: 'base', key: 'E' },
+  { name: 'Drone defense', amount: '5 drones', icon: 'drones', part: 'base', key: 'R' },
 ];
 /** The ships, from the first to the best, in the order of ShipClass in server/Game/Ship.cs. */
 const SHIPS = [{ name: 'Scout', amount: '100 health' }, { name: 'Fighter', amount: '150 health' }, { name: 'Cruiser', amount: '200 health' }];
@@ -27,7 +28,7 @@ export const GUNS = [
   { name: 'Heavy gun', amount: 'Aims better' },
   { name: 'Laser gun', amount: 'Rarely misses' },
 ];
-/** Weapons are bought with the same key that chooses them, so the first item is on 2. The upgrade has 1, and Q, W and E are for the base. */
+/** Weapons are bought with the same key that chooses them, so the first item is on 2. The upgrade has 1, and Q, W, E and R are for the base. */
 const FIRST_KEY = 2;
 const keyOf = (item: number): string => ITEMS[item]!.key ?? (ITEMS[item]!.part ? '' : String(item + FIRST_KEY));
 const MAX_SHIELD = 100;
@@ -40,10 +41,16 @@ const UPGRADE_SECONDS = 5;
 /** Coins that something costs now. You pay for the health that a repair gives back, or for as much as you can afford. */
 export function priceOf(item: number, own: ShipState, prices: number[], home: BaseCondition | null = null): number {
   if (ITEMS[item]!.name === 'Better gun') return home?.gun.nextPrice ?? prices[item]!;
+  // As many of the missing drones as we can afford, but at least one.
+  if (ITEMS[item]!.name === 'Drone defense' && home?.drones.installed) return home.drones.price * newDrones(home.drones, own.coins);
   if (ITEMS[item]!.name === 'Upgrade ship') return own.upgradePrice ?? prices[item]!;
   if (ITEMS[item]!.name !== 'Repair') return prices[item]!;
   return Math.max(prices[item]!, Math.min(own.coins, Math.ceil((own.maxHealth - own.health) / HEALTH_PER_COIN)));
 }
+
+const missing = ({ most, flying, waiting }: DronesState): number => most - flying.length - waiting;
+/** How many we would buy now, once the base has the system for them. */
+const newDrones = (drones: DronesState, coins: number): number => Math.max(1, Math.min(missing(drones), Math.floor(coins / drones.price)));
 
 /** Why something can't be bought now, or null when it can. */
 export function refusal(item: number, own: ShipState, price: number, home: BaseCondition | null = null): string | null {
@@ -53,6 +60,7 @@ export function refusal(item: number, own: ShipState, price: number, home: BaseC
     if (!home) return 'Too late';
     if (name === 'Base shield' && home.shield + home.shieldComing >= home.maxShield) return 'Full';
     if (name === 'Better gun' && home.gun.nextPrice === null) return 'Best gun';
+    if (name === 'Drone defense' && home.drones.installed && missing(home.drones) <= 0) return home.drones.waiting > 0 ? `Next in ${Math.ceil(home.drones.nextIn)} s` : 'All flying';
     if (name === 'Repair base' && home.healing > 0) return 'Repairing';
     if (name === 'Repair base' && home.health >= home.maxHealth) return 'Not damaged';
   }
@@ -142,7 +150,7 @@ export class Shop {
     return performance.now() - this.closedAt < 600;
   }
 
-  /** A number, or Q, W or E, pressed while the shop is open. */
+  /** A number, or Q, W, E or R, pressed while the shop is open. */
   press(key: string): void {
     this.choose(ITEMS.findIndex((_, i) => keyOf(i) === key));
   }
@@ -170,7 +178,7 @@ export class Shop {
 
   private show(): void {
     const own = this.own!;
-    const content = JSON.stringify([own.coins, own.color, own.hero, own.shield, own.shieldComing, own.health, own.repairing, own.level, own.upgrading, own.canShop, own.canBuyStarters, own.canPickHero, usesLetters(), this.home && [this.home.shield + this.home.shieldComing >= this.home.maxShield, this.home.health < this.home.maxHealth, this.home.healing > 0, this.home.gun.level]]);
+    const content = JSON.stringify([own.coins, own.color, own.hero, own.shield, own.shieldComing, own.health, own.repairing, own.level, own.upgrading, own.canShop, own.canBuyStarters, own.canPickHero, usesLetters(), this.home && [this.home.shield + this.home.shieldComing >= this.home.maxShield, this.home.health < this.home.maxHealth, this.home.healing > 0, this.home.gun.level, this.home.drones.installed, this.home.drones.waiting, this.home.drones.flying.length, Math.ceil(this.home.drones.nextIn)]]);
     if (content === this.shown) return;
     this.shown = content;
     this.coins.textContent = own.canShop ? String(own.coins) : 'Slow down to buy';
@@ -197,6 +205,12 @@ export class Shop {
       const gun = this.tiles[ITEMS.findIndex((item) => item.name === 'Better gun')]!;
       const next = GUNS[Math.min(this.home.gun.level, GUNS.length - 1)]!;
       [gun.name.textContent, gun.amount.textContent] = [next.name, next.amount];
+      const tile = this.tiles[ITEMS.findIndex((item) => item.name === 'Drone defense')]!;
+      const { drones } = this.home;
+      if (drones.installed) {
+        const count = newDrones(drones, own.coins);
+        [tile.name.textContent, tile.amount.textContent] = missing(drones) > 0 ? [count === 1 ? 'New drone' : 'New drones', `+${count}`] : ['Drones', `${drones.flying.length} of ${drones.most}`];
+      } else [tile.name.textContent, tile.amount.textContent] = ['Drone defense', `${drones.most} drones`];
     }
     // W is thrust for those who steer with letters.
     this.tiles[ITEMS.findIndex((item) => item.key === 'W')]!.key.textContent = usesLetters() ? '' : 'W';

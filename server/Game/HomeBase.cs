@@ -36,6 +36,8 @@ public sealed class HomeBase(int side, double x, double y) : ITarget
     private double _sinceHit = double.MaxValue;
     private Ship? _attacker;
     public BaseGun Gun { get; } = new();
+    public BaseDrones Drones => _drones ??= new(this);
+    private BaseDrones? _drones;
     /// <summary>Color number of what its gun fires. The numbers after the colors of ships are for the teams.</summary>
     public int Color => World.MaxShips + Side;
 
@@ -99,6 +101,7 @@ public sealed class HomeBase(int side, double x, double y) : ITarget
         (Health, Shield, Healing, ShieldComing, Vulnerable, _attacker, _sinceHit) = (MaxHealth, MaxShield, 0, 0, false, null, double.MaxValue);
         WeakFor = 0;
         Gun.Reset();
+        Drones.Reset();
     }
 
     /// <summary>Keeps a ship of its own side inside.</summary>

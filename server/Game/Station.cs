@@ -122,94 +122,20 @@ public sealed class Station : ITarget
     }
 }
 
-/// <summary>A small fighter without a pilot. It circles its station, and flies out at whoever the station is angry at.</summary>
-public sealed class Stinger : ITarget
+/// <summary>A small fighter that circles its station, and flies out at whoever the station is angry at.</summary>
+public sealed class Stinger(int id, Station station, double angle) : Fighter(id, station, angle)
 {
-    public const double FullHealth = 30;
     public const double Reach = 700;              // from the station, so that it never leaves it alone
-    public const int Score = 25;
-    public const int Experience = 10;
-    public const int Coins = 5;
-    private const double Speed = 300;             // on hard
-    private const double TurnRate = 3.2;          // radians per second
-    private const double Circle = 215;            // when it is calm
-    private const double TooClose = 130;          // then it swings away
-    private const double SwingSeconds = 0.9;
-    private const double Sight = 430;             // how near it wants to be to fire
-    private const double FirePause = 1.2;         // seconds
-    private const double Damage = 5;              // on hard
 
-    /// <summary>How far off it may aim, in radians, for each difficulty.</summary>
-    private static readonly double[] AimError = [0.35, 0.22, 0.12];
+    public override int? Team => Station.NoTeam;
 
-    private readonly Station _station;
-    private double _swinging;
-    private double _untilFire = FirePause;
-
-    public Stinger(int id, Station station, double angle)
-    {
-        (Id, _station, Angle) = (id, station, angle);
-        (X, Y) = (station.X, station.Y);
-    }
-
-    public int Id { get; }
-    public double X { get; private set; }
-    public double Y { get; private set; }
-    public double Angle { get; private set; }
-    public double VelocityX { get; private set; }
-    public double VelocityY { get; private set; }
-    public double Radius => 13;
-    public double Health { get; private set; } = FullHealth;
-    public bool Alive => Health > 0;
-    public bool Solid => Alive;
-    public int? Team => Station.NoTeam;
-    /// <summary>The ship that destroyed it, if it was a ship.</summary>
-    public Ship? KilledBy { get; private set; }
-
-    public void TakeDamage(double amount, Ship? by = null)
-    {
-        if (!Alive) return;
-        Health = Math.Max(0, Health - amount);
-        if (by is null) return;
-        _station.Provoke(by);
-        if (!Alive) KilledBy = by;
-    }
+    protected override void WasHitBy(Ship by) => station.Provoke(by);
 
     internal void Step(World world, MonsterSkill skill, double seconds, Random random)
     {
         if (!Alive) return;
-        (_swinging, _untilFire) = (_swinging - seconds, _untilFire - seconds);
-        var prey = world.Ships.Where(s => _station.IsAngryAt(s) && s.Solid && !s.InBase && world.Room(s, _station.X, _station.Y) < Reach).MinBy(s => world.Room(s, X, Y));
-        var speed = Speed * skill.Speed;
-        double wanted;
-        if (prey is null)
-        {
-            // Around the station, nearer or farther depending on where it is.
-            var (outX, outY) = (WrapMath.Delta(_station.X, X, world.Width), WrapMath.Delta(_station.Y, Y, world.Height));
-            var away = Math.Sqrt(outX * outX + outY * outY) - Circle;
-            wanted = (away < -Circle + 5 ? Angle : Math.Atan2(outY, outX)) + Math.PI / 2 * (1 + Math.Clamp(away / 90, -1, 1));
-            speed *= 0.6;
-        }
-        else
-        {
-            var (dx, dy) = (WrapMath.Delta(X, prey.X, world.Width), WrapMath.Delta(Y, prey.Y, world.Height));
-            var distance = Math.Sqrt(dx * dx + dy * dy);
-            if (distance < TooClose) _swinging = SwingSeconds;
-            var flight = distance / ShotClass.Of(ShotKind.Basic).Speed;
-            var aim = Math.Atan2(dy + prey.VelocityY * flight, dx + prey.VelocityX * flight);
-            // Each swings to its own side, so that they don't fly on top of each other.
-            wanted = aim + (_swinging > 0 ? Id % 2 == 0 ? 2.3 : -2.3 : 0);
-            if (_swinging <= 0 && _untilFire <= 0 && distance < Sight && Math.Abs(WrapMath.Delta(Angle, aim, 2 * Math.PI)) < 0.3)
-            {
-                var error = (random.NextDouble() * 2 - 1) * AimError[(int)world.Difficulty];
-                world.FireNeutral(X + Math.Cos(Angle) * 18, Y + Math.Sin(Angle) * 18, aim + error, Damage * skill.Damage);
-                _untilFire = FirePause * (0.8 + random.NextDouble() * 0.4);
-            }
-        }
-
-        var most = TurnRate * seconds;
-        Angle = WrapMath.Wrap(Angle + Math.Clamp(WrapMath.Delta(Angle, wanted, 2 * Math.PI), -most, most), 2 * Math.PI);
-        (VelocityX, VelocityY) = (Math.Cos(Angle) * speed, Math.Sin(Angle) * speed);
-        (X, Y) = (WrapMath.Wrap(X + VelocityX * seconds, world.Width), WrapMath.Wrap(Y + VelocityY * seconds, world.Height));
+        var prey = world.Ships.Where(s => station.IsAngryAt(s) && s.Solid && !s.InBase && world.Room(s, station.X, station.Y) < Reach).MinBy(s => world.Room(s, X, Y));
+        if (Fly(world, station, prey, seconds, random) is { } aim)
+            world.FireNeutral(X + Math.Cos(Angle) * Nose, Y + Math.Sin(Angle) * Nose, aim, Damage * skill.Damage);
     }
 }

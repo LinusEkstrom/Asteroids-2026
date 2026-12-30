@@ -1,7 +1,7 @@
 namespace Asteroids.Server.Game;
 
 /// <summary>What a home base sells.</summary>
-public enum ShopItem { Heavy, ShortLaser, LongLaser, ClusterBomb, Repair, Shield, ShipUpgrade, BaseHealing, BaseShield, StarterHeavy, StarterLaser, StarterShield, BaseGun }
+public enum ShopItem { Heavy, ShortLaser, LongLaser, ClusterBomb, Repair, Shield, ShipUpgrade, BaseHealing, BaseShield, StarterHeavy, StarterLaser, StarterShield, BaseGun, Drones }
 
 public static class Shop
 {
@@ -13,8 +13,8 @@ public static class Shop
     /// <summary>What one coin repairs. It takes a while, and what isn't used is paid back.</summary>
     public const double HealthPerCoin = 4;
 
-    /// <summary>In coins, in the order of ShopItem. A repair costs at least this, and more the worse the damage. A gun costs more for each step, see GunClass, and so does a ship, see ShipClass.</summary>
-    public static readonly IReadOnlyList<int> Prices = [30, 50, 100, 80, 1, 40, 150, 75, 60, 10, 10, 15, 100];
+    /// <summary>In coins, in the order of ShopItem. A repair costs at least this, and more the worse the damage. A gun costs more for each step, see GunClass, and so does a ship, see ShipClass. Drones cost less once the base has the system for them, see BaseDrones.</summary>
+    public static readonly IReadOnlyList<int> Prices = [30, 50, 100, 80, 1, 40, 150, 75, 60, 10, 10, 15, 100, BaseDrones.SystemPrice];
 
     public const int StarterHeavyShots = 10;
     public const int StarterLaserBeams = 3;
@@ -36,10 +36,14 @@ public static class Shop
 
         if (item == ShopItem.BaseGun && home?.Gun.NextPrice is null) return false;
 
+        var drones = item == ShopItem.Drones ? home?.Drones.Offer(ship.Coins) : null;
+        if (item == ShopItem.Drones && drones is null) return false;
+
         var price = item switch
         {
             ShopItem.BaseGun => home!.Gun.NextPrice!.Value,
             ShopItem.ShipUpgrade => ship.UpgradePrice!.Value,
+            ShopItem.Drones => drones!.Value.Price,
             _ => Prices[(int)item],
         };
         if (ship.Coins < price) return false;
@@ -57,6 +61,7 @@ public static class Shop
             case ShopItem.BaseShield: home!.StartShield(); break;
             case ShopItem.BaseHealing: home!.StartHealing(); break;
             case ShopItem.BaseGun: home!.Gun.Upgrade(); break;
+            case ShopItem.Drones: home!.Drones.Add(drones!.Value.Drones); break;
             case ShopItem.StarterHeavy: ship.AddAmmunition(Weapon.Heavy, StarterHeavyShots); break;
             case ShopItem.StarterLaser: ship.AddAmmunition(Weapon.ShortLaser, StarterLaserBeams); break;
             case ShopItem.StarterShield: ship.LoadShield(StarterShield, price); break;
