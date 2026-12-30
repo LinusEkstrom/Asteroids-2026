@@ -20,8 +20,8 @@ export function placeOf(run: Run, scores: HighScore[]): number | null {
   return at < 0 ? null : at + 1;
 }
 
-/** Fills a box with the list. The run that just ended is marked. An empty list shows nothing. */
-export function showScores(box: string, scores: HighScore[], run: Run | null = null): void {
+/** Fills a box with the list. The run that just ended is marked. An empty list shows nothing. With remove, each score has a button for it. */
+export function showScores(box: string, scores: HighScore[], run: Run | null = null, remove: ((score: HighScore) => void) | null = null): void {
   const root = document.querySelector<HTMLElement>(box)!;
   root.hidden = scores.length === 0;
   const place = run && placeOf(run, scores);
@@ -32,13 +32,25 @@ export function showScores(box: string, scores: HighScore[], run: Run | null = n
     const row = document.createElement('tr');
     const color = COLORS[score.color % COLORS.length]!;
     const day = new Date(score.when).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
-    const cells = [`${i + 1}`, score.name || color.name, score.score.toLocaleString(), DIFFICULTIES[score.difficulty ?? -1] ?? '', day];
+    const name = score.name || color.name;
+    const cells = [`${i + 1}`, name, score.score.toLocaleString(), DIFFICULTIES[score.difficulty ?? -1] ?? '', day];
     row.classList.toggle('own', i + 1 === place);
     row.append(...cells.map((text) => {
       const cell = document.createElement('td');
       cell.textContent = text;
       return cell;
     }));
+    if (remove) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = '×';
+      button.title = `Delete the score of ${name}`;
+      button.setAttribute('aria-label', button.title);
+      button.onclick = () => remove(score);
+      const cell = document.createElement('td');
+      cell.append(button);
+      row.append(cell);
+    }
     return row;
   }));
   root.replaceChildren(title, table);

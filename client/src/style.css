@@ -104,8 +104,8 @@ button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 body:not(.playing) :is(#settings-button, #settings, #help) { display: none; }
 #settings { width: 280px; box-sizing: content-box; }
 #settings label { font: inherit; }
-input[type='text'] { box-sizing: border-box; width: 100%; padding: 8px 10px; font: inherit; color: #fff; background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(140, 165, 215, 0.35); border-radius: 8px; }
-input[type='text']:focus { outline: 2px solid #6ff0c0; outline-offset: 0; }
+input:is([type='text'], [type='password']) { box-sizing: border-box; width: 100%; padding: 8px 10px; font: inherit; color: #fff; background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(140, 165, 215, 0.35); border-radius: 8px; }
+input:is([type='text'], [type='password']):focus { outline: 2px solid #6ff0c0; outline-offset: 0; }
 #invite { display: flex; gap: 8px; }
 #invite button, #leave { padding: 8px 12px; background: rgba(255, 255, 255, 0.08); border: 0; border-radius: 8px; }
 #link-note, #teams-note, #name-note { display: block; margin-top: 6px; font-size: 12px; line-height: 1.4; color: #9fb0cc; }
@@ -144,6 +144,15 @@ input[type='text']:focus { outline: 2px solid #6ff0c0; outline-offset: 0; }
 .scores td:nth-child(3), #results .scores td:nth-child(3) { text-align: right; padding-right: 18px; font-weight: 600; }
 .scores tr.own td, #results .scores tr.own td { color: #06231a; background: #6ff0c0; }
 #start-scores { width: 440px; max-width: 100%; margin: 14px auto 0; padding: 4px 24px 18px; box-sizing: border-box; background: rgba(12, 18, 34, 0.86); border: 1px solid rgba(140, 165, 215, 0.35); border-radius: 14px; }
+/* Only the owner has these. */
+.scores td button { width: 28px; padding: 2px 0; background: rgba(255, 255, 255, 0.08); border: 0; border-radius: 6px; }
+.scores td button:hover { color: #fff; background: #b3324a; }
+#delete-score { width: 340px; max-width: calc(100vw - 28px); box-sizing: border-box; padding: 20px 24px; color: #d7e0ee; background: #0c1222; border: 1px solid rgba(140, 165, 215, 0.4); border-radius: 14px; }
+#delete-score::backdrop { background: rgba(4, 7, 16, 0.7); }
+#delete-score h2 { margin: 0 0 14px; overflow-wrap: anywhere; }
+#delete-score p { margin: 8px 0; text-align: left; }
+#delete-score button { padding: 9px 18px; font-weight: 600; background: rgba(255, 255, 255, 0.08); border: 0; border-radius: 8px; }
+#delete-score #delete-yes { color: #fff; background: #b3324a; }
 /* Beside each other when there is room. */
 @media (min-width: 960px) {
   #start:not([hidden]) { display: grid; grid-template-columns: 440px auto; justify-content: center; align-content: start; align-items: start; gap: 0 18px; }

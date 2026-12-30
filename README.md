@@ -140,6 +140,13 @@ A match starts with 15 seconds in your base and 30 coins for something small. Th
 
 The ten best scores of players are listed on the start screen and after each match. They are saved in `Asteroids/highscores.json` in your local application data folder (`%LOCALAPPDATA%` on Windows), so they survive restarts and updates. Delete the file to clear the list, or set `"HighScores"` in `server/appsettings.json` to another path.
 
+### Delete one high score
+
+1. Open the start screen with `/?owner` at the end of the address: http://localhost:3000/?owner on your own computer.
+2. Press × beside the score, and then **Delete**. It can't be undone.
+
+On the computer that runs the game, that is all. From any other computer, and for a game on the internet, it asks for the owner password. Until you have chosen one, nobody can delete scores from there. For Fly.io, open your app on [fly.io](https://fly.io/dashboard), go to **Secrets**, and add one with the name `OwnerPassword` and a password of at least 12 characters that you use nowhere else. It counts once the app has been deployed again. Never write it in a file in this folder, because everyone can read those on GitHub. After 5 wrong passwords in a minute, that address has to wait. The code is in `server/Owner.cs`.
+
 If everyone is on the same team, you protect your base from the rocks instead. To try other times, add for example `"Match": { "BaseSafe": 30, "Length": 300 }` to `server/appsettings.json`. The names are in `server/Game/Match.cs`, and how strong a base is in `server/Game/HomeBase.cs`.
 
 ## Sound

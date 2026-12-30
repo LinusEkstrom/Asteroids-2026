@@ -13,6 +13,7 @@ import { barsFor, relationTo } from '../src/marks.ts';
 import { whyNot } from '../src/panel.ts';
 import { ITEMS, priceOf, refusal } from '../src/shop.ts';
 import { news } from '../src/panel.ts';
+import { isOwnerPage, problemFor } from '../src/owner.ts';
 import { placeOf } from '../src/scores.ts';
 import { describeGame, readChoice } from '../src/start.ts';
 import { nameOf } from '../src/ships.ts';
@@ -376,4 +377,15 @@ test('the kraken is announced, and both teams hear who beat it', () => {
 test('a base burns more below 75, 50 and 25 percent, and not when it has healed', () => {
   const fires = (health: number) => damageOf({ health, maxHealth: 3000 }).fires;
   assert.deepEqual([3000, 2250, 2249, 1500, 1499, 750, 749, 1].map(fires), [0, 0, 1, 1, 3, 3, 6, 6]);
+});
+
+test('only the address with ?owner shows the buttons that delete scores', () => {
+  assert.equal(isOwnerPage('?owner'), true);
+  assert.equal(isOwnerPage(''), false);
+  assert.equal(isOwnerPage('?game=BCDF'), false);
+});
+
+test('a wrong password is only called wrong when one was typed', () => {
+  assert.equal(problemFor(401, false), 'Type the owner password.');
+  assert.equal(problemFor(401, true), 'That password is wrong.');
 });

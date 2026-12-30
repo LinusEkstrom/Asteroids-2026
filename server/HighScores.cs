@@ -44,6 +44,18 @@ public sealed class HighScores(string? file, ILogger<HighScores>? logger = null)
         }
     }
 
+    /// <summary>Takes away one score, or returns false when it isn't in the list.</summary>
+    public bool Remove(HighScore score)
+    {
+        lock (_lock)
+        {
+            _best ??= Load();
+            if (!_best.Remove(score)) return false;
+            Save(_best);
+            return true;
+        }
+    }
+
     private List<HighScore> Load()
     {
         if (file is null || !File.Exists(file)) return [];
