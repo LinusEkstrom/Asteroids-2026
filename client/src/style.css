@@ -9,7 +9,8 @@ p { position: fixed; left: 0; right: 0; margin: 0; text-align: center; color: #b
 /* Beside the stats panel, which reaches down here in a low window. */
 @container (max-height: 900px) and (min-width: 1000px) { #help { left: 236px; font-size: 13px; } }
 #news { top: 38%; font-size: 18px; color: #ffe38a; }
-#notice { top: 30%; font-size: 22px; }
+/* A second line goes above the first, because the news is below. */
+#notice { top: 30%; font-size: 22px; line-height: 1.25; white-space: pre-line; transform: translateY(calc(1lh - 100%)); }
 
 button { font: inherit; color: inherit; cursor: pointer; }
 button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }

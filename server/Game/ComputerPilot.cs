@@ -137,7 +137,7 @@ public sealed class ComputerPilot(Ship ship, Random random)
     private ShipInput Decide(World world, PilotSkill skill)
     {
         if (!Ship.InBase && FleePull(world) is { } flee) return flee;
-        if (Ship.Upgrading > 0 && Ship.InBase) return new ShipInput(false, false, false, Brake: true);
+        if ((Ship.Upgrading > 0 || Ship.ShieldComing > 0) && Ship.InBase) return new ShipInput(false, false, false, Brake: true);
         // Waits until it is in good shape, but not for the last bit. Leaving gives back the rest of the coins.
         if (Ship.Repairing > 0 && Ship.InBase && Ship.Health < Ship.MaxHealth * GoodShape) return new ShipInput(false, false, false, Brake: true);
         if (WantsToShop(world, skill))

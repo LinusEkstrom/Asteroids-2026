@@ -326,7 +326,7 @@ public sealed class RunningGame
             s.Input.Thrust, s.Input.Brake && (s.VelocityX != 0 || s.VelocityY != 0),
             Math.Round(s.Health, 1), s.MaxHealth, Math.Round(s.Shield, 1), Math.Round(s.RespawnIn, 2), Math.Round(s.ProtectedFor, 2),
             s.Score, s.Coins, s.Weapon, s.Ammunition,
-            s.Side, s.InBase, s.CanShop, s.UpgradePrice, Math.Round(s.Upgrading, 1), world.IsComputer(s),
+            s.Side, s.InBase, s.CanShop, s.UpgradePrice, Math.Round(s.Upgrading, 1), Math.Round(s.ShieldComing, 1), world.IsComputer(s),
             Math.Round(s.DamageDone), s.Kills, s.Deaths, s.CanBuyStarters, s.Ready, s.SavedHealth, s.SavedShield, s.Hero, Math.Round(s.SkillReadyIn, 1), s.DashFor > 0, s.CanPickHero,
             s.Experience, s.HeroLevel, Math.Round(s.BigReadyIn, 1), s.GhostFor > 0, s.UmbrellaFor > 0, Math.Round(s.Repairing, 1), s.SlowFor > 0,
             Math.Round(s.VelocityX, 1), Math.Round(s.VelocityY, 1), Math.Round(s.TopSpeed), Math.Round(s.DashFor, 3), world.HelpFor(s)))],

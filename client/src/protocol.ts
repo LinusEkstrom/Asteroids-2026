@@ -83,6 +83,8 @@ export interface ShipState {
   upgradePrice: number | null;
   /** Seconds until the upgrade is done, while it stays in the base. */
   upgrading: number;
+  /** Shield that is paid for and still to come, while it stays in the base. */
+  shieldComing: number;
   computer: boolean;
   /** To the other team and its base in this match. */
   damage: number; kills: number; deaths: number;
