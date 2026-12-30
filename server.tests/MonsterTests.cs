@@ -103,11 +103,11 @@ public class MonsterTests
 
         health = worm.Health;
         for (var i = 0; i < worm.Parts.Count; i++) (worm.Parts[i].X, worm.Parts[i].Y) = (_ship.X + 60 + i * 20, _ship.Y);
-        _ship.AddAmmunition(Weapon.ShortLaser);
-        _ship.SelectWeapon(Weapon.ShortLaser);
+        _ship.AddAmmunition(Weapon.Laser);
+        _ship.SelectWeapon(Weapon.Laser);
         _ship.Input = new ShipInput(false, false, false, Fire: true);
         while (_world.Beams.Count == 0) _world.Step(Tick);
-        Assert.Equal(health - 20, worm.Health, 6);
+        Assert.Equal(health - 40, worm.Health, 6);
     }
 
     [Fact]

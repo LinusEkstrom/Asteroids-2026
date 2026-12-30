@@ -26,7 +26,7 @@ public class HomeBaseTests
     [Theory]
     [InlineData(Weapon.Basic)]
     [InlineData(Weapon.Heavy)]
-    [InlineData(Weapon.LongLaser)]
+    [InlineData(Weapon.Laser)]
     [InlineData(Weapon.ClusterBomb)]
     public void Nothing_that_is_fired_from_outside_hurts_a_ship_in_its_base(Weapon weapon)
     {
@@ -34,7 +34,7 @@ public class HomeBaseTests
         _enemy.SelectWeapon(weapon);
         _enemy.Input = new ShipInput(false, false, false, Fire: true);
         _world.Step(Tick);
-        if (weapon == Weapon.LongLaser) Assert.InRange(_world.Beams[0].Length, 200, 260); // Stops at the edge.
+        if (weapon == Weapon.Laser) Assert.InRange(_world.Beams[0].Length, 200, 260); // Stops at the edge.
         Run(3);
         Assert.True(_home.InBase);
         Assert.Equal(100, _home.Health);
@@ -106,7 +106,7 @@ public class HomeBaseTests
         _home.Coins = 60;
         Assert.True(Shop.TryBuy(_home, ShopItem.Heavy));
         Assert.Equal((30, 40), (_home.Coins, _home.Ammunition[(int)Weapon.Heavy]));
-        Assert.False(Shop.TryBuy(_home, ShopItem.LongLaser)); // Too expensive.
+        Assert.False(Shop.TryBuy(_home, ShopItem.Laser)); // Too expensive.
         Assert.False(Shop.TryBuy(_home, (ShopItem)99));
 
         _home.VelocityX = 200;

@@ -168,7 +168,7 @@ test('collecting something is announced, but losing it is not', () => {
   assert.equal(news(ship, ship), null);
   assert.equal(news(ship, { ...ship, coins: 28 }), '+25 coins');
   assert.equal(news(ship, { ...ship, coins: 4 }), '+1 coin');
-  assert.equal(news(ship, { ...ship, ammunition: [0, 0, 15, 0, 0] }), 'Short laser. Press 3 to use it');
+  assert.equal(news(ship, { ...ship, ammunition: [0, 0, 10, 0, 0] }), 'Laser. Press 3 to use it');
   assert.equal(news({ ...ship, shield: 50, ammunition: [0, 9, 0, 0, 0] }, { ...ship, coins: 1 }), null);
   assert.equal(news({ ...ship, health: 0 }, ship), null);
   assert.equal(workNotice(ship), null);
@@ -190,10 +190,14 @@ test('the shop says why something cannot be bought', () => {
   assert.equal(refusal(5, { ...ship, shield: 100 }, 40), 'Full');
   assert.equal(refusal(5, { ...ship, shield: 60, shieldComing: 40 }, 40), 'Ready in 4 s');
   assert.equal(refusal(5, { ...ship, shield: 10, shieldComing: 40 }, 40), null);
-  const prices = [30, 50, 100, 80, 1, 40, 150];
+  const prices = [30, 100, 40, 80, 1, 40, 150];
   assert.equal(priceOf(4, { ...ship, health: 10, maxHealth: 100, coins: 60 }, prices), 23);
   assert.equal(priceOf(4, { ...ship, health: 10, maxHealth: 100, coins: 10 }, prices), 10);
   assert.equal(priceOf(5, ship, prices), 40);
+  // Homing missiles: at most 10, and you pay for those that fit.
+  const missiles = (count: number) => ({ ...ship, ammunition: [0, 0, 0, count, 0] });
+  assert.deepEqual([0, 5, 8].map((count) => priceOf(2, missiles(count), prices)), [40, 40, 16]);
+  assert.equal(refusal(2, missiles(10), 40), 'Full');
   assert.equal(priceOf(6, { ...ship, level: 1, upgradePrice: 250 }, prices), 250);
   assert.equal(refusal(6, ship, 150), 'Too few coins');
   assert.equal(refusal(6, { ...ship, coins: 150 }, 150), null);

@@ -151,7 +151,7 @@ public class HeroTests
         world.SetHero(ship, Hero.Flint);
         (ship.Name, ship.Coins, ship.Score, ship.X) = ("Bo", 321, 900, 1000);
         ship.SetLevel(2);
-        ship.AddAmmunition(Weapon.LongLaser);
+        ship.AddAmmunition(Weapon.Laser);
         ship.TakeDamage(50);
 
         world.RemoveShip(ship);
@@ -162,7 +162,7 @@ public class HeroTests
 
         Assert.Same(ship, world.AddShip(1));
         Assert.False(world.IsComputer(ship));
-        Assert.Equal((321, 2, 150, 10, 0), (ship.Coins, ship.Level, ship.Health, ship.Ammunition[(int)Weapon.LongLaser], ship.Score));
+        Assert.Equal((321, 2, 150, 10, 0), (ship.Coins, ship.Level, ship.Health, ship.Ammunition[(int)Weapon.Laser], ship.Score));
         Assert.True(ship.InBase);
 
         // Nobody is left to play with.

@@ -8,7 +8,7 @@ import { TEAMS } from './teams.ts';
 import { usesTouch } from './touch-mode.ts';
 
 /** On the keys 1 to 5, as in server/Game/Weapon.cs. */
-export const WEAPONS = ['Basic gun', 'Heavy shots', 'Short laser', 'Long laser', 'Cluster bomb'];
+export const WEAPONS = ['Basic gun', 'Heavy shots', 'Laser', 'Homing missiles', 'Cluster bomb'];
 /** Pickups that can be kept for later. item is their place in PickupKind in server/Game/Pickup.cs. */
 export const SAVED_KINDS = {
   health: { name: 'Health', key: 'Q', item: 6 },

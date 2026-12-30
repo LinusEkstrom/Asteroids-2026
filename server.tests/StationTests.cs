@@ -189,8 +189,8 @@ public class StationTests
     public void Beams_and_thrown_rocks_hurt_it()
     {
         var station = Arrived();
-        _ship.AddAmmunition(Weapon.LongLaser);
-        _ship.SelectWeapon(Weapon.LongLaser);
+        _ship.AddAmmunition(Weapon.Laser);
+        _ship.SelectWeapon(Weapon.Laser);
         _ship.Input = new ShipInput(false, false, false, Fire: true);
         while (_world.Beams.Count == 0) _world.Step(Tick);
         _ship.Input = default;
