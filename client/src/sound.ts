@@ -3,9 +3,9 @@ import { delta } from './wrap.ts';
 
 /** One file for each thing that is heard, with a gain that evens out how loud they are. CREDITS.md says where they come from. */
 const FILES = {
-  shoot: ['laserRetro_000', 0.35], strongShot: ['laser4', 0.6], laser: ['laserLarge_000', 0.55], clusterBomb: ['lowFrequency_explosion_000', 0.9],
+  shoot: ['laserRetro_000', 0.35], strongShot: ['laser4', 0.6], laser: ['laserLarge_000', 0.55], clusterBomb: ['explosionCrunch_004', 0.9], boom: ['lowFrequency_explosion_000', 0.9],
   hit: ['impactMetal_003', 0.8], crash: ['impactMetal_000', 1], shieldHit: ['forceField_000', 0.7], shieldDown: ['phaserDown1', 0.8], shieldUp: ['phaserUp3', 0.7],
-  rockBreak: ['explosionCrunch_000', 0.6], shipExplode: ['explosionCrunch_003', 1], coin: ['coin', 0.4], powerUp: ['powerUp3', 0.6], levelUp: ['levelUp', 0.7],
+  rockBreak: ['explosionCrunch_000', 0.6], shipExplode: ['explosionCrunch_003', 1], coin: ['handleCoins2', 0.9], chime: ['coin', 0.4], powerUp: ['powerUp3', 0.6], levelUp: ['levelUp', 0.7],
   buy: ['handleCoins', 1], refused: ['error_006', 0.6], enterBase: ['doorOpen_000', 1], click: ['click_001', 0.5],
   wave: ['jingles_NES12', 0.6], baseHit: ['zapThreeToneDown', 0.6], baseExplode: ['explosionCrunch_004', 1],
   matchWon: ['jingles_NES03', 0.8], matchLost: ['jingles_NES11', 0.8], countdown: ['confirmation_001', 0.6], matchStart: ['confirmation_002', 0.8], computerJoins: ['zapTwoTone', 0.35], engine: ['spaceEngineSmall_000', 0.3],
@@ -25,7 +25,7 @@ const HEARING = 1500;
 /** One for each hero. */
 const SKILL_SOUNDS: { name: SoundName; rate: number }[] = [{ name: 'laser', rate: 0.55 }, { name: 'shieldUp', rate: 0.75 }, { name: 'shieldDown', rate: 1.5 }, { name: 'strongShot', rate: 0.5 }, { name: 'powerUp', rate: 1.9 }];
 
-const BIG_SKILL_SOUNDS: { name: SoundName; rate: number }[] = [{ name: 'shieldDown', rate: 0.6 }, { name: 'shieldUp', rate: 0.5 }, { name: 'clusterBomb', rate: 0.5 }, { name: 'strongShot', rate: 0.38 }, { name: 'powerUp', rate: 0.6 }];
+const BIG_SKILL_SOUNDS: { name: SoundName; rate: number }[] = [{ name: 'shieldDown', rate: 0.6 }, { name: 'shieldUp', rate: 0.5 }, { name: 'boom', rate: 0.5 }, { name: 'strongShot', rate: 0.38 }, { name: 'powerUp', rate: 0.6 }];
 
 /** Something to play. Things that happen to other ships and rocks have a distance, from your own ship. */
 export interface Heard { name: SoundName; rate?: number; /** From 0 to 1. */ volume?: number; dx?: number; dy?: number }
@@ -58,7 +58,7 @@ export function listen(before: State, now: State, ownId: number, world: { width:
 
   const rocks = new Set(now.rocks.map((r) => r.id));
   for (const rock of before.rocks) if (!rocks.has(rock.id)) heard.push({ name: 'rockBreak', rate: [0.65, 0.85, 1.15, 1.45][rock.size]!, ...at(rock) });
-  for (const monster of now.monsters) if (!before.monsters.some((m) => m.id === monster.id)) heard.push(monster.kind === 1 ? { name: 'computerJoins', rate: 1.8, ...at(monster) } : monster.kind === 2 ? { name: 'coin', rate: 0.5, ...at(monster) } : { name: 'clusterBomb', rate: 0.6, ...at(monster) });
+  for (const monster of now.monsters) if (!before.monsters.some((m) => m.id === monster.id)) heard.push(monster.kind === 1 ? { name: 'computerJoins', rate: 1.8, ...at(monster) } : monster.kind === 2 ? { name: 'chime', rate: 0.5, ...at(monster) } : { name: 'boom', rate: 0.6, ...at(monster) });
   for (const monster of before.monsters) {
     const left = now.monsters.find((m) => m.id === monster.id);
     if (!left) heard.push({ name: monster.kind >= 3 ? 'baseExplode' : 'shipExplode', rate: monster.kind === 1 ? 1.8 : 0.75, volume: monster.kind === 1 ? 0.5 : 1, ...at(monster) });
@@ -67,7 +67,7 @@ export function listen(before: State, now: State, ownId: number, world: { width:
     if (left && left.kind === 4 && left.size > monster.size) heard.push({ name: 'shieldDown', rate: 0.45, ...at(left) });
     // An arm of the Star Kraken that strikes.
     const down = (m: MonsterState) => m.strikes.filter((s) => s.age >= 0.9).length;
-    if (left && down(left) > down(monster)) heard.push({ name: 'clusterBomb', rate: 0.85, ...at(left) });
+    if (left && down(left) > down(monster)) heard.push({ name: 'boom', rate: 0.85, ...at(left) });
   }
   heard.push(...listenToStation(before.station, now.station).map((h) => ({ ...h, ...at(now.station ?? before.station!) })));
   if (now.wave > before.wave) heard.push({ name: 'wave' });
@@ -94,7 +94,7 @@ export function listen(before: State, now: State, ownId: number, world: { width:
 
 function listenToStation(before: StationState | null, now: StationState | null): Heard[] {
   if (!now) return before ? [{ name: 'baseExplode' }] : [];
-  if (!before) return [{ name: 'clusterBomb', rate: 0.6 }];
+  if (!before) return [{ name: 'boom', rate: 0.6 }];
   const heard: Heard[] = [];
   if (before.stingers.some((a) => !now.stingers.some((b) => b.id === a.id))) heard.push({ name: 'shipExplode', rate: 1.6, volume: 0.6 });
   if (now.stingers.length > before.stingers.length) heard.push({ name: 'computerJoins', rate: 1.4 });

@@ -4,7 +4,7 @@ The files are in `client/public/sounds`.
 
 ## Effects
 
-All effects except the coin and the level up are by [Kenney](https://kenney.nl), license CC0 1.0 (public domain, no credit required). They come from the npm package [game-sound-effects](https://www.npmjs.com/package/game-sound-effects) 0.2.6, which trimmed them and evened out the loudness.
+All effects except `coin.mp3` and `levelUp.mp3` are by [Kenney](https://kenney.nl), license CC0 1.0 (public domain, no credit required). They come from the npm package [game-sound-effects](https://www.npmjs.com/package/game-sound-effects) 0.2.6, which trimmed them and evened out the loudness.
 
 | File | Pack | Source |
 | --- | --- | --- |
@@ -17,6 +17,7 @@ All effects except the coin and the level up are by [Kenney](https://kenney.nl),
 | error_006.mp3 | Interface Sounds | https://kenney.nl/assets/interface-sounds |
 | jingles_NES12.mp3 | Music Jingles | https://kenney.nl/assets/music-jingles |
 | handleCoins.mp3 | RPG Audio | https://kenney.nl/assets/rpg-audio |
+| handleCoins2.mp3 | RPG Audio | https://kenney.nl/assets/rpg-audio |
 | doorOpen_000.mp3 | Sci-fi Sounds | https://kenney.nl/assets/sci-fi-sounds |
 | explosionCrunch_000.mp3 | Sci-fi Sounds | https://kenney.nl/assets/sci-fi-sounds |
 | explosionCrunch_003.mp3 | Sci-fi Sounds | https://kenney.nl/assets/sci-fi-sounds |
@@ -34,6 +35,6 @@ All effects except the coin and the level up are by [Kenney](https://kenney.nl),
 | jingles_NES11.mp3 | Music Jingles | https://kenney.nl/assets/music-jingles |
 | explosionCrunch_004.mp3 | Sci-fi Sounds | https://kenney.nl/assets/sci-fi-sounds |
 
-## Music, coins and level up
+## Music, chime and level up
 
 `synthwave.ogg`, `arcade.ogg`, `coin.mp3` and `levelUp.mp3` were composed in code by Claude for this game, without samples or recordings by others. They have the same license as the game.
