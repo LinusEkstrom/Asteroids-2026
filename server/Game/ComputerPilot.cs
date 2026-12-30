@@ -17,7 +17,7 @@ public sealed record PilotSkill(double Reaction, double AimError, double Trigger
     private static readonly PilotSkill[] All =
     [
         new(Reaction: 0.5, AimError: 0.22, Trigger: 0.35, Aggression: 0.35, Sight: 600, Speed: 170, Raids: 0.4, Hero: 0.04, Weapons: false),
-        new(Reaction: 0.25, AimError: 0.1, Trigger: 0.6, Aggression: 0.65, Sight: 800, Speed: 240, Raids: 0.5, Hero: 0.25, Weapons: true),
+        new(Reaction: 0.28, AimError: 0.12, Trigger: 0.52, Aggression: 0.6, Sight: 800, Speed: 240, Raids: 0.5, Hero: 0.25, Weapons: true),
         new(Reaction: 0.1, AimError: 0.03, Trigger: 1.0, Aggression: 0.9, Sight: 1200, Speed: 320, Raids: 0.65, Hero: 0.8, Weapons: true),
     ];
 
@@ -137,6 +137,7 @@ public sealed class ComputerPilot(Ship ship, Random random)
     private ShipInput Decide(World world, PilotSkill skill)
     {
         if (!Ship.InBase && FleePull(world) is { } flee) return flee;
+        if (Ship.Upgrading > 0 && Ship.InBase) return new ShipInput(false, false, false, Brake: true);
         // Waits until it is in good shape, but not for the last bit. Leaving gives back the rest of the coins.
         if (Ship.Repairing > 0 && Ship.InBase && Ship.Health < Ship.MaxHealth * GoodShape) return new ShipInput(false, false, false, Brake: true);
         if (WantsToShop(world, skill))
@@ -370,12 +371,8 @@ public sealed class ComputerPilot(Ship ship, Random random)
         if (!skill.Weapons) return;
         if (WantsToHealBase(world, skill)) world.Buy(Ship, ShopItem.BaseHealing);
         if (random.NextDouble() < 0.5) world.Buy(Ship, ShopItem.BaseGun);
-        foreach (var item in new[] { ShopItem.Cruiser, ShopItem.Fighter, ShopItem.Shield, ShopItem.Heavy, ShopItem.ShortLaser })
-        {
-            // A Cruiser is better than a Fighter, so don't go back.
-            if (item == ShopItem.Fighter && Ship.Level > 0) continue;
+        foreach (var item in new[] { ShopItem.ShipUpgrade, ShopItem.Shield, ShopItem.Heavy, ShopItem.ShortLaser })
             Shop.TryBuy(Ship, item);
-        }
     }
 
     private double TurnTo(double angle) => WrapMath.Delta(Ship.Angle, angle, 2 * Math.PI);
