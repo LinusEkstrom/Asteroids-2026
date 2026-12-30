@@ -16,7 +16,7 @@ export interface GameSummary { code: string; host: string; size: number; compute
 export interface ShipSummary { id: number; name: string; color: number; side: number; hero: number; computer: boolean }
 /** A game and who is in it, from /games/ and its code. */
 export interface GameDetails { about: GameSummary; ships: ShipSummary[] }
-/** One of the best scores, from /highscores. game, match and ship tell where it was reached. */
+/** One of the best scores, from /highscores. game, match and ship tell where it was reached. difficulty goes from 0, easy, and is null in some old scores. */
 export interface HighScore { name: string; color: number; score: number; kills: number; size: number; difficulty: number | null; when: string; game: string; match: number; ship: number }
 /** The home base of one side. */
 export interface BaseState { side: number; x: number; y: number; radius: number }

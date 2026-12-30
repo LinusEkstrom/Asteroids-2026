@@ -127,13 +127,25 @@ public sealed class RunningGame
         }
     }
 
+    /// <summary>The easiest that the computer ships have been in this match, so that nobody gets into a harder list by changing it just before the end.</summary>
+    private Difficulty _easiest;
+    private int _easiestIn;
+
+    private void NoteDifficulty()
+    {
+        if (_world.Phase != MatchPhase.Playing) return;
+        var now = _world.FillsPlaces ? _world.Difficulty : Difficulty.Easy;
+        if (_easiestIn != _world.MatchNumber || now < _easiest) _easiest = now;
+        _easiestIn = _world.MatchNumber;
+    }
+
     /// <summary>Offers what a player reached in this match to the high scores, once.</summary>
     private void HandIn(Player player)
     {
         if (player.ScoredMatch == _world.MatchNumber) return;
         player.ScoredMatch = _world.MatchNumber;
         var ship = player.Ship;
-        _scores.Add(new(ship.Name, ship.Color, ship.Score, ship.Kills, _options.Size, _world.FillsPlaces ? _world.Difficulty : null, DateTime.UtcNow, ScoreId, _world.MatchNumber, ship.Id));
+        _scores.Add(new(ship.Name, ship.Color, ship.Score, ship.Kills, _options.Size, _easiest, DateTime.UtcNow, ScoreId, _world.MatchNumber, ship.Id));
     }
 
     public GameSummary Summarize()
@@ -261,6 +273,7 @@ public sealed class RunningGame
             {
                 var before = _world.Phase;
                 _world.Step(1.0 / TickRate);
+                NoteDifficulty();
                 if (_world.Phase == MatchPhase.Results && before != MatchPhase.Results) _players.ForEach(HandIn);
             }
             if (++_ticks % TicksPerState != 0) return;

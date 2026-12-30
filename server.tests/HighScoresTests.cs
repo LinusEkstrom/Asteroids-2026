@@ -9,8 +9,8 @@ public sealed class HighScoresTests : IDisposable
 
     public void Dispose() => Directory.Delete(_folder, recursive: true);
 
-    private static HighScore Run(int score, string name = "Ann") =>
-        new(name, 0, score, 0, WorldSize.Small, Difficulty.Easy, new DateTime(2026, 12, 29, 0, 0, 0, DateTimeKind.Utc), "BCDF", 1, 1);
+    private static HighScore Run(int score, string name = "Ann", Difficulty? difficulty = Difficulty.Easy) =>
+        new(name, 0, score, 0, WorldSize.Small, difficulty, new DateTime(2026, 12, 29, 0, 0, 0, DateTimeKind.Utc), "BCDF", 1, 1);
 
     [Fact]
     public void The_ten_best_are_kept_in_order_and_after_a_restart()
@@ -22,6 +22,54 @@ public sealed class HighScoresTests : IDisposable
         Assert.Equal(expected, scores.List().Select(s => s.Score));
         Assert.Equal(["Ann", "Bo"], scores.List().Take(2).Select(s => s.Name));
         Assert.Equal(scores.List(), new HighScores(File_).List());
+    }
+
+    [Fact]
+    public void Each_difficulty_has_its_own_ten_best()
+    {
+        var scores = new HighScores(File_);
+        for (var i = 1; i <= 12; i++)
+        {
+            scores.Add(Run(1000 + i, difficulty: Difficulty.Easy));
+            scores.Add(Run(i, difficulty: Difficulty.Hard));
+        }
+        scores.Add(Run(500, difficulty: Difficulty.Moderate));
+        scores.Add(Run(1011, "Bo", difficulty: null)); // Without computer ships it counts as easy.
+        void Check(HighScores all)
+        {
+            int[] Of(Difficulty difficulty) => [.. all.List().Where(s => s.ListedAs() == difficulty).Select(s => s.Score)];
+            Assert.Equal([1012, 1011, 1011, 1010, 1009, 1008, 1007, 1006, 1005, 1004], Of(Difficulty.Easy));
+            Assert.Equal([500], Of(Difficulty.Moderate));
+            Assert.Equal([12, 11, 10, 9, 8, 7, 6, 5, 4, 3], Of(Difficulty.Hard));
+        }
+        Check(scores);
+        Check(new HighScores(File_));
+        Assert.True(scores.Remove(Run(1011, "Bo", difficulty: null)));
+        Assert.Equal(20, new HighScores(File_).List().Count);
+    }
+
+    [Theory]
+    [InlineData(Difficulty.Easy, Difficulty.Hard, Difficulty.Easy)]
+    [InlineData(Difficulty.Hard, Difficulty.Moderate, Difficulty.Moderate)]
+    [InlineData(null, Difficulty.Hard, Difficulty.Easy)]
+    [InlineData(Difficulty.Hard, null, Difficulty.Easy)]
+    public void The_easiest_computer_ships_of_the_match_decide_the_list(Difficulty? before, Difficulty? after, Difficulty expected)
+    {
+        var scores = new HighScores(null);
+        var lobby = new Lobby(new MatchRules { Waiting = 0, Opening = 0.1, Length = 1, Results = 0.5 }, new ServerAddress(null), scores);
+        var (game, ann) = lobby.Create(new(WorldSize.Small, 2, before), "Ann")!.Value;
+        void Advance(double seconds) { for (var i = 0; i < seconds * RunningGame.TickRate; i++) lobby.Advance(); }
+
+        Advance(0.5);
+        ann.Ship.Score = 500;
+        game.SetComputers(ann, after);
+        Advance(0.8); // The match ends.
+        Assert.Equal(expected, Assert.Single(scores.List()).Difficulty);
+
+        Advance(0.8); // The next match only knows the new setting.
+        ann.Ship.Score = 400;
+        Advance(0.8);
+        Assert.Equal(after ?? Difficulty.Easy, scores.List().Single(s => s.Match == 2).Difficulty);
     }
 
     [Fact]
