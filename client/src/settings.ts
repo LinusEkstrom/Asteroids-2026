@@ -71,6 +71,12 @@ export function saveTeam(team: number): void {
 }
 
 const HELP = ['None', 'Some', 'A lot'];
+/** For the most help that the difficulty allows. */
+const HELP_NOTES = [
+  'Hard games are the same for everyone, without help.',
+  'You pick up coins and power-ups from farther away. Easy games allow more help.',
+  'You pick up coins and power-ups from farther away. Only for you, not for the others.',
+];
 
 export const DIFFICULTIES = ['Easy', 'Moderate', 'Hard'];
 
@@ -244,7 +250,7 @@ export class SettingsPanel {
   /** Shows which color and team are yours, and what other players have. */
   update({ ships, room, match }: State, own: ShipState): void {
     const isPlaying = match.phase === 1; // The server refuses a change of team then.
-    const state = JSON.stringify([own.color, own.help, own.side, ships.map((s) => [s.id, s.name, s.color, s.side, s.computer]), room.teamSize, room.computers, room.host, isPlaying]);
+    const state = JSON.stringify([own.color, own.help, own.side, ships.map((s) => [s.id, s.name, s.color, s.side, s.computer]), room.teamSize, room.computers, room.mostHelp, room.host, isPlaying]);
     if (state === this.shown) return;
     this.shown = state;
 
@@ -256,7 +262,11 @@ export class SettingsPanel {
       button.setAttribute('aria-label', label);
       button.setAttribute('aria-pressed', String(i === own.color));
     });
-    this.help.forEach((button, i) => button.setAttribute('aria-pressed', String(i === own.help)));
+    this.help.forEach((button, i) => {
+      button.setAttribute('aria-pressed', String(i === own.help));
+      button.disabled = i > room.mostHelp;
+    });
+    document.querySelector<HTMLElement>('#help-note')!.textContent = HELP_NOTES[room.mostHelp]!;
     this.teams.forEach((button, i) => {
       const players = ships.filter((s) => s.side === i && !s.computer).length;
       button.textContent = `${TEAMS[i]!.name} (${players} of ${room.teamSize})`;

@@ -167,7 +167,7 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
     /// <summary>Takes damage before the ship does. Comes from power-ups.</summary>
     public double Shield { get; set; }
 
-    /// <summary>Chosen by the player, so that people who play differently well can play together.</summary>
+    /// <summary>Chosen by the player, so that people who play differently well can play together. World.HelpFor has what the difficulty allows of it.</summary>
     public HelpLevel Help { get; set; }
 
     /// <summary>Only goes up, and decides who did best. Coins are for spending.</summary>

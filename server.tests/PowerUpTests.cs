@@ -320,8 +320,7 @@ public class PowerUpTests
     [Theory]
     [InlineData(Difficulty.Easy, HelpLevel.Some, 64)]
     [InlineData(Difficulty.Easy, HelpLevel.Lots, 100)]
-    [InlineData(Difficulty.Hard, HelpLevel.Some, 40)]
-    [InlineData(Difficulty.Hard, HelpLevel.Lots, 76)]
+    [InlineData(Difficulty.Moderate, HelpLevel.Some, 40)]
     public void Help_is_only_for_the_player_who_wants_it(Difficulty difficulty, HelpLevel help, double reach)
     {
         _world.SetDifficulty(difficulty);
@@ -333,6 +332,24 @@ public class PowerUpTests
         _world.AddPickup(new Pickup(901, PickupKind.Coin, 25, _shooter.X + _shooter.Radius + reach + 1, _shooter.Y, 0, 0));
         _world.Step(Tick);
         Assert.Equal(helped + 25, _shooter.Coins);
+    }
+
+    [Theory]
+    [InlineData(Difficulty.Moderate, 40)] // As with some.
+    [InlineData(Difficulty.Hard, 16)] // As with none.
+    public void Harder_games_allow_less_help_but_remember_what_was_wanted(Difficulty difficulty, double reach)
+    {
+        _shooter.Help = HelpLevel.Lots;
+        _world.SetDifficulty(difficulty);
+        var coins = _shooter.Coins;
+        _world.AddPickup(new Pickup(900, PickupKind.Coin, 25, _shooter.X + _shooter.Radius + reach + 1, _shooter.Y, 0, 0));
+        _world.Step(Tick);
+        Assert.Equal(coins, _shooter.Coins);
+        _world.AddPickup(new Pickup(901, PickupKind.Coin, 25, _shooter.X + _shooter.Radius + reach - 1, _shooter.Y, 0, 0));
+        _world.Step(Tick);
+        Assert.Equal(coins + 25, _shooter.Coins);
+        _world.SetDifficulty(Difficulty.Easy);
+        Assert.Equal(HelpLevel.Lots, _world.HelpFor(_shooter));
     }
 
     [Fact]

@@ -28,8 +28,8 @@ public sealed record StationState(double X, double Y, double Shield, double MaxS
 public sealed record StingerState(int Id, double X, double Y, double Angle, double Health, double MaxHealth);
 
 /// <summary>StartsIn is how many seconds the waiting room is still open, or null when the game has started. Host is the ship of the player who can start it.
-/// Computers is how good the computer ships in the empty places are, or null when they stay empty.</summary>
-public sealed record RoomState(double? StartsIn, int Host, int TeamSize, Difficulty? Computers);
+/// Computers is how good the computer ships in the empty places are, or null when they stay empty. MostHelp is the most help that the difficulty allows.</summary>
+public sealed record RoomState(double? StartsIn, int Host, int TeamSize, Difficulty? Computers, HelpLevel MostHelp);
 
 public sealed record StateMessage(long Tick, int Wave, double NextWaveIn, MatchState Match, StationState? Station, IReadOnlyList<BaseCondition> Bases, RoomState Room, IReadOnlyList<ShipState> Ships,
     IReadOnlyList<ShotState> Shots, IReadOnlyList<BeamState> Beams, IReadOnlyList<RockState> Rocks, IReadOnlyList<PickupState> Pickups, IReadOnlyList<CrashState> Crashes, IReadOnlyList<HoleState> Holes,

@@ -19,6 +19,9 @@ public sealed class Pickup(int id, PickupKind kind, int value, double x, double 
     private static readonly double[] Reach = [40, Radius, Radius];
     /// <summary>What is added for a player who wants help, by how much.</summary>
     private static readonly double[] HelpReach = [0, 24, 60];
+    /// <summary>The most help that a player can have. Hard games are the same for everyone.</summary>
+    private static readonly HelpLevel[] Most = [HelpLevel.Lots, HelpLevel.Some, HelpLevel.None];
+    public static HelpLevel MostHelp(Difficulty difficulty) => Most[(int)difficulty];
     public static double ReachOf(Difficulty difficulty, HelpLevel help) => Reach[(int)difficulty] + HelpReach[(int)help];
 
     public int Id { get; } = id;
