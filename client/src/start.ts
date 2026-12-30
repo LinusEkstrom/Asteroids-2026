@@ -66,6 +66,9 @@ export class StartScreen {
       this.leave({ ...this.choice });
     };
     document.querySelector<HTMLButtonElement>('#find-button')!.onclick = () => this.leave({ ...this.choice, find: 1 });
+    // Only a low window has this button. A higher one shows the scores all the time.
+    const scores = document.querySelector<HTMLButtonElement>('#scores-button')!;
+    scores.onclick = () => { scores.textContent = this.root.classList.toggle('show-scores') ? 'Back' : 'High scores'; };
     for (const event of ['pointermove', 'pointerdown', 'keydown', 'focus']) addEventListener(event, () => this.wake());
     document.addEventListener('visibilitychange', () => { if (!document.hidden) this.wake(); });
   }

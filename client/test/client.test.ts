@@ -1,4 +1,6 @@
 // The wrap examples are shared with server.tests/WrapMathTests.cs.
+import { adviceFor } from '../src/full-screen.ts';
+import { sizeFor } from '../src/screen.ts';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -440,4 +442,17 @@ test('a joystick turns the ship, and pushing it further makes the ship faster', 
   // Further out than the ring is as fast as it gets.
   assert.deepEqual(stickAt(-300, 0), { thrust: true, aim: 3.14, push: 1 });
   assert.deepEqual(stickAt(0, -49), { thrust: true, aim: -1.58, push: 1 });
+});
+
+test('the page is as large as what the browser shows, but a keyboard only covers it', () => {
+  const sideways = { wide: 844, high: 290 };
+  assert.deepEqual(sizeFor(sideways, { wide: 390, high: 700 }, false), sideways);
+  assert.deepEqual(sizeFor({ wide: 844, high: 120 }, sideways, true), sideways);
+  assert.deepEqual(sizeFor({ wide: 844, high: 340 }, sideways, true), { wide: 844, high: 340 });
+  assert.deepEqual(sizeFor({ wide: 390, high: 400 }, sideways, true), { wide: 390, high: 400 });
+});
+
+test('an iPhone is told about the home screen, and others about another browser', () => {
+  assert.match(adviceFor('Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X)').steps.join(' '), /Add to Home Screen/);
+  assert.match(adviceFor('Mozilla/5.0 (Linux; Android 16)').steps.join(' '), /usual browser/);
 });
