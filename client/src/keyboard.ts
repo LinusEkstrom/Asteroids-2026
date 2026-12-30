@@ -1,6 +1,9 @@
 import type { Input } from './protocol.ts';
+import { noticeKeys } from './touch-mode.ts';
 
-const controls: Record<string, keyof Input> = {
+type Control = 'left' | 'right' | 'thrust' | 'brake' | 'fire';
+
+const controls: Record<string, Control> = {
   ArrowLeft: 'left', KeyA: 'left',
   ArrowRight: 'right', KeyD: 'right',
   ArrowUp: 'thrust', KeyW: 'thrust',
@@ -44,6 +47,7 @@ export function listenToKeyboard(onChange: (input: Input) => void, onNumber: (nu
     if (/^Key[PBMQERF]$/.test(e.code) && !e.repeat) onLetter(e.code.slice(3));
     if (e.code === 'KeyW' && !held.has(e.code) && (e.repeat || onW())) return;
     if (!(e.code in controls)) return;
+    noticeKeys();
     noticeSteering(e.code);
     e.preventDefault();
     held.add(e.code);

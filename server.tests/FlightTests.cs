@@ -9,7 +9,7 @@ namespace Asteroids.Server.Tests;
 /// </summary>
 public class FlightTests
 {
-    public sealed record Leg(int Ticks, bool Left = false, bool Right = false, bool Thrust = false, bool Brake = false);
+    public sealed record Leg(int Ticks, bool Left = false, bool Right = false, bool Thrust = false, bool Brake = false, double? Aim = null, double Push = 1);
     public sealed record RockAt(int Size, double X, double Y, double Vx, double Vy);
     public sealed record Example(string Name, int Level, Hero Hero, double X, double Y, double Angle, double Vx, double Vy, Leg[] Legs, RockAt[] Rocks, bool Dash = false, bool Slow = false);
     public sealed record Place(double X, double Y, double Angle, double Vx, double Vy);
@@ -29,6 +29,11 @@ public class FlightTests
         new("a rock in the way", 0, Hero.Magda, 2400, 500, 0, 300, 20, [new(40)], [new(1, 2520, 510, -40, 0)]),
         new("a huge rock in the way", 2, Hero.Magda, 2400, 500, 0, 300, 20, [new(40, Thrust: true)], [new(0, 2550, 520, 10, -30)]),
         new("coming to rest in the own base", 0, Hero.Magda, 0, 0, 0, 200, 40, [new(40)], []),
+        new("a joystick turns the ship the short way without thrust", 0, Hero.Magda, 2400, 500, 3, 100, 0, [new(40, Aim: -2.5)], []),
+        new("a joystick far out turns and flies", 1, Hero.Vega, 2400, 500, 0, 0, 0, [new(90, Thrust: true, Aim: 2.5)], []),
+        new("a joystick halfway out keeps half the speed", 0, Hero.Magda, 2400, 500, 0, 0, 0, [new(90, Thrust: true, Aim: 0.3, Push: 0.5)], []),
+        new("pulling a joystick back slows down", 2, Hero.Flint, 2400, 500, 0, 450, 60, [new(50, Thrust: true, Aim: 0.1, Push: 0.3)], []),
+        new("a dash with a joystick", 0, Hero.Vega, 2400, 300, 0.4, 0, 0, [new(80, Thrust: true, Aim: 1, Push: 0.4)], [], Dash: true),
         new("bouncing off the other base", 0, Hero.Magda, 0, 1, 0, 400, 30, [new(50, Thrust: true)], []),
     ];
 
@@ -49,7 +54,7 @@ public class FlightTests
         for (var i = 0; i < flight.Rocks.Length; i++) world.AddRock(new Rock(i + 1, flight.Rocks[i].Size, flight.Rocks[i].X, flight.Rocks[i].Y, flight.Rocks[i].Vx, flight.Rocks[i].Vy));
         foreach (var leg in flight.Legs)
         {
-            ship.Input = new ShipInput(leg.Left, leg.Right, leg.Thrust, leg.Brake);
+            ship.Input = new ShipInput(leg.Left, leg.Right, leg.Thrust, leg.Brake, Aim: leg.Aim, Push: leg.Push);
             for (var i = 0; i < leg.Ticks; i++) world.Step(1.0 / 60);
         }
         return new(flight with { X = x, Y = y, Vx = start.VelocityX, Vy = start.VelocityY }, [.. world.Bases.Select(b => new { b.Side, b.X, b.Y, b.Radius })],
@@ -78,5 +83,37 @@ public class FlightTests
             Assert.Equal(end.Vx, now.End.Vx, 6);
             Assert.Equal(end.Vy, now.End.Vy, 6);
         }
+    }
+
+    [Fact]
+    public void A_joystick_halfway_out_keeps_half_the_top_speed()
+    {
+        var ship = new World(Width, Height).AddShipInSpace(0);
+        ship.Hero = Hero.Magda;
+        ship.Input = new ShipInput(false, false, Thrust: true, Aim: 1, Push: 0.5);
+        for (var i = 0; i < 300; i++) ship.Step(1.0 / 60, Width, Height);
+        Assert.Equal(1, ship.Angle, 6);
+        Assert.Equal(Ship.MaxSpeed / 2, Math.Sqrt(ship.VelocityX * ship.VelocityX + ship.VelocityY * ship.VelocityY), Ship.MaxSpeed * 0.01);
+    }
+
+    [Fact]
+    public void A_joystick_first_turns_the_ship_around_and_then_thrusts()
+    {
+        var ship = new World(Width, Height).AddShipInSpace(0);
+        (ship.Angle, ship.VelocityX, ship.VelocityY) = (0, 0, 0);
+        ship.Input = new ShipInput(false, false, Thrust: true, Aim: Math.PI);
+        for (var i = 0; i < 20; i++) ship.Step(1.0 / 60, Width, Height);
+        Assert.Equal(0, ship.VelocityX);
+        for (var i = 0; i < 60; i++) ship.Step(1.0 / 60, Width, Height);
+        Assert.True(ship.VelocityX < -100);
+    }
+
+    [Fact]
+    public void Odd_numbers_from_a_browser_do_no_harm()
+    {
+        Assert.Null(ShipInput.From(false, false, true, false, false, double.PositiveInfinity, 1).Aim);
+        Assert.Equal(1, ShipInput.From(false, false, true, false, false, 7 * Math.PI, 40).Push);
+        Assert.Equal(Math.PI, Math.Abs(ShipInput.From(false, false, true, false, false, 7 * Math.PI, null).Aim!.Value), 6);
+        Assert.Equal(1, ShipInput.From(false, false, true, false, false, 0, double.NaN).Push);
     }
 }
