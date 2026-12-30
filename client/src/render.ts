@@ -230,7 +230,7 @@ export class Renderer {
         drawShipFires(ctx, ship.level, ship.angle, now);
         ctx.restore();
       }
-      if (ship.repairing > 0) {
+      if (ship.repairing > 0 || ship.upgrading > 0) {
         ctx.save();
         ctx.translate(x, y);
         drawShipWorkers(ctx, (MARK_REACH[ship.level] ?? MARK_REACH[0]!) - 12, now);

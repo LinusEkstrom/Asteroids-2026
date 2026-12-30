@@ -309,7 +309,6 @@ const heroes = ['#room-heroes', '#shop-heroes'].map((id) => new HeroPicker(docum
 const results = new Results(() => send({ type: 'ready' }));
 const shop = new Shop({
   buy: (item) => send({ type: 'buy', item }),
-  change: (level) => send({ type: 'ship', level }),
   refuse: () => sound.play('refused'),
 });
 
@@ -331,14 +330,14 @@ listenToKeyboard((changed) => {
 }, (number) => {
   if (!game) return;
   // In the shop the number keys buy, and outside it they choose a weapon.
-  if (shop.isOpen) shop.press(number);
+  if (shop.isOpen) shop.press(String(number));
   else if (number <= 5) selectWeapon(number - 1);
 }, (letter) => {
   if (!game && letter !== 'M') return;
   if (letter === 'P') panel.toggle();
   else if (letter === 'Q' || letter === 'E') {
     // In the shop they buy for the base, and just after it has closed they do nothing, so that no saved one is used by mistake.
-    if (shop.isOpen) shop.pressLetter(letter);
+    if (shop.isOpen) shop.press(letter);
     else if (!shop.hasJustClosed) useSaved(letter === 'Q' ? 'health' : 'shield');
   }
   else if (letter === 'R' || letter === 'F') useSkill(letter === 'F');
@@ -350,7 +349,7 @@ listenToKeyboard((changed) => {
   else openShop();
 }, () => {
   if (!shop.isOpen || usesLetters()) return false;
-  shop.pressLetter('W');
+  shop.press('W');
   return true;
 });
 

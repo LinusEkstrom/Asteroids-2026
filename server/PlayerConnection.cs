@@ -144,8 +144,6 @@ public static class PlayerConnection
                 game.UseSaved(player, (PickupKind)kind);
             else if (message?.Type == "ready")
                 game.SetReady(player);
-            else if (message is { Type: "ship", Level: { } level })
-                game.SwitchShip(player, level);
             else if (message is { Type: "weapon", Weapon: { } weapon })
                 game.SelectWeapon(player, (Weapon)weapon);
         }
