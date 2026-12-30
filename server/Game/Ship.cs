@@ -243,7 +243,8 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
     }
 
     public void AddAmmunition(Weapon weapon) => AddAmmunition(weapon, WeaponClass.Of(weapon).Ammunition);
-    public void AddAmmunition(Weapon weapon, int count) => _ammunition[(int)weapon] += count;
+    public void AddAmmunition(Weapon weapon, int count) => _ammunition[(int)weapon] += Math.Min(count, RoomFor(weapon));
+    public int RoomFor(Weapon weapon) => WeaponClass.Of(weapon).Most - _ammunition[(int)weapon];
     public void AddShield(double amount) => Shield = Math.Min(MaxShield, Shield + amount);
     public void Heal(double amount) => Health = Math.Min(MaxHealth, Health + amount);
 

@@ -7,8 +7,8 @@ const LIFETIME = 20;
 const PICKUPS = [
   { color: '#ffd23d', sign: '' },
   { color: '#ff9b4a', sign: '2' },
-  { color: '#ff5d7d', sign: '3' },
-  { color: '#c77dff', sign: '4' },
+  { color: '#c77dff', sign: '3' },
+  { color: '#ff5d7d', sign: '4' },
   { color: '#ffe03d', sign: '5' },
   { color: '#58c8ff', sign: 'shield' },
   { color: '#5fe08a', sign: 'repair' },

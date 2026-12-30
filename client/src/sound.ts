@@ -50,12 +50,13 @@ export function listen(before: State, now: State, ownId: number, world: { width:
     if (shot.kind === 0) heard.push({ name: 'shoot', ...at(shot) });
     else if (shot.kind === 1) heard.push({ name: 'strongShot', ...at(shot) });
     else if (shot.kind === 2) heard.push({ name: 'strongShot', rate: 0.6, ...at(shot) });
+    else if (shot.kind === 5) heard.push({ name: 'boom', rate: 1.8, volume: 0.5, ...at(shot) });
     else if (!burst) {
       burst = true;
       heard.push({ name: 'clusterBomb', rate: shot.kind === 4 ? 1.35 : 1, ...at(shot) });
     }
   }
-  for (const beam of now.beams) if (beam.age <= since) heard.push({ name: 'laser', rate: beam.length > 300 ? 0.9 : 1.2, ...at(beam) });
+  for (const beam of now.beams) if (beam.age <= since) heard.push({ name: 'laser', rate: 0.9, ...at(beam) });
 
   const rocks = new Set(now.rocks.map((r) => r.id));
   for (const rock of before.rocks) if (!rocks.has(rock.id)) heard.push({ name: 'rockBreak', rate: [0.65, 0.85, 1.15, 1.45][rock.size]!, ...at(rock) });
