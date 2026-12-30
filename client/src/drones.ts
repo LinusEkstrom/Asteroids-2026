@@ -9,11 +9,15 @@ export function dronesOf(bases: BaseCondition[]): Drone[] {
   return bases.flatMap(({ drones }, side) => drones.flying.map((drone) => ({ ...drone, id: drone.id * 2 + side, side })));
 }
 
+/** Makes the drawing as large as what shots hit, a radius of 13 as in server/Game/Fighter.cs. */
+const SCALE = 0.7;
+
 /** Draws a drone at (0, 0) of ctx, turned the way it flies: a round body between four humming rotors, with a lamp in the color of its team. */
 export function drawDrone(ctx: CanvasRenderingContext2D, { id, side, angle }: Drone, hit: boolean, now: number): void {
   const { color } = TEAMS[side]!;
   ctx.save();
   ctx.rotate(angle);
+  ctx.scale(SCALE, SCALE);
   ctx.lineCap = 'round';
   for (const [x, y] of [[8, 9], [8, -9], [-8, 9], [-8, -9]] as const) {
     ctx.strokeStyle = hit ? '#ffffff' : '#7c8aa6';
