@@ -35,6 +35,12 @@ var app = builder.Build();
 app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(4), KeepAliveTimeout = TimeSpan.FromSeconds(8) });
 app.UseSecurityHeaders();
 app.UseLogins(logins);
+// An address that is easy to say. The old one, /privacy.html, still works, because Google and Facebook may have it.
+app.UseWhen(context => context.Request.Path.Value?.TrimEnd('/') == "/privacy-policy", page => page.Use((context, next) =>
+{
+    context.Request.Path = "/privacy.html";
+    return next();
+}));
 app.UseDefaultFiles();
 app.UseStaticFiles();
 
