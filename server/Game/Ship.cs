@@ -21,14 +21,15 @@ public readonly record struct ShipInput(bool Left, bool Right, bool Thrust, bool
 /// <param name="Radius">Size in world units. Ships collide as circles.</param>
 /// <param name="Acceleration">Units per second, per second.</param>
 /// <param name="Braking">Units per second, per second.</param>
-public sealed record ShipClass(double Health, double Radius, double Acceleration, double Braking)
+/// <param name="Price">In coins, for the upgrade from the level before.</param>
+public sealed record ShipClass(double Health, double Radius, double Acceleration, double Braking, int Price)
 {
     /// <summary>One per level. client/src/ships.ts holds the matching pictures.</summary>
     public static readonly ShipClass[] Levels =
     [
-        new(Health: 100, Radius: 18, Acceleration: 420, Braking: 420), // Scout
-        new(Health: 150, Radius: 22, Acceleration: 350, Braking: 340), // Fighter
-        new(Health: 200, Radius: 27, Acceleration: 290, Braking: 270), // Cruiser
+        new(Health: 100, Radius: 18, Acceleration: 420, Braking: 420, Price: 0), // Scout
+        new(Health: 150, Radius: 22, Acceleration: 350, Braking: 340, Price: 150), // Fighter
+        new(Health: 200, Radius: 27, Acceleration: 290, Braking: 270, Price: 250), // Cruiser
     ];
 }
 
@@ -201,10 +202,8 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
     {
         Array.Clear(_ammunition);
         LoseSaved();
-        Repairing = 0;
+        Repairing = Upgrading = 0;
         Experience = 0;
-        _owned.Clear();
-        _owned.Add(0);
         SetLevel(0);
         (Weapon, Input, _wantsToFire, _reload) = (Weapon.Basic, default, false, 0);
         (Health, Shield, RespawnIn, ProtectedFor, JustDestroyed) = (MaxHealth, 0, 0, 0, false);
@@ -228,7 +227,6 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
     public void AddAmmunition(Weapon weapon, int count) => _ammunition[(int)weapon] += count;
     public void AddShield(double amount) => Shield = Math.Min(MaxShield, Shield + amount);
     public void Heal(double amount) => Health = Math.Min(MaxHealth, Health + amount);
-    public void Repair() => Health = MaxHealth;
 
     public const double RepairPerSecond = 10;
 
@@ -263,6 +261,37 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
     {
         if (Repairing > 1e-9) Coins += _repairPrice - (int)Math.Ceiling(_repaired / Shop.HealthPerCoin - 1e-9);
         Repairing = 0;
+    }
+
+    public const double UpgradeSeconds = 5;
+
+    /// <summary>Seconds until the ship is one level higher, as long as it stays in the base. A repair can go on at the same time.</summary>
+    public double Upgrading { get; private set; }
+
+    /// <summary>What the next level costs, or null when this is the best ship.</summary>
+    public int? UpgradePrice => Level + 1 < ShipClass.Levels.Length ? ShipClass.Levels[Level + 1].Price : null;
+    private int _upgradePaid;
+
+    /// <summary>Starts an upgrade that has just been paid.</summary>
+    public void StartUpgrade(int price) => (Upgrading, _upgradePaid) = (UpgradeSeconds, price);
+
+    /// <summary>Goes on with the upgrade. A ship that leaves the base too early gets all the coins back.</summary>
+    public void StepUpgrade(double seconds)
+    {
+        if (Upgrading <= 0) return;
+        if (!Alive || !InBase)
+        {
+            Coins += _upgradePaid;
+            Upgrading = 0;
+            return;
+        }
+        Upgrading -= seconds;
+        if (Upgrading > 1e-9) return;
+        Upgrading = 0;
+        // The new parts are whole and the old damage stays, so that a repair just goes on.
+        var before = MaxHealth;
+        Level++;
+        Health += MaxHealth - before;
     }
 
     public const int MaxSaved = 3; // of each kind
@@ -327,12 +356,7 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
     /// <summary>Seconds left during which a ship that came back can't be hurt. They only count outside the base.</summary>
     public double ProtectedFor { get; private set; }
 
-    private readonly HashSet<int> _owned = [0];
-    public bool Owns(int level) => _owned.Contains(level);
-    public void AddShip(int level) => _owned.Add(level);
-    public IEnumerable<int> Owned => _owned.Order();
-
-    /// <summary>Changes the kind of ship. A damaged ship stays equally damaged, so switching never repairs it.</summary>
+    /// <summary>Changes the kind of ship at once. A damaged ship stays equally damaged.</summary>
     public void SetLevel(int level)
     {
         if (level < 0 || level >= ShipClass.Levels.Length) return;

@@ -41,7 +41,7 @@ public sealed record StateMessage(long Tick, int Wave, double NextWaveIn, MatchS
 public sealed record ShipState(int Id, string Name, int Color, int Level, double X, double Y, double Angle, bool Thrust, bool Brake,
     double Health, double MaxHealth, double Shield, double RespawnIn, double ProtectedFor,
     int Score, int Coins, Weapon Weapon, IReadOnlyList<int> Ammunition,
-    int Side, bool InBase, bool CanShop, IEnumerable<int> Owned, bool Computer,
+    int Side, bool InBase, bool CanShop, int? UpgradePrice, double Upgrading, bool Computer,
     double Damage, int Kills, int Deaths, bool CanBuyStarters, bool Ready, IReadOnlyList<int> SavedHealth, IReadOnlyList<int> SavedShield,
     Hero Hero, double SkillReadyIn, bool Dashing, bool CanPickHero, int Experience, int HeroLevel, double BigReadyIn, bool Ghost, bool Umbrella, double Repairing, bool Slow,
     double Vx, double Vy, double TopSpeed, double DashFor, HelpLevel Help);
@@ -82,13 +82,13 @@ public sealed record MonsterState(int Id, MonsterKind Kind, double X, double Y, 
 public sealed record StrikeState(double Angle, double Length, double Age);
 
 /// <summary>From the browser. Type "input" holds the pressed controls, with an aim in radians and a push from 0 to 1 from a joystick, "settings" the wanted color and how much help the player wants,
-/// "name" the wanted nickname, which is refused when it is rude, "weapon" the wanted weapon, "team" the team to change to, "buy" something to buy in the base, "ship" the level of an owned ship to change to,
+/// "name" the wanted nickname, which is refused when it is rude, "weapon" the wanted weapon, "team" the team to change to, "buy" something to buy in the base,
 /// "hero" the wanted hero, "skill" uses its skill, or the big one when the item is 1, "use" a saved pickup, with its kind as the item, "ready" skips the rest of the results,
 /// "start" ends the waiting, and "computers" sets how good computer ships are, or turns them off when there is no difficulty.
 /// "remove" takes the player with that ship out of the game. Only the first player can send those three.
 /// "logout" plays on without the account.
 /// "ping" is answered with the same number.</summary>
-public sealed record ClientMessage(string? Type, bool Left, bool Right, bool Thrust, bool Brake, bool Fire, int? Color, int? Level, int? Weapon, int? Item, int? Team, int? Difficulty, int? Hero, string? Name, int? Ship, double? Aim, double? Push, int? Help);
+public sealed record ClientMessage(string? Type, bool Left, bool Right, bool Thrust, bool Brake, bool Fire, int? Color, int? Weapon, int? Item, int? Team, int? Difficulty, int? Hero, string? Name, int? Ship, double? Aim, double? Push, int? Help);
 
 public static class Json
 {

@@ -121,7 +121,9 @@ public class MatchTests
     {
         Run(3.1);
         _comet.Coins = 900;
-        Assert.True(_world.Buy(_comet, ShopItem.Cruiser));
+        Assert.True(_world.Buy(_comet, ShopItem.ShipUpgrade));
+        Run(5.1);
+        Assert.Equal(1, _comet.Level);
         GoToEnemyBase();
         _meteor.InBase = false;
         _meteor.TakeDamage(1000, _comet);
@@ -139,7 +141,7 @@ public class MatchTests
         Assert.Equal((MatchPhase.Opening, 2), (_world.Phase, _world.MatchNumber));
         Assert.Equal((0, 30, 0, 0.0, 0), (_comet.Score, _comet.Coins, _comet.Level, _comet.DamageDone, _comet.Kills));
         Assert.Equal(0, _meteor.Deaths);
-        Assert.True(_comet.InBase && _meteor.InBase && _meteor.Alive && !_comet.Owns(2));
+        Assert.True(_comet.InBase && _meteor.InBase && _meteor.Alive);
         Assert.Equal((3000, 1000), (_world.Bases[1].Health, _world.Bases[1].Shield));
         Assert.Null(_world.Winner);
     }
