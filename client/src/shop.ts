@@ -1,5 +1,6 @@
 import { icon, type IconName, paintShip } from './icons.ts';
 import { usesLetters } from './keyboard.ts';
+import { onRestored, timesRestored } from './paint.ts';
 import type { BaseCondition, DronesState, ShipState } from './protocol.ts';
 
 /** In the order of ShopItem in server/Game/Shop.cs. part is set for what isn't always there. */
@@ -115,6 +116,7 @@ export class Shop {
       const button = document.createElement('button');
       const [keyLabel, name, amount, price] = ['kbd', 'span', 'em', 'b'].map((tag) => document.createElement(tag)) as [HTMLElement, HTMLElement, HTMLElement, HTMLElement];
       const picture = item.icon ? null : document.createElement('canvas');
+      if (picture) onRestored(picture, () => {});
       [keyLabel.textContent, name.textContent, amount.textContent] = [key, item.name, item.amount];
       button.type = 'button';
       button.append(keyLabel, picture ?? icon(item.icon!), name, amount, price);
@@ -191,7 +193,7 @@ export class Shop {
 
   private show(): void {
     const own = this.own!;
-    const content = JSON.stringify([own.coins, own.ammunition[MISSILES], own.color, own.hero, own.shield, own.shieldComing, own.health, own.repairing, own.level, own.upgrading, own.canShop, own.canBuyStarters, own.canPickHero, usesLetters(), this.home && [this.home.shield + this.home.shieldComing >= this.home.maxShield, this.home.health < this.home.maxHealth, this.home.healing > 0, this.home.gun.level, this.home.drones.installed, this.home.drones.waiting, this.home.drones.flying.length, Math.ceil(this.home.drones.nextIn)]]);
+    const content = JSON.stringify([timesRestored(), own.coins, own.ammunition[MISSILES], own.color, own.hero, own.shield, own.shieldComing, own.health, own.repairing, own.level, own.upgrading, own.canShop, own.canBuyStarters, own.canPickHero, usesLetters(), this.home && [this.home.shield + this.home.shieldComing >= this.home.maxShield, this.home.health < this.home.maxHealth, this.home.healing > 0, this.home.gun.level, this.home.drones.installed, this.home.drones.waiting, this.home.drones.flying.length, Math.ceil(this.home.drones.nextIn)]]);
     if (content === this.shown) return;
     this.shown = content;
     this.coins.textContent = own.canShop ? String(own.coins) : 'Slow down to buy';
@@ -207,7 +209,7 @@ export class Shop {
     const nextLevel = Math.min(own.level + 1, SHIPS.length - 1);
     const nextShip = SHIPS[nextLevel]!;
     [this.upgrade.name.textContent, this.upgrade.amount.textContent] = [own.upgradePrice === null ? nextShip.name : `Upgrade to ${nextShip.name}`, nextShip.amount];
-    const looks = `${nextLevel} ${own.color} ${own.hero}`;
+    const looks = `${nextLevel} ${own.color} ${own.hero} ${timesRestored()}`;
     if (looks !== this.painted) {
       this.painted = looks;
       paintShip(this.upgrade.picture!, nextLevel, own.color, own.hero);

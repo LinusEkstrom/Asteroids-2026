@@ -1,3 +1,4 @@
+import { paint } from './paint.ts';
 import { seededRandom } from './random.ts';
 import { delta, wrap } from './wrap.ts';
 
@@ -92,14 +93,6 @@ function makeStars(seed: number, count: number, width: number, height: number, m
   }));
 }
 
-export function paint(width: number, height: number, draw: (ctx: CanvasRenderingContext2D) => void): HTMLCanvasElement {
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  draw(canvas.getContext('2d')!);
-  return canvas;
-}
-
 /**
  * Soft clouds of color on a nearly black sky, painted small and stretched. Each pixel is worked out exactly and
  * then rounded up or down at random, because plain gradients this dark show visible steps.
@@ -150,8 +143,8 @@ function galaxies(): SkyObject[] {
 
 /** A spiral of tiny stars around a glowing middle, seen at an angle. */
 function paintGalaxy(seed: number, hue: number, flatness: number, tilt: number): HTMLCanvasElement {
-  const random = seededRandom(seed);
   return paint(400, 400, (ctx) => {
+    const random = seededRandom(seed);
     ctx.translate(200, 200);
     ctx.rotate(tilt);
     ctx.scale(1, flatness);
@@ -189,10 +182,9 @@ function planets(): SkyObject[] {
 /** A planet lit from the upper left: striped with bands, or spotted without. Dim, so that it stays in the background. */
 function paintPlanet(planet: { seed: number; hue: number; bands: number; ring?: boolean }): HTMLCanvasElement {
   const { hue, bands, ring } = planet;
-  const random = seededRandom(planet.seed);
   const radius = ring ? 130 : 230;
 
-  const drawRing = (ctx: CanvasRenderingContext2D, from: number, to: number) => {
+  const drawRing = (ctx: CanvasRenderingContext2D, random: () => number, from: number, to: number) => {
     ctx.save();
     ctx.rotate(-0.35);
     ctx.scale(1, 0.27);
@@ -207,8 +199,9 @@ function paintPlanet(planet: { seed: number; hue: number; bands: number; ring?: 
   };
 
   return paint(520, 520, (ctx) => {
+    const random = seededRandom(planet.seed);
     ctx.translate(260, 260);
-    if (ring) drawRing(ctx, Math.PI, 2 * Math.PI);
+    if (ring) drawRing(ctx, random, Math.PI, 2 * Math.PI);
 
     ctx.save();
     ctx.beginPath();
@@ -255,6 +248,6 @@ function paintPlanet(planet: { seed: number; hue: number; bands: number; ring?: 
     ctx.fill();
     ctx.globalCompositeOperation = 'source-over';
 
-    if (ring) drawRing(ctx, 0, Math.PI);
+    if (ring) drawRing(ctx, random, 0, Math.PI);
   });
 }

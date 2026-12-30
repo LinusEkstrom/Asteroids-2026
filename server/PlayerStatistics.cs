@@ -6,7 +6,15 @@ public enum MatchOutcome { Won, Lost, Drawn, Left }
 
 /// <summary>What a player did in one match. Seconds is how long they played.</summary>
 public sealed record MatchResult(MatchOutcome Outcome, int Score, int Kills, int Deaths, double Damage, double Seconds, Difficulty Difficulty, Hero Hero,
-    double BaseDamage = 0, int Rocks = 0, int Monsters = 0, int Coins = 0);
+    double BaseDamage = 0, int Rocks = 0, int Monsters = 0, int Coins = 0)
+{
+    /// <summary>Only what came after an earlier moment of the same match.</summary>
+    public MatchResult Since(MatchResult before) => this with
+    {
+        Score = Score - before.Score, Kills = Kills - before.Kills, Deaths = Deaths - before.Deaths, Damage = Damage - before.Damage, Seconds = Seconds - before.Seconds,
+        BaseDamage = BaseDamage - before.BaseDamage, Rocks = Rocks - before.Rocks, Monsters = Monsters - before.Monsters, Coins = Coins - before.Coins,
+    };
+}
 
 /// <summary>One line in the list of a player's latest matches.</summary>
 public sealed record PlayedMatch(DateTime When, MatchResult Result);
@@ -34,7 +42,7 @@ public sealed record PlayerStatistics(int Matches = 0, int Won = 0, int Lost = 0
     private PlayedMatch[] Latest(MatchResult result, bool again)
     {
         var before = Recent ?? [];
-        // Somebody who comes back to a match goes on from zero, so both parts are added up.
+        // The result only has what came after the player returned, so both parts are added up.
         if (again && before is [{ Result: var part }, ..])
         {
             before = [.. before.Skip(1)];

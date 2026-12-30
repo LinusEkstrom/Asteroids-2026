@@ -1,6 +1,6 @@
 import type { RockState } from './protocol.ts';
+import { paint } from './paint.ts';
 import { seededRandom } from './random.ts';
-import { paint } from './space.ts';
 
 /** From huge to tiny, as in server/Game/Rock.cs. */
 export const ROCK_RADIUS = [60, 35, 18, 9];
@@ -64,10 +64,10 @@ function drawCracks(ctx: CanvasRenderingContext2D, rock: RockState, now: number)
 }
 
 function paintRock(variant: number): HTMLCanvasElement {
-  const random = seededRandom(1000 + variant * 77);
   const radius = PICTURE * FILL;
   const hue = [28, 215, 18, 260, 35, 200][variant]!;
   return paint(PICTURE * 2, PICTURE * 2, (ctx) => {
+    const random = seededRandom(1000 + variant * 77);
     ctx.translate(PICTURE, PICTURE);
     const corners = 15;
     const outline = Array.from({ length: corners }, (_, i) => {

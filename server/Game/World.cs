@@ -403,12 +403,13 @@ public sealed partial class World(double width, double height, Random? random = 
     }
 
     /// <summary>Takes a player out of the game. While others play, a computer takes over the ship as it is.</summary>
-    public void RemoveShip(Ship ship)
+    public void RemoveShip(Ship ship, bool mayReturn = false)
     {
         if (FillsPlaces && Players > 1 && !IsComputer(ship))
         {
             (ship.Name, ship.Input, ship.Help, ship.TakenOver) = ("", default, default, true);
-            _pilots.Add(new ComputerPilot(ship, random ?? new Random(_nextId)));
+            // Others who join get the last one, so a ship that its player may come back for goes first.
+            _pilots.Insert(mayReturn ? 0 : _pilots.Count, new ComputerPilot(ship, random ?? new Random(_nextId)));
             return;
         }
         _ships.Remove(ship);
@@ -420,6 +421,23 @@ public sealed partial class World(double width, double height, Random? random = 
         // Computers don't play on their own. They come back with the next player.
         foreach (var pilot in _pilots) _ships.Remove(pilot.Ship);
         _pilots.Clear();
+    }
+
+    /// <summary>Gives a player who left the same ship back, or returns false when somebody else has it or its place.</summary>
+    public bool TakeBack(Ship ship, bool isSameMatch)
+    {
+        if (_pilots.Find(p => p.Ship == ship) is { } pilot) _pilots.Remove(pilot);
+        else if (_ships.Contains(ship) || !HasRoom(ship.Side) || !FillsPlaces && _ships.Count >= MaxShips) return false;
+        else
+        {
+            if (_ships.Exists(s => s.Color == ship.Color)) ship.Color = Enumerable.Range(0, MaxShips).First(c => _ships.All(s => s.Color != c));
+            if (!isSameMatch && rules is not null) ship.Reset(rules.StartCoins);
+            _ships.Add(ship);
+            if (ship.Alive) PlaceInBase(ship);
+            BalanceComputers();
+        }
+        (ship.Input, ship.TakenOver) = (default, false);
+        return true;
     }
 
     private readonly List<ComputerPilot> _pilots = [];
