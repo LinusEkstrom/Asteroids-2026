@@ -17,7 +17,7 @@ public sealed record PilotSkill(double Reaction, double AimError, double Trigger
     private static readonly PilotSkill[] All =
     [
         new(Reaction: 0.5, AimError: 0.22, Trigger: 0.35, Aggression: 0.35, Sight: 600, Speed: 170, Raids: 0.4, Hero: 0.04, Weapons: false),
-        new(Reaction: 0.25, AimError: 0.1, Trigger: 0.6, Aggression: 0.65, Sight: 800, Speed: 240, Raids: 0.5, Hero: 0.25, Weapons: true),
+        new(Reaction: 0.28, AimError: 0.12, Trigger: 0.52, Aggression: 0.6, Sight: 800, Speed: 240, Raids: 0.5, Hero: 0.25, Weapons: true),
         new(Reaction: 0.1, AimError: 0.03, Trigger: 1.0, Aggression: 0.9, Sight: 1200, Speed: 320, Raids: 0.65, Hero: 0.8, Weapons: true),
     ];
 
