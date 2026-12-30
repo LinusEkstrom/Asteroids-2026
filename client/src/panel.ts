@@ -158,7 +158,7 @@ export class Panel {
       button.disabled = amounts.length === 0;
       list.textContent = amounts.length === 0 ? '0' : amounts.join(' · ');
     }
-    showBar('#base-shield', home.shield, home.startShield, home.shieldComing > 0 ? ' +' : '');
+    showBar('#base-shield', home.shield, home.maxShield, home.shieldComing > 0 ? ' +' : '');
     showBar('#base-health', home.health, home.maxHealth, home.healing > 0 ? ' +' : '');
     document.querySelector('#base-gun b')!.textContent = GUNS[home.gun.level - 1]!.name;
     fill('#panel-game', [['Score', score], ['Players', ships.length]]);

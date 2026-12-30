@@ -156,7 +156,7 @@ public class ComputerTests(ITestOutputHelper output)
         world.AddShip(0);
         for (var i = 0; i < 30; i++) world.Step(1.0 / 60);
         var home = world.Bases[1];
-        home.TakeDamage(HomeBase.FirstShield + 2000);
+        home.TakeDamage(HomeBase.MaxShield + 2000);
         world.Ships.First(world.IsComputer).Coins = 140; // Not enough to go shopping for anything else.
         var most = 0.0;
         for (var i = 0; i < 40 * 60; i++) { world.Step(1.0 / 60); most = Math.Max(most, home.Healing); }

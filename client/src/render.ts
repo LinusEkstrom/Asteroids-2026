@@ -103,7 +103,7 @@ export class Renderer {
       // Rocks that have just hit it. The crash and the damage arrive together.
       const hits = crashes.filter((c) => c.id > this.lastCrash && c.ships.length === 0).map((c) => [delta(base.x, c.x, world.width), delta(base.y, c.y, world.height)] as const)
         .filter(([dx, dy]) => Math.hypot(dx, dy) < base.radius + 70);
-      const share = 100 / (condition.shield > 0 ? condition.startShield : condition.maxHealth);
+      const share = 100 / (condition.shield > 0 ? condition.maxShield : condition.maxHealth);
       const safe = match.baseSafeFor > 0 || noteFor(match, base.side) !== '';
       if (match.phase === 1) for (const [dx, dy] of hits) this.explosions.watchBaseHit(base, safe ? null : ((memory.left - left) * share) / hits.length, dx, dy, now);
       if (left < memory.left) memory.at = now;

@@ -220,7 +220,7 @@ test('every window shape is filled and shows equally much of the world', () => {
 test('sounds follow from what changed between two states', () => {
   const world = { width: 3200, height: 1800, tickRate: 60 };
   const own = { id: 1, color: 0, level: 0, x: 100, y: 0, maxHealth: 100, angle: 0, thrust: false, brake: false, health: 100, shield: 0, respawnIn: 0, protectedFor: 0, score: 0, coins: 60, weapon: 0, ammunition: [0, 0, 0, 0, 0], side: 0, inBase: false, canShop: false, upgradePrice: 150, upgrading: 0, computer: false, damage: 0, kills: 0, deaths: 0, canBuyStarters: false, ready: false, savedHealth: [], savedShield: [], hero: 0, skillReadyIn: 0, dashing: false, experience: 0, heroLevel: 1, bigReadyIn: 0, ghost: false, umbrella: false, repairing: 0, canPickHero: false };
-  const base = { health: 3000, maxHealth: 3000, shield: 1000, startShield: 1000, maxShield: 2000, healing: 0, shieldComing: 0, underAttack: false, gun: { level: 1, angle: 0, range: 600, nextPrice: 100 } };
+  const base = { health: 3000, maxHealth: 3000, shield: 1000, maxShield: 1000, healing: 0, shieldComing: 0, underAttack: false, gun: { level: 1, angle: 0, range: 600, nextPrice: 100 } };
   const match = { number: 1, phase: 1, left: 100, baseSafeFor: 0, baseSales: true, winner: null, onlySide: null };
   const state = { type: 'state' as const, tick: 60, wave: 1, nextWaveIn: 60, match, bases: [base, base], room: { startsIn: null, host: 1, teamSize: 4, computers: null }, ships: [own], shots: [], beams: [], rocks: [], pickups: [], crashes: [], holes: [], monsters: [] };
   const names = (before: object, now: object) => listen({ ...state, ...before }, { ...state, tick: 63, ...now }, 1, world).map((h) => h.name).join();
@@ -268,10 +268,10 @@ test('a match is described from the side of the player', () => {
 
 test('things for the base are refused when they are no use or not for sale', () => {
   const own = { upgradePrice: 150, upgrading: 0, level: 0, coins: 100, shield: 0, health: 100, maxHealth: 100, canBuyStarters: false } as unknown as Parameters<typeof refusal>[1];
-  const home = { health: 2000, maxHealth: 3000, shield: 2000, startShield: 1000, maxShield: 2000, healing: 0, shieldComing: 0, underAttack: false, gun: { level: 1, angle: 0, range: 600, nextPrice: 100 } };
+  const home = { health: 2000, maxHealth: 3000, shield: 1000, maxShield: 1000, healing: 0, shieldComing: 0, underAttack: false, gun: { level: 1, angle: 0, range: 600, nextPrice: 100 } };
   assert.equal(refusal(8, own, 60, home), 'Full');
-  assert.equal(refusal(8, own, 60, { ...home, shield: 1400, shieldComing: 500 }), null);
-  assert.equal(refusal(8, own, 60, { ...home, shield: 1500, shieldComing: 500 }), 'Full');
+  assert.equal(refusal(8, own, 60, { ...home, shield: 400, shieldComing: 500 }), null);
+  assert.equal(refusal(8, own, 60, { ...home, shield: 500, shieldComing: 500 }), 'Full');
   assert.equal(refusal(7, own, 75, home), null);
   assert.equal(refusal(7, own, 75, { ...home, healing: 200 }), 'Repairing');
   assert.equal(refusal(7, own, 75, null), 'Too late');
