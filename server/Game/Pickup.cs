@@ -76,7 +76,11 @@ public sealed class Pickup(int id, PickupKind kind, int value, double x, double 
     {
         switch (Kind)
         {
-            case PickupKind.Coin: ship.Coins += (int)Math.Round(Value * HeroClass.Of(ship.Hero).Coins); break;
+            case PickupKind.Coin:
+                var worth = (int)Math.Round(Value * HeroClass.Of(ship.Hero).Coins);
+                ship.Coins += worth;
+                ship.CoinsFound += worth;
+                break;
             case PickupKind.Heavy: ship.AddAmmunition(Weapon.Heavy); break;
             case PickupKind.ShortLaser: ship.AddAmmunition(Weapon.ShortLaser); break;
             case PickupKind.LongLaser: ship.AddAmmunition(Weapon.LongLaser); break;

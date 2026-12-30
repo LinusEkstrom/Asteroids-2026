@@ -72,7 +72,11 @@ export function showScoreLists(all: HighScore[], level: number, pick: (level: nu
   const scores = scoresOn(level, all);
   const empty = document.createElement('small');
   empty.textContent = `No scores on ${DIFFICULTIES[level]!.toLowerCase()} yet.`;
-  root.replaceChildren(title, levels, scores.length > 0 ? tableOf(scores, null, remove) : empty);
+  const more = document.createElement('a');
+  more.href = '/statistics.html';
+  more.target = '_blank';
+  more.textContent = 'Compare the heroes';
+  root.replaceChildren(title, levels, scores.length > 0 ? tableOf(scores, null, remove) : empty, more);
 }
 
 /** The logo beside the name of somebody who had logged in. It is the one on the button for logging in. */

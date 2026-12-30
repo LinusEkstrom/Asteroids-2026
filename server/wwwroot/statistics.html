@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Statistics · Asteroids</title>
+    <script type="module" crossorigin src="/assets/statistics-DAO_9zuj.js"></script>
+    <link rel="modulepreload" crossorigin href="/assets/statistics-BO9O7RsN.js">
+    <link rel="stylesheet" crossorigin href="/assets/statistics-DMUdBBbe.css">
+  </head>
+  <body>
+    <p><a href="/">Back to the game</a></p>
+    <h1>Statistics</h1>
+    <section>
+      <h2>The heroes compared</h2>
+      <p>All matches on this server. If the heroes are balanced, their average scores and wins are close to each other.</p>
+      <div class="filters">
+        <div id="who" role="group" aria-label="Who flew"></div>
+        <div id="level" role="group" aria-label="Difficulty"></div>
+      </div>
+      <div id="heroes" class="wide"></div>
+      <p class="note" id="heroes-note"></p>
+    </section>
+    <section id="own" hidden>
+      <h2>Your matches</h2>
+      <div id="own-totals"></div>
+      <h3>With each hero</h3>
+      <div id="own-heroes" class="wide"></div>
+      <p class="note" id="own-note"></p>
+      <h3>Latest matches</h3>
+      <div id="recent" class="wide"></div>
+    </section>
+    <p class="note" id="own-out" hidden>Log in from the start screen of the game to see your own matches here too.</p>
+  </body>
+</html>

@@ -181,6 +181,23 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
     /// <summary>How often it was destroyed in this match, by ships, rocks or guns.</summary>
     public int Deaths { get; private set; }
 
+    /// <summary>The part of DamageDone that was to the base.</summary>
+    public double BaseDamage { get; set; }
+    public int RocksBroken { get; set; }
+    public int MonstersBeaten { get; set; }
+    /// <summary>What the coins that it picked up were worth.</summary>
+    public int CoinsFound { get; set; }
+    /// <summary>Seconds in this match, for whoever flies it now.</summary>
+    public double Flown { get; set; }
+    /// <summary>A computer goes on with what a player reached in this match, so the numbers belong to neither of them.</summary>
+    public bool TakenOver { get; set; }
+
+    private void ForgetNumbers()
+    {
+        (Score, DamageDone, BaseDamage, Kills, Deaths) = (0, 0, 0, 0, 0);
+        (RocksBroken, MonstersBeaten, CoinsFound, Flown, TakenOver) = (0, 0, 0, 0, false);
+    }
+
     /// <summary>Whether the small starter items are for sale: from the start until the ship leaves its base.</summary>
     public bool CanBuyStarters { get; set; }
 
@@ -190,7 +207,8 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
     /// <summary>A new player gets everything the ship has, except for what others have achieved with it.</summary>
     public void HandOver()
     {
-        (Score, DamageDone, Kills, Deaths, Ready, CanPickHero) = (0, 0, 0, 0, false, true);
+        ForgetNumbers();
+        (Ready, CanPickHero) = (false, true);
         (Input, _wantsToFire) = (default, false);
     }
 
@@ -208,7 +226,8 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
         (Weapon, Input, _wantsToFire, _reload) = (Weapon.Basic, default, false, 0);
         (Health, Shield, RespawnIn, ProtectedFor, JustDestroyed) = (MaxHealth, 0, 0, 0, false);
         (SkillReadyIn, BigReadyIn, DashFor, GhostFor, UmbrellaFor, SlowFor) = (0, 0, 0, 0, 0, 0);
-        (Score, Coins, DamageDone, Kills, Deaths, Ready, CanBuyStarters, CanPickHero) = (0, coins, 0, 0, 0, false, true, true);
+        ForgetNumbers();
+        (Coins, Ready, CanBuyStarters, CanPickHero) = (coins, false, true, true);
     }
 
     public Weapon Weapon { get; private set; }

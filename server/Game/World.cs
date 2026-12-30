@@ -403,7 +403,7 @@ public sealed partial class World(double width, double height, Random? random = 
     {
         if (FillsPlaces && Players > 1 && !IsComputer(ship))
         {
-            (ship.Name, ship.Input, ship.Help) = ("", default, default);
+            (ship.Name, ship.Input, ship.Help, ship.TakenOver) = ("", default, default, true);
             _pilots.Add(new ComputerPilot(ship, random ?? new Random(_nextId)));
             return;
         }
@@ -763,6 +763,7 @@ public sealed partial class World(double width, double height, Random? random = 
         foreach (var rock in broken.Where(r => r.Eaten && r.BrokenBy is not null))
         {
             rock.BrokenBy!.Score += rock.Class.Points;
+            rock.BrokenBy.RocksBroken++;
             Teach(rock.BrokenBy, HeroLevels.ForRock[rock.Size]);
         }
         foreach (var rock in broken.Where(r => !r.Passing && !r.Eaten))
@@ -777,6 +778,7 @@ public sealed partial class World(double width, double height, Random? random = 
             if (rock.BrokenBy is { } ship)
             {
                 ship.Score += rock.Class.Points;
+                ship.RocksBroken++;
                 Teach(ship, HeroLevels.ForRock[rock.Size]);
             }
             foreach (var (kind, value) in Pickup.Drops(rock.Class, random, Wave))
@@ -887,6 +889,7 @@ public sealed partial class World(double width, double height, Random? random = 
             if (monster.KilledBy is { } killer)
             {
                 killer.Score += reward.Score;
+                killer.MonstersBeaten++;
                 Teach(killer, reward.Experience);
                 if (monster is StarKraken) RewardTeam(killer.Side);
             }
