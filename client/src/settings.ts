@@ -1,9 +1,10 @@
+import { KEYS, remember } from './account.ts';
 import type { Settings, ShipState, State } from './protocol.ts';
 import { COLORS, nameOf } from './ships.ts';
 import { type Sound, TRACKS } from './sound.ts';
 import { TEAMS } from './teams.ts';
 
-const STORAGE_KEY = 'asteroids.settings';
+const STORAGE_KEY = KEYS.settings;
 /** Kept for each browser tab, so that two windows on one computer can be on different teams. */
 const TEAM_KEY = 'asteroids.team';
 
@@ -22,7 +23,7 @@ export function savedSettings(): Settings {
   }
 }
 
-const NAME_KEY = 'asteroids.name';
+const NAME_KEY = KEYS.name;
 
 /** The nickname from this tab, or else the last one in this browser, so that two windows can have different names. */
 export function savedName(): string {
@@ -32,6 +33,7 @@ export function savedName(): string {
 export function saveName(name: string): void {
   sessionStorage.setItem(NAME_KEY, name);
   localStorage.setItem(NAME_KEY, name);
+  remember({ name });
 }
 
 const TAB_KEY = 'asteroids.tab';
@@ -144,6 +146,7 @@ export class SettingsPanel {
       const settings = { ...savedSettings(), ...change };
       sessionStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
       localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+      remember(change);
       actions.change(settings);
     };
 

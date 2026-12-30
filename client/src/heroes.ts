@@ -1,3 +1,4 @@
+import { KEYS, remember } from './account.ts';
 import type { PickupState, ShipState, State } from './protocol.ts';
 import { ROCK_RADIUS } from './rocks.ts';
 import { usesTouch } from './touch-mode.ts';
@@ -196,7 +197,7 @@ export class HeroPicker {
   }
 }
 
-const HERO_KEY = 'asteroids.hero';
+const HERO_KEY = KEYS.hero;
 
 /** The hero picked in this tab, or else the last one in this browser, or null when the server may choose. */
 export function savedHero(): number | null {
@@ -207,4 +208,5 @@ export function savedHero(): number | null {
 export function saveHero(hero: number): void {
   sessionStorage.setItem(HERO_KEY, String(hero));
   localStorage.setItem(HERO_KEY, String(hero));
+  remember({ hero });
 }

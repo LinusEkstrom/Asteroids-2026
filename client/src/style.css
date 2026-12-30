@@ -148,6 +148,26 @@ dialog h2 { margin: 0 0 14px; overflow-wrap: anywhere; }
 dialog p { position: static; margin: 8px 0; text-align: left; }
 dialog button { padding: 9px 18px; font-weight: 600; background: rgba(255, 255, 255, 0.08); border: 0; border-radius: 8px; }
 #delete-score #delete-yes { color: #fff; background: #b3324a; }
+/* Logging in. */
+.account-button { display: block; margin-top: 8px; padding: 0; font: inherit; font-size: 13px; color: #8fd0ff; text-align: left; text-decoration: underline; background: none; border: 0; }
+.account-button:hover { color: #fff; }
+.account-button[hidden], #account [hidden] { display: none; }
+#account p { font-size: 14px; line-height: 1.45; color: #b8c4d6; }
+#account #account-problem { min-height: 0; color: #ffb3a7; }
+#account .login { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; height: 44px; margin-top: 10px; padding: 0 12px; }
+#account .login svg { width: 20px; height: 20px; }
+#login-google { color: #1f1f1f; background: #fff; }
+#login-facebook { color: #fff; background: #1877f2; }
+#account-in { display: flex; flex-wrap: wrap; gap: 8px; }
+#account-close { margin-top: 14px; }
+#account a { margin-left: 14px; font-size: 13px; color: #8fd0ff; }
+@container (max-height: 480px) {
+  #account { padding: 12px 18px; width: 420px; }
+  #account h2 { margin-bottom: 4px; }
+  #account p { margin: 4px 0; font-size: 13px; line-height: 1.35; }
+  #account .login { height: 40px; margin-top: 8px; }
+  #account-close { margin-top: 8px; }
+}
 /* Beside each other when there is room. */
 @container (min-width: 960px) {
   #start:not([hidden]) { display: grid; grid-template-columns: 440px auto; justify-content: center; align-content: start; align-items: start; gap: 0 18px; }
@@ -187,6 +207,7 @@ body.waiting #panel, body.waiting #help { display: none; }
 #room .copy { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; margin: 16px 0 12px; }
 #room-link { min-width: 0; padding: 9px 10px; color: inherit; font: 14px system-ui, sans-serif; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(140, 165, 215, 0.35); border-radius: 8px; }
 #join #join-back { margin-top: 16px; }
+#join .account-button { margin: 10px auto 0; padding: 0; font-weight: 400; background: none; border: 0; }
 #join-title { overflow-wrap: anywhere; }
 #join-teams button:enabled { padding: 12px 0; font-weight: 700; color: #06231a; background: #6ff0c0; }
 /* The heroes, in the waiting room, the shop, the stats panel and lists. */
@@ -413,6 +434,7 @@ body.touch #shop { right: calc(var(--side) + 122px); max-width: calc(100cqw - 2 
 
   #join:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: 36px auto 1fr; gap: 6px 12px; align-items: center; }
   #join-title { padding-right: 70px; overflow: hidden; text-overflow: ellipsis; }
+  #join .account-button { display: none; } /* It is under "Game" too, and there is no room here. */
   #join #join-back { grid-area: 1 / 1; justify-self: end; width: 62px; height: 36px; margin: 0; }
   #join #join-note { grid-area: 1 / 2; margin: 0 48px 0 0; font-size: 12px; line-height: 1.3; text-align: left; }
   #join-teams button:enabled { padding: 0; }

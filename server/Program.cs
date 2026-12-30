@@ -14,12 +14,18 @@ var builder = WebApplication.CreateBuilder(new WebApplicationOptions
 builder.Services.AddSingleton(builder.Configuration.GetSection("Match").Get<MatchRules>() ?? new MatchRules());
 builder.Services.AddSingleton(new ServerAddress(wifi && LocalNetwork.Addresses() is [var first, ..] ? $"http://{first}:3000" : null));
 // "HighScores" in appsettings.json can name another file.
-builder.Services.AddSingleton(services => new HighScores(builder.Configuration["HighScores"] ?? HighScores.DefaultFile, services.GetRequiredService<ILogger<HighScores>>()));
+var scoresFile = builder.Configuration["HighScores"] ?? HighScores.DefaultFile;
+builder.Services.AddSingleton(services => new HighScores(scoresFile, services.GetRequiredService<ILogger<HighScores>>()));
 builder.Services.AddSingleton<Lobby>();
 builder.Services.AddSingleton(new VisitorLimits());
 // "OwnerPassword" lets the owner delete high scores from another computer. Keep it out of files that others can read.
 var ownerPassword = builder.Configuration["OwnerPassword"];
 builder.Services.AddSingleton(services => new Owner(ownerPassword, services.GetRequiredService<VisitorLimits>()));
+// Set where a hosting service passes on the connections and puts the real address in this header.
+var visitorHeader = builder.Configuration["VisitorHeader"];
+// Accounts are kept beside the high scores.
+var logins = Logins.From(builder.Configuration);
+builder.Services.AddLogins(logins, Path.GetDirectoryName(Path.GetFullPath(scoresFile))!, behindProxy: !string.IsNullOrEmpty(visitorHeader));
 builder.Services.AddHostedService<GameLoop>();
 
 if (wifi) builder.WebHost.UseUrls("http://*:3000");
@@ -28,11 +34,10 @@ var app = builder.Build();
 // A browser that stops answering, for example because its network broke, loses its place to a computer ship within about 12 seconds.
 app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(4), KeepAliveTimeout = TimeSpan.FromSeconds(8) });
 app.UseSecurityHeaders();
+app.UseLogins(logins);
 app.UseDefaultFiles();
 app.UseStaticFiles();
 
-// Set where a hosting service passes on the connections and puts the real address in this header.
-var visitorHeader = builder.Configuration["VisitorHeader"];
 Visitor VisitorOf(HttpContext context) => Visitor.Of(context.Connection.RemoteIpAddress, context.Request.Headers, visitorHeader);
 // Tests can shorten it.
 var idleLimit = builder.Configuration.GetValue<TimeSpan?>("IdleLimit") ?? PlayerConnection.IdleLimit;
@@ -65,14 +70,13 @@ app.MapGet("/highscores", (HttpContext context, HighScores scores) =>
 });
 
 app.MapDeleteScore(VisitorOf);
+app.MapAccounts(logins, VisitorOf);
 
 // "?game=" joins a game, "?find=1" any game that waits for players, and otherwise a new one is made.
 app.Map("/ws", async (HttpContext context, Lobby lobby, VisitorLimits limits, IHostApplicationLifetime lifetime) =>
 {
     // Browsers let any website open a WebSocket to this computer, so only accept our own page.
-    var sameSite = Uri.TryCreate(context.Request.Headers.Origin, UriKind.Absolute, out var origin)
-        && origin.Authority == context.Request.Host.Value;
-    if (!context.WebSockets.IsWebSocketRequest || !sameSite)
+    if (!context.WebSockets.IsWebSocketRequest || !Visitor.IsOnOurPage(context.Request))
     {
         context.Response.StatusCode = StatusCodes.Status400BadRequest;
         return;
@@ -133,6 +137,7 @@ app.Lifetime.ApplicationStarted.Register(() =>
 {
     if (!string.IsNullOrWhiteSpace(ownerPassword) && !app.Services.GetRequiredService<Owner>().HasPassword)
         app.Logger.LogWarning("OwnerPassword is shorter than {Shortest} characters, so it isn't used.", Owner.ShortestPassword);
+    foreach (var name in logins.HalfSet) app.Logger.LogWarning("Logging in with {Name} is off, because only one of its settings, the Id or the Secret, is there.", name);
     app.Logger.LogInformation("Asteroids is running. Open {Url} on this computer. Press Ctrl+C to stop.", wifi ? "http://localhost:3000" : string.Join(", ", app.Urls));
     if (!wifi) return;
 

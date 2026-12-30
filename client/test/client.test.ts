@@ -1,4 +1,5 @@
 // The wrap examples are shared with server.tests/WrapMathTests.cs.
+import { missingFrom, readBrowser, readReturn, writeBrowser } from '../src/account.ts';
 import { adviceFor } from '../src/full-screen.ts';
 import { sizeFor } from '../src/screen.ts';
 import assert from 'node:assert/strict';
@@ -473,6 +474,37 @@ test('the page is as large as what the browser shows, but a keyboard only covers
 test('an iPhone is told about the home screen, and others about another browser', () => {
   assert.match(adviceFor('Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X)').steps.join(' '), /Add to Home Screen/);
   assert.match(adviceFor('Mozilla/5.0 (Linux; Android 16)').steps.join(' '), /usual browser/);
+});
+
+function store(saved: Record<string, string> = {}) {
+  const items = new Map(Object.entries(saved));
+  return { getItem: (key: string) => items.get(key) ?? null, setItem: (key: string, value: string) => void items.set(key, value), removeItem: (key: string) => void items.delete(key) };
+}
+
+test('an account gets what the browser remembers, and keeps what it already has', () => {
+  const local = store({ 'asteroids.name': 'Ann', 'asteroids.settings': '{"color":5}', 'asteroids.sound': '{"music":0.2,"effects":1,"track":1,"muted":true}', 'asteroids.newGame': 'nonsense' });
+  const browser = readBrowser(local, store({ 'asteroids.name': 'Bo', 'asteroids.hero': '0', 'asteroids.settings': '{"color":3,"help":2}' }));
+  assert.deepEqual(browser, { name: 'Bo', hero: 0, color: 3, help: 2, newGame: {}, sound: { music: 0.2, effects: 1, track: 1 } });
+  assert.deepEqual(missingFrom({ name: 'Cia', color: 0, hero: null, newGame: null, sound: null }, { name: 'Bo', color: 3, hero: 0 }), { hero: 0 });
+  assert.deepEqual(readBrowser(store(), store()), {});
+});
+
+test('the settings of an account replace those in the browser, but not whether the sound is off', () => {
+  const local = store({ 'asteroids.name': 'Ann', 'asteroids.sound': '{"music":0.2,"muted":true}' });
+  const tab = store({ 'asteroids.name': 'Bo', 'asteroids.hero': '1', 'asteroids.settings': '{"color":6,"help":1}' });
+  const account = { name: 'Cia', color: 0, hero: 4, newGame: null, sound: { music: 1, effects: 0.5, track: 0 } };
+  writeBrowser(account, local, tab, false);
+  assert.equal(readBrowser(local, tab).name, 'Bo'); // Another window keeps its own.
+  writeBrowser(account, local, tab, true);
+  assert.deepEqual(readBrowser(local, tab), { name: 'Cia', hero: 4, color: 0, help: 1, sound: { music: 1, effects: 0.5, track: 0 } });
+  assert.equal(JSON.parse(local.getItem('asteroids.sound')!).muted, true);
+  assert.equal(local.getItem('asteroids.newGame'), null);
+});
+
+test('the address after logging in keeps only the game', () => {
+  assert.deepEqual(readReturn('?login=done&game=BCDFGHJ'), { result: 'done', search: '?game=BCDFGHJ' });
+  assert.deepEqual(readReturn('?login=failed'), { result: 'failed', search: '' });
+  assert.deepEqual(readReturn('?owner'), { result: null, search: '?owner=' });
 });
 
 test('a team can be joined while it has a free place or a computer ship', () => {

@@ -1,3 +1,4 @@
+import { addAccount, loadAccount } from './account.ts';
 import { gulperNews, GULPER, isPulled, krakenNews } from './monsters.ts';
 import { HeroPicker, savedHero, whyNoSkill } from './heroes.ts';
 import { StateBuffer } from './interpolation.ts';
@@ -267,6 +268,8 @@ function sendSettings(settings: Settings): void {
 }
 
 noticeTouch();
+// The settings of an account have to be there before the rest of the page reads them.
+const aboutLogin = await loadAccount();
 const sound = new Sound();
 const start = new StartScreen((choice) => {
   forgetTeam();
@@ -368,6 +371,7 @@ canvas.onclick = (e) => { if (game?.renderer.isHome(e.clientX, e.clientY)) openS
 canvas.onmousemove = (e) => { canvas.style.cursor = game?.renderer.isHome(e.clientX, e.clientY) ? 'pointer' : ''; };
 
 addFullScreenButton();
+addAccount();
 
 function frame(now: number): void {
   fitScreen();
@@ -384,5 +388,5 @@ addEventListener('pagehide', () => socket?.close());
 
 if (codeInAddress() && hasJoined(codeInAddress()!)) connect();
 else if (codeInAddress()) look(false);
-else showStart();
+else showStart(aboutLogin);
 requestAnimationFrame(frame);
