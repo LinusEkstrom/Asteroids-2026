@@ -24,6 +24,7 @@ if (wifi) builder.WebHost.UseUrls("http://*:3000");
 var app = builder.Build();
 // A browser that stops answering, for example because its computer sleeps, loses its place.
 app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(15), KeepAliveTimeout = TimeSpan.FromSeconds(20) });
+app.UseSecurityHeaders();
 app.UseDefaultFiles();
 app.UseStaticFiles();
 

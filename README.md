@@ -91,6 +91,8 @@ A new game is only for those with the link, unless you choose "Anyone" when you 
 
 Visitors from outside your network also have limits, so that nobody can take all the room: 2 new games a minute and 2 at once, 10 links a minute that lead nowhere, 100 connections for all of them together, and they leave the game after 5 minutes without doing anything. Everyone has at most 8 connections from one address and about 100 messages a second, and loses their place about 40 seconds after their browser stops answering. When a Cloudflare tunnel runs on the same computer as the server, the `CF-Connecting-IP` header tells visitors apart. Visitors through any other proxy count as one, unless the setting `VisitorHeader` names the header that has their address. Only set it where every visitor has to come through that proxy, because anyone else could send the header too. The numbers are in `server/Visitors.cs` and `server/PlayerConnection.cs`.
 
+The page may only load things from its own server, and other websites can't show it in a frame. The rules are in `server/SecurityHeaders.cs`. They also block scripts and styles written inside the page, so keep those in files.
+
 ### Running it on Fly.io
 
 `Dockerfile` and `fly.toml` are ready for [Fly.io](https://fly.io): one small machine in Frankfurt, which sleeps when nobody is connected and wakes up when somebody opens the page. Give the app a name when you create it, and the address becomes `https://NAME.fly.dev`. Nothing is published by itself.
