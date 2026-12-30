@@ -1,5 +1,5 @@
 import type { HighScore } from './protocol.ts';
-import { fetchScores, showScores } from './scores.ts';
+import { fetchScores, firstLevel, showScoreLists } from './scores.ts';
 import { COLORS } from './ships.ts';
 
 /** The owner opens the start screen with ?owner. It only shows the buttons: the server decides who may delete. */
@@ -16,9 +16,21 @@ export function problemFor(status: number, triedPassword: boolean): string {
 /** Kept until the page closes, so that deleting several scores asks once. */
 let password = '';
 
-/** Fills the list on the start screen. */
-export async function showStartScores(): Promise<void> {
-  showScores('#start-scores', await fetchScores(), null, isOwnerPage(location.search) ? askToDelete : null);
+/** Fills the lists on the start screen, and opens the one for this difficulty, from 0, easy. */
+export async function showStartScores(wanted: number): Promise<void> {
+  const scores = await fetchScores();
+  showLevel(firstLevel(wanted, scores), scores);
+}
+
+/** Kept, so that deleting a score doesn't open another list. */
+let shownLevel = 0;
+
+function showLevel(level: number, scores: HighScore[]): void {
+  shownLevel = level;
+  showScoreLists(scores, level, (other) => {
+    showLevel(other, scores);
+    document.querySelector<HTMLElement>('#start-scores [aria-pressed="true"]')!.focus(); // The buttons are new.
+  }, isOwnerPage(location.search) ? askToDelete : null);
 }
 
 function askToDelete(score: HighScore): void {
@@ -42,7 +54,7 @@ function askToDelete(score: HighScore): void {
     if (status === 204 || status === 404) {
       password = input.value;
       dialog.close();
-      await showStartScores();
+      showLevel(shownLevel, await fetchScores());
       return;
     }
     problem.textContent = problemFor(status, input.value !== '');

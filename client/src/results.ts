@@ -1,6 +1,6 @@
 import { portrait } from './heroes.ts';
 import type { MatchState, ShipState } from './protocol.ts';
-import { fetchScores, showScores } from './scores.ts';
+import { fetchScores, showResultScores } from './scores.ts';
 import { COLORS, nameOf } from './ships.ts';
 import { TEAMS } from './teams.ts';
 
@@ -31,7 +31,7 @@ export class Results {
     document.querySelector<HTMLButtonElement>('#results-lobby')!.onclick = () => { location.href = location.pathname; };
   }
 
-  update(match: MatchState, ships: ShipState[], own: ShipState, wave: number, code: string): void {
+  update(match: MatchState, ships: ShipState[], own: ShipState, wave: number, code: string, computers: number | null): void {
     // Wait a little, so that the explosion can be seen.
     if (match.phase !== 2) this.endedAt = 0;
     else this.endedAt ||= performance.now();
@@ -41,7 +41,7 @@ export class Results {
     const run = { game: code, match: match.number };
     if (this.scoresFor !== JSON.stringify(run)) {
       this.scoresFor = JSON.stringify(run);
-      void fetchScores().then((scores) => showScores('#results-scores', scores, { ...run, ship: own.id }));
+      void fetchScores().then((scores) => showResultScores(scores, { ...run, ship: own.id }, computers ?? 0));
     }
     const content = JSON.stringify([match.number, Math.ceil(match.left), own.side, ships.map((s) => [s.id, s.name, s.color, s.side, s.ready])]);
     if (content === this.shown) return;
