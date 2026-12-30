@@ -30,6 +30,11 @@ export function whyNot(kind: SavedKind, own: ShipState): string | null {
 const SAVED = 'asteroids.panel';
 const NEWS_MS = 2500;
 
+/** Shown while the ship is upgraded, with the seconds left. */
+export function upgradeNotice({ upgrading }: Pick<ShipState, 'upgrading'>): string | null {
+  return upgrading > 0 ? `Upgrading ship… ${Math.ceil(upgrading)}` : null;
+}
+
 /** What to tell a player who just collected something, or null. */
 export function news(before: ShipState, now: ShipState): string | null {
   if (before.health <= 0 || now.health <= 0) return null;

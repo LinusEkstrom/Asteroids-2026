@@ -15,7 +15,7 @@ import { wearOf } from '../src/ships.ts';
 import { barsFor, relationTo } from '../src/marks.ts';
 import { whyNot } from '../src/panel.ts';
 import { ITEMS, priceOf, refusal } from '../src/shop.ts';
-import { news } from '../src/panel.ts';
+import { news, upgradeNotice } from '../src/panel.ts';
 import { isOwnerPage, problemFor } from '../src/owner.ts';
 import { firstLevel, placeOf, scoresOn } from '../src/scores.ts';
 import { describeGame, readChoice } from '../src/start.ts';
@@ -169,6 +169,8 @@ test('collecting something is announced, but losing it is not', () => {
   assert.equal(news(ship, { ...ship, ammunition: [0, 0, 15, 0, 0] }), 'Short laser. Press 3 to use it');
   assert.equal(news({ ...ship, shield: 50, ammunition: [0, 9, 0, 0, 0] }, { ...ship, coins: 1 }), null);
   assert.equal(news({ ...ship, health: 0 }, ship), null);
+  assert.equal(upgradeNotice(ship), null);
+  assert.equal(upgradeNotice({ upgrading: 3.2 }), 'Upgrading ship… 4');
   assert.equal(news({ ...ship, upgrading: 0.1 }, { ...ship, level: 1 }), 'Your ship is now a Fighter');
   assert.equal(news({ ...ship, upgrading: 2 }, { ...ship, coins: 153 }), 'Left before the upgrade was done. 150 coins back');
 });
