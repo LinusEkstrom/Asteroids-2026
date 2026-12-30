@@ -1,6 +1,8 @@
+import { HelpPicker } from './help.ts';
 import { HeroPicker, savedHero, saveHero } from './heroes.ts';
 import type { GameDetails } from './protocol.ts';
 import { placesOf, teamBox } from './room.ts';
+import { changeSettings, savedSettings } from './settings.ts';
 import { titleOf } from './start.ts';
 import { TEAMS } from './teams.ts';
 
@@ -29,6 +31,8 @@ export class JoinScreen {
   private readonly teams = document.querySelector<HTMLElement>('#join-teams')!;
   private readonly actions: JoinActions;
   private readonly heroes: HeroPicker;
+  private readonly help: HelpPicker;
+  private mostHelp = 0;
   private hero = 0;
   private timer = 0;
   private shown = '';
@@ -39,6 +43,10 @@ export class JoinScreen {
   constructor(actions: JoinActions) {
     this.actions = actions;
     this.heroes = new HeroPicker(document.querySelector<HTMLElement>('#join-heroes')!, (hero) => this.pick(hero));
+    this.help = new HelpPicker('#join-help', (help) => {
+      changeSettings({ help });
+      this.showHelp();
+    });
     document.querySelector<HTMLButtonElement>('#join-back')!.onclick = () => { this.close(); actions.leave(null); };
   }
 
@@ -65,6 +73,10 @@ export class JoinScreen {
   private pick(hero: number): void {
     this.hero = hero;
     this.heroes.show(hero);
+  }
+
+  private showHelp(): void {
+    this.help.show(savedSettings().help, this.mostHelp);
   }
 
   private async refresh(code: string, message: string, visit: number): Promise<void> {
@@ -102,9 +114,11 @@ export class JoinScreen {
 
   private show(details: GameDetails): void {
     // Keep the buttons while nothing changes, or a click could miss.
-    const content = JSON.stringify([details.about.host, details.ships]);
+    const content = JSON.stringify([details.about.host, details.ships, details.mostHelp]);
     if (content === this.shown) return;
     this.shown = content;
+    this.mostHelp = details.mostHelp;
+    this.showHelp();
     document.querySelector('#join-title')!.textContent = `Join ${titleOf(details.about)}`;
     this.teams.replaceChildren(...TEAMS.map(({ name }, side) => {
       const box = teamBox(side, placesOf(side, details.ships, details.about.maxPlayers / 2), null);

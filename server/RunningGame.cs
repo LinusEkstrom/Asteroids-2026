@@ -158,7 +158,7 @@ public sealed class RunningGame
     /// <summary>The game and who is in it, for someone who thinks of joining.</summary>
     public GameDetails Detail()
     {
-        lock (_lock) return new(Summarize(), [.. _world.Ships.Select(s => new ShipSummary(s.Id, s.Name, s.Color, s.Side, s.Hero, _world.IsComputer(s)))]);
+        lock (_lock) return new(Summarize(), [.. _world.Ships.Select(s => new ShipSummary(s.Id, s.Name, s.Color, s.Side, s.Hero, _world.IsComputer(s)))], Pickup.MostHelp(_world.Difficulty));
     }
 
     public void SetInput(Player player, ShipInput input)

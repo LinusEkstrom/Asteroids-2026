@@ -1,3 +1,4 @@
+import { HelpPicker } from './help.ts';
 import { portrait } from './heroes.ts';
 import { markIcon } from './marks.ts';
 import type { ShipState, ShipSummary, State, Welcome } from './protocol.ts';
@@ -38,11 +39,13 @@ export class WaitingRoom {
   private readonly start = document.querySelector<HTMLButtonElement>('#room-start')!;
   private readonly link = document.querySelector<HTMLInputElement>('#room-link')!;
   private readonly join: (team: number) => void;
+  private readonly help: HelpPicker;
   private shown = '';
 
-  constructor(actions: { start: () => void; team: (team: number) => void }) {
+  constructor(actions: { start: () => void; team: (team: number) => void; help: (help: number) => void }) {
     this.start.onclick = () => { this.start.blur(); actions.start(); };
     this.join = actions.team;
+    this.help = new HelpPicker('#room-help', actions.help);
     copyFrom(this.link, document.querySelector<HTMLButtonElement>('#room-copy')!);
     document.querySelector<HTMLButtonElement>('#room-leave')!.onclick = () => { location.href = location.pathname; };
   }
@@ -62,11 +65,12 @@ export class WaitingRoom {
     document.querySelector('#room-time')!.textContent = String(Math.ceil(room.startsIn));
 
     const isHost = room.host === own.id;
-    const content = JSON.stringify([room.host, room.computers, own.side, ships.map((s) => [s.id, s.name, s.color, s.side, s.computer, s.hero])]);
+    const content = JSON.stringify([room.host, room.computers, room.mostHelp, own.help, own.side, ships.map((s) => [s.id, s.name, s.color, s.side, s.computer, s.hero])]);
     if (content !== this.shown) {
       this.shown = content;
       this.link.value = linkTo(code, address);
       this.start.hidden = !isHost;
+      this.help.show(own.help, room.mostHelp);
       const host = ships.find((s) => s.id === room.host);
       document.querySelector('#room-note')!.textContent = (room.computers === null ? 'Free places stay empty.' : `Computer ships (${DIFFICULTIES[room.computers]!.toLowerCase()}) play until someone takes their place.`)
         + (isHost || !host ? '' : ` ${nameOf(host, own.id)} can start right away.`);

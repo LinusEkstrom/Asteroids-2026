@@ -1,4 +1,5 @@
 import { KEYS, remember } from './account.ts';
+import { HelpPicker } from './help.ts';
 import type { Settings, ShipState, State } from './protocol.ts';
 import { COLORS, nameOf } from './ships.ts';
 import { type Sound, TRACKS } from './sound.ts';
@@ -21,6 +22,15 @@ export function savedSettings(): Settings {
   } catch {
     return { color: null, help: 0 };
   }
+}
+
+/** Remembers a change, and returns all the settings. */
+export function changeSettings(change: Partial<Settings>): Settings {
+  const settings = { ...savedSettings(), ...change };
+  sessionStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+  remember(change);
+  return settings;
 }
 
 const NAME_KEY = KEYS.name;
@@ -72,14 +82,6 @@ export function saveTeam(team: number): void {
   sessionStorage.setItem(TEAM_KEY, String(team));
 }
 
-const HELP = ['None', 'Some', 'A lot'];
-/** For the most help that the difficulty allows. */
-const HELP_NOTES = [
-  'Hard games are the same for everyone, without help.',
-  'You pick up coins and power-ups from farther away. Easy games allow more help.',
-  'You pick up coins and power-ups from farther away. Only for you, not for the others.',
-];
-
 export const DIFFICULTIES = ['Easy', 'Moderate', 'Hard'];
 
 export interface SettingsActions {
@@ -121,7 +123,7 @@ export class SettingsPanel {
   private readonly colors: HTMLButtonElement[];
   private readonly teams: HTMLButtonElement[];
   private readonly difficulties: HTMLButtonElement[];
-  private readonly help: HTMLButtonElement[];
+  private readonly help: HelpPicker;
   private readonly name = document.querySelector<HTMLInputElement>('#name')!;
   private readonly nameNote = document.querySelector<HTMLElement>('#name-note')!;
   private readonly link = document.querySelector<HTMLInputElement>('#link')!;
@@ -142,13 +144,7 @@ export class SettingsPanel {
       document.querySelector(parent)!.append(element);
       return element;
     };
-    const pick = (change: Partial<Settings>) => {
-      const settings = { ...savedSettings(), ...change };
-      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
-      remember(change);
-      actions.change(settings);
-    };
+    const pick = (change: Partial<Settings>) => actions.change(changeSettings(change));
 
     toggle.onclick = () => {
       this.show(this.panel.hidden !== false);
@@ -159,11 +155,7 @@ export class SettingsPanel {
       element.style.background = color.value;
       return element;
     });
-    this.help = HELP.map((name, i) => {
-      const element = button('#help-level', () => pick({ help: i }));
-      element.textContent = name;
-      return element;
-    });
+    this.help = new HelpPicker('#help-level', (help) => pick({ help }));
     this.teams = TEAMS.map((team, i) => {
       const element = button('#teams', () => {
         saveTeam(i);
@@ -265,11 +257,7 @@ export class SettingsPanel {
       button.setAttribute('aria-label', label);
       button.setAttribute('aria-pressed', String(i === own.color));
     });
-    this.help.forEach((button, i) => {
-      button.setAttribute('aria-pressed', String(i === own.help));
-      button.disabled = i > room.mostHelp;
-    });
-    document.querySelector<HTMLElement>('#help-note')!.textContent = HELP_NOTES[room.mostHelp]!;
+    this.help.show(own.help, room.mostHelp);
     this.teams.forEach((button, i) => {
       const players = ships.filter((s) => s.side === i && !s.computer).length;
       button.textContent = `${TEAMS[i]!.name} (${players} of ${room.teamSize})`;

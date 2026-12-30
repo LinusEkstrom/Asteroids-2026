@@ -10,8 +10,8 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="theme-color" content="#000000" />
-    <script type="module" crossorigin src="/assets/index-DGIxv9gC.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-Nbr5gO7d.css">
+    <script type="module" crossorigin src="/assets/index-CgoC4BJ5.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-DXGY6v77.css">
   </head>
   <body>
     <canvas id="game"></canvas>
@@ -61,6 +61,7 @@
       <p id="room-note"></p>
       <div id="room-heroes"></div>
       <div id="room-teams"></div>
+      <div class="choice"><span>Help for you</span><div id="room-help" role="group" aria-label="Help for you"></div><small id="room-help-note"></small></div>
       <button id="room-start" type="button">Start now</button>
       <div class="copy"><span>Invite others</span><input id="room-link" type="text" readonly aria-label="Link to this game" /><button id="room-copy" type="button">Copy</button></div>
       <button id="room-leave" type="button">Leave</button>
@@ -70,6 +71,7 @@
       <p id="join-note" role="status"></p>
       <div id="join-heroes"></div>
       <div id="join-teams"></div>
+      <div class="choice"><span>Help for you</span><div id="join-help" role="group" aria-label="Help for you"></div><small id="join-help-note"></small></div>
       <button id="join-back" type="button">Back</button>
       <button class="account-button" type="button" hidden></button>
     </section>
@@ -90,7 +92,7 @@
       <div id="colors"></div>
       <h2>Help for you</h2>
       <div id="help-level" role="group" aria-label="Help for you"></div>
-      <small id="help-note"></small>
+      <small id="help-level-note"></small>
       <h2>Computer ships</h2>
       <div id="difficulty" role="group" aria-label="How good they are"></div>
       <div id="others" hidden>
@@ -157,8 +159,10 @@
         <div class="choice"><span>World</span><div id="start-size" role="group" aria-label="World size"></div></div>
         <div class="choice"><span>Ships per team</span><div id="start-team" role="group" aria-label="Ships per team"></div></div>
         <div class="choice"><span>Computer ships</span><div id="start-computers" role="group" aria-label="How good computer ships are"></div></div>
+        <div class="choice"><span>Help for you</span><div id="start-help" role="group" aria-label="Help for you"></div></div>
         <div class="choice"><span>Who can join</span><div id="start-listed" role="group" aria-label="Who can join"></div></div>
         <small>Computer ships take the places that no player has. On your own network everyone can see and join your game.</small>
+        <small id="start-help-note"></small>
         <button id="start-button" type="submit">Make the game</button>
         </div>
       </form>
