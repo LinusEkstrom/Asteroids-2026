@@ -126,7 +126,7 @@ npm run build    # updates the page that the server serves, in server/wwwroot
 
 The built page is committed, so playing doesn't require Node.js. Run `npm run build` before committing a browser change.
 
-Tests: `dotnet test` in the main folder and `npm test` in `client`.
+Tests: `dotnet test` in the main folder and `npm test` in `client`. GitHub runs both for every pull request and every change to main, and checks that the built page is up to date (`.github/workflows/tests.yml`).
 
 ## Waves
 

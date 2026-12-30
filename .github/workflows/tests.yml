@@ -1,0 +1,52 @@
+name: Tests
+
+# Runs for every pull request, and when something reaches main. It only tests: nothing is published.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A newer push to the same pull request stops the older run.
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  server:
+    name: Server
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet test
+
+  browser:
+    name: Browser part
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: Check that the built page is up to date
+        run: |
+          if [ -n "$(git status --porcelain -- ../server/wwwroot)" ]; then
+            git status --short -- ../server/wwwroot
+            echo "::error::The page in server/wwwroot is older than the code in client. Run 'npm run build' in client and commit the result."
+            exit 1
+          fi
