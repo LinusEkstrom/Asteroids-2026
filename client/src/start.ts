@@ -29,11 +29,15 @@ export function readChoice(saved: string | null): NewGame {
   return choice;
 }
 
+export function titleOf(game: Pick<GameSummary, 'host' | 'code'>): string {
+  return game.host ? `${game.host}'s game` : `Game ${game.code}`;
+}
+
 /** The texts for a game in the list. */
 export function describeGame(game: GameSummary): { title: string; details: string; action: string } {
   const team = game.maxPlayers / 2;
   return {
-    title: game.host ? `${game.host}'s game` : `Game ${game.code}`,
+    title: titleOf(game),
     details: [`${SIZES[game.size]} world`, `${team} against ${team}`, game.computers === null ? 'no computer ships' : `${DIFFICULTIES[game.computers]!.toLowerCase()} computer ships`,
       `${game.players} of ${game.maxPlayers} players`].join(' · '),
     action: game.players >= game.maxPlayers ? 'Full' : game.startsIn === null ? 'Join, already started' : `Join, starts in ${game.startsIn}`,

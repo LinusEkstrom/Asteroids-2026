@@ -26,7 +26,7 @@ public static class PlayerConnection
         try
         {
             var first = await Task.WhenAny(sending, receiving, idle, player.Removed.Task);
-            var reason = first == player.Removed.Task ? "removed" : first == idle ? "idle" : first == receiving && receiving.IsCompletedSuccessfully ? await receiving : null;
+            var reason = first == player.Removed.Task ? await player.Removed.Task : first == idle ? "idle" : first == receiving && receiving.IsCompletedSuccessfully ? await receiving : null;
             activity.Over = true;
             game.Leave(player);
             if (reason is not null) await CloseAsync(socket, player, sending, receiving, reason);
