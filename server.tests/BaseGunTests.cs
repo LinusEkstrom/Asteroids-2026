@@ -54,7 +54,7 @@ public class BaseGunTests
         PutComet(850);
         _comet.Input = new ShipInput(false, false, false, Fire: true);
         Run(3);
-        Assert.True(_target.Shield < HomeBase.FirstShield);
+        Assert.True(_target.Shield < HomeBase.MaxShield);
         Assert.True(_comet.Health < 100);
     }
 

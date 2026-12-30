@@ -129,7 +129,7 @@ public class PowerUpTests
         world.Step(Tick);
         ship.Input = default;
         for (var i = 0; i < 110; i++) world.Step(Tick);
-        return HomeBase.FirstShield - home.Shield;
+        return HomeBase.MaxShield - home.Shield;
     }
 
     [Fact]

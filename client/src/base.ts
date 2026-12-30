@@ -11,11 +11,11 @@ export interface BaseLook {
 }
 
 /** Two bars above a base: shield and health. */
-function drawBars(ctx: CanvasRenderingContext2D, y: number, { shield, startShield, health, maxHealth, healing, shieldComing }: BaseCondition): void {
+function drawBars(ctx: CanvasRenderingContext2D, y: number, { shield, maxShield, health, maxHealth, healing, shieldComing }: BaseCondition): void {
   const width = 130;
   ctx.font = '600 11px system-ui, sans-serif';
   ctx.textBaseline = 'middle';
-  for (const [i, [value, full, color]] of ([[shield, startShield, '#58c8ff'], [health, maxHealth, health < maxHealth * 0.3 ? '#ff7f7f' : '#5fe08a']] as const).entries()) {
+  for (const [i, [value, full, color]] of ([[shield, maxShield, '#58c8ff'], [health, maxHealth, health < maxHealth * 0.3 ? '#ff7f7f' : '#5fe08a']] as const).entries()) {
     const top = y + i * 13;
     ctx.fillStyle = '#0a1020cc';
     ctx.fillRect(-width / 2, top, width, 8);
@@ -61,7 +61,7 @@ export function drawBase(ctx: CanvasRenderingContext2D, base: BaseState, { own, 
   const color = TEAMS[base.side]!.color;
   const { radius } = base;
   if (condition.health <= 0) return drawWreck(ctx, now);
-  const shield = Math.min(1, condition.shield / condition.startShield);
+  const shield = Math.min(1, condition.shield / condition.maxShield);
   const { step, fires } = damageOf(condition);
 
   const dome = ctx.createRadialGradient(0, 0, radius * 0.3, 0, 0, radius);
