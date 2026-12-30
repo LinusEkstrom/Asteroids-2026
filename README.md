@@ -115,7 +115,7 @@ Nobody has to log in. Those who do get their name, color, help, hero, sound and 
 | `GoogleId`, `GoogleSecret` | An OAuth client of the type "Web application" in the [Google Cloud console](https://console.cloud.google.com/auth/clients) |
 | `FacebookId`, `FacebookSecret` | The App ID and App secret of an app with Facebook Login, on [Meta for Developers](https://developers.facebook.com/apps) |
 
-Both also want to know where they may send people back: `https://NAME.fly.dev/login/google/done` and `https://NAME.fly.dev/login/facebook/done`. For your own computer it is `http://localhost:3000/login/google/done`. The page about privacy that they ask for is `/privacy.html`, and how to delete your data is at `/privacy.html#delete`.
+Both also want to know where they may send people back: `https://NAME.fly.dev/login/google/done` and `https://NAME.fly.dev/login/facebook/done`. For your own computer it is `http://localhost:3000/login/google/done`. The page about privacy that they ask for is `/privacy.html`, and how to delete your data is at `/privacy.html#delete`. That page, `client/public/privacy.html`, is written for asteroids2026.fly.dev, so change who runs the game, where the server is and how to get in touch if you run your own. Update it, and its date, whenever the game saves something new.
 
 On Fly.io, add the settings under **Secrets**, like the owner password below. Never write a secret in a file in this folder, because everyone can read those on GitHub.
 
