@@ -86,6 +86,22 @@ export function refusal(item: number, own: ShipState, price: number, home: BaseC
   return own.coins < price ? 'Too few coins' : null;
 }
 
+/** Notices when the ship has come to its base and is slow enough to shop. */
+export class Arrivals {
+  private seen = false;
+
+  /** True once for each visit to the base. */
+  notice(own: Pick<ShipState, 'inBase' | 'canShop'>): boolean {
+    if (!own.inBase) this.seen = false;
+    if (!own.canShop || this.seen) return false;
+    this.seen = true;
+    return true;
+  }
+}
+
+/** For this long after the shop has opened or closed by itself, a key may be meant for what was there before. In milliseconds. */
+const SURPRISE_MS = 600;
+
 export interface ShopActions { buy: (item: number) => void; refuse: () => void }
 
 type Tab = 'start' | 'ship' | 'base';
@@ -107,6 +123,7 @@ export class Shop {
   /** Our base, while things for it are for sale. */
   private home: BaseCondition | null = null;
   private tab: Tab = 'ship';
+  private readonly arrivals = new Arrivals();
   private shown = '';
   private painted = '';
 
@@ -162,7 +179,17 @@ export class Shop {
 
   private closedAt = -Infinity;
   get hasJustClosed(): boolean {
-    return performance.now() - this.closedAt < 600;
+    return performance.now() - this.closedAt < SURPRISE_MS;
+  }
+
+  private openedItselfAt = -Infinity;
+  get hasJustOpenedItself(): boolean {
+    return this.isOpen && performance.now() - this.openedItselfAt < SURPRISE_MS;
+  }
+
+  /** Whether keys buy things. Not at once when the shop opens by itself, so that nobody buys something by changing weapon. */
+  get takesKeys(): boolean {
+    return this.isOpen && !this.hasJustOpenedItself;
   }
 
   /** A number, or Q, W, E or R, pressed while the shop is open. */
@@ -170,10 +197,15 @@ export class Shop {
     this.choose(ITEMS.findIndex((_, i) => keyOf(i) === key));
   }
 
-  update(own: ShipState, home: BaseCondition | null): void {
+  /** opensItself says whether the shop opens when the ship comes to its base. When the player closes it, it stays closed until the next visit. */
+  update(own: ShipState, home: BaseCondition | null, opensItself: boolean): void {
     this.own = own;
     this.home = home;
     if (!own.inBase) this.close();
+    if (this.arrivals.notice(own) && opensItself && !this.isOpen) {
+      this.open();
+      this.openedItselfAt = performance.now();
+    }
     if (this.isOpen) this.show();
   }
 
