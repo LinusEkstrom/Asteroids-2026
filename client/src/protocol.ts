@@ -100,6 +100,8 @@ export interface ShipState {
 export interface Pong { type: 'pong'; id: number }
 /** Answers { type: 'name' } when the name is rude, and then the old one stays. */
 export interface NameRefused { type: 'nameRefused' }
-export interface Input { left: boolean; right: boolean; thrust: boolean; brake: boolean; fire: boolean }
+export interface Input { left: boolean; right: boolean; thrust: boolean; brake: boolean; fire: boolean;
+  /** Where a joystick points, in radians, and how far out it is while it thrusts, from 0 to 1. Left out for keys. */
+  aim?: number | null; push?: number }
 /** Sent as { type: 'settings' }. null leaves the choice to the server, which also refuses a color that is taken. */
 export interface Settings { color: number | null }

@@ -4,6 +4,7 @@ import type { ShipState, State, Welcome } from './protocol.ts';
 import { copyFrom, DIFFICULTIES, linkTo, saveTeam } from './settings.ts';
 import { COLORS, nameOf } from './ships.ts';
 import { TEAMS } from './teams.ts';
+import { usesTouch } from './touch-mode.ts';
 
 /** What stands in each place of a team: players first, then computer ships, and null for free places. */
 export function placesOf(side: number, ships: ShipState[], size: number): (ShipState | null)[] {
@@ -51,7 +52,7 @@ export class WaitingRoom {
         + (isHost || !host ? '' : ` ${nameOf(host, own.id)} can start right away.`);
       document.querySelector('#room-teams')!.replaceChildren(...TEAMS.map((_, side) => this.team(side, ships, own, room.teamSize)));
     }
-    if (opens && isHost) this.start.focus();
+    if (opens && isHost && !usesTouch()) this.start.focus();
   }
 
   hide(): void {

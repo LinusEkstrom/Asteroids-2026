@@ -5,9 +5,10 @@ import { COLORS, nameOf } from './ships.ts';
 import { markIcon, relationTo } from './marks.ts';
 import { GUNS } from './shop.ts';
 import { TEAMS } from './teams.ts';
+import { usesTouch } from './touch-mode.ts';
 
 /** On the keys 1 to 5, as in server/Game/Weapon.cs. */
-const WEAPONS = ['Basic gun', 'Heavy shots', 'Short laser', 'Long laser', 'Cluster bomb'];
+export const WEAPONS = ['Basic gun', 'Heavy shots', 'Short laser', 'Long laser', 'Cluster bomb'];
 /** Pickups that can be kept for later. item is their place in PickupKind in server/Game/Pickup.cs. */
 export const SAVED_KINDS = {
   health: { name: 'Health', key: 'Q', item: 6 },
@@ -33,12 +34,12 @@ const NEWS_MS = 2500;
 export function news(before: ShipState, now: ShipState): string | null {
   if (before.health <= 0 || now.health <= 0) return null;
   const weapon = now.ammunition.findIndex((left, i) => left > before.ammunition[i]!);
-  if (weapon > 0) return `${WEAPONS[weapon]}. Press ${weapon + 1} to use it`;
+  if (weapon > 0) return `${WEAPONS[weapon]}. ${usesTouch() ? 'Tap your weapon to change' : `Press ${weapon + 1} to use it`}`;
   for (const kind of KINDS) {
     const [had, has] = [savedOf(kind, before), savedOf(kind, now)];
     if (has.length <= had.length) continue;
     const amount = has.reduce((sum, n) => sum + n, 0) - had.reduce((sum, n) => sum + n, 0);
-    return `Saved ${amount} ${kind}. Press ${SAVED_KINDS[kind].key} to use it`;
+    return `Saved ${amount} ${kind}. ${usesTouch() ? 'Tap its button' : `Press ${SAVED_KINDS[kind].key}`} to use it`;
   }
   if (now.shield > before.shield) return `+${Math.round(now.shield - before.shield)} shield`;
   const coins = now.coins - before.coins;
@@ -77,7 +78,7 @@ export class Panel {
       const button = document.createElement('button');
       const list = document.createElement('b');
       button.type = 'button';
-      button.append(`${SAVED_KINDS[kind].key}  Saved ${kind}`, list);
+      button.append(keyLabel(SAVED_KINDS[kind].key), `Saved ${kind}`, list);
       button.onclick = () => { button.blur(); useSaved(kind); };
       document.querySelector('#panel-saved')!.append(button);
       return { button, list };
@@ -87,7 +88,7 @@ export class Panel {
       const button = document.createElement('button');
       const left = document.createElement('b');
       button.type = 'button';
-      button.append(`${i + 1}  ${name}`, left);
+      button.append(keyLabel(String(i + 1)), name, left);
       button.onclick = () => { button.blur(); selectWeapon(i); };
       document.querySelector('#panel-weapons')!.append(button);
       return { button, left };
@@ -107,6 +108,14 @@ export class Panel {
   }
 
   toggle(): void {
+    // With touch, a small strip is always there, and the whole panel comes and goes.
+    if (usesTouch()) {
+      document.body.classList.toggle('stats');
+      this.button.textContent = '×';
+      this.button.title = 'Close';
+      this.button.setAttribute('aria-label', 'Close');
+      return;
+    }
     const small = !this.root.classList.contains('small');
     this.setSmall(small);
     try { localStorage.setItem(SAVED, small ? 'small' : 'large'); } catch { /* Not remembered, then. */ }
@@ -195,7 +204,7 @@ export class Panel {
       const [key, skill, readyIn] = i === 0 ? ['R', hero.skill, own.skillReadyIn] as const : ['F', hero.big, own.bigReadyIn] as const;
       const learned = i === 0 || own.heroLevel >= BIG_SKILL_LEVEL;
       const wait = Math.ceil(readyIn);
-      name.textContent = `${key}  ${skill.name}`;
+      name.replaceChildren(keyLabel(key), skill.name);
       left.textContent = !learned ? `Lv ${BIG_SKILL_LEVEL}` : wait > 0 ? String(wait) : '';
       button.title = skill.what;
       button.setAttribute('aria-label', `${skill.name}, ${!learned ? `from level ${BIG_SKILL_LEVEL}` : wait > 0 ? `ready in ${wait}` : 'ready'} (${key})`);
@@ -212,6 +221,13 @@ export class Panel {
     this.button.setAttribute('aria-label', this.button.title);
     this.button.setAttribute('aria-expanded', String(!small));
   }
+}
+
+/** Hidden for those who play with their thumbs. */
+function keyLabel(key: string): HTMLElement {
+  const label = document.createElement('kbd');
+  label.textContent = key;
+  return label;
 }
 
 function showBar(row: string, value: number, full: number, sign: string): void {

@@ -4,7 +4,17 @@ namespace Asteroids.Server.Game;
 /// The controls held down right now. The game steers a ship only through this,
 /// so an AI pilot can fill it in just as a player's browser does.
 /// </summary>
-public readonly record struct ShipInput(bool Left, bool Right, bool Thrust, bool Brake = false, bool Fire = false);
+/// <param name="Aim">Where a joystick points, in radians. The ship turns there, and Left and Right do nothing. Null for keys.</param>
+/// <param name="Push">How far out the joystick is while it thrusts, from 0 to 1: the share of its top speed that the ship keeps.</param>
+public readonly record struct ShipInput(bool Left, bool Right, bool Thrust, bool Brake = false, bool Fire = false, double? Aim = null, double Push = 1)
+{
+    /// <summary>With a joystick a ship first turns roughly the right way, and thrusts then. In radians.</summary>
+    public const double Facing = 1;
+
+    /// <summary>What a browser sent, without numbers that would upset the flying.</summary>
+    public static ShipInput From(bool left, bool right, bool thrust, bool brake, bool fire, double? aim, double? push) => new(left, right, thrust, brake, fire,
+        aim is { } a && double.IsFinite(a) ? Math.IEEERemainder(a, 2 * Math.PI) : null, push is { } p && double.IsFinite(p) ? Math.Clamp(p, 0, 1) : 1);
+}
 
 /// <summary>What sets one level of ship apart. Bigger ships last longer, but are slower to steer and easier to hit.</summary>
 /// <param name="Health">Full health.</param>
@@ -406,13 +416,27 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
     {
         if (!InBase) ProtectedFor = Math.Max(0, ProtectedFor - seconds);
 
-        if (Input.Left) Angle -= TurnSpeed * seconds;
-        if (Input.Right) Angle += TurnSpeed * seconds;
+        var thrusts = Input.Thrust;
+        if (Input.Aim is { } aim)
+        {
+            var off = Math.IEEERemainder(aim - Angle, 2 * Math.PI);
+            Angle += Math.Clamp(off, -TurnSpeed * seconds, TurnSpeed * seconds);
+            thrusts &= Math.Abs(off) < ShipInput.Facing;
+        }
+        else
+        {
+            if (Input.Left) Angle -= TurnSpeed * seconds;
+            if (Input.Right) Angle += TurnSpeed * seconds;
+        }
         Angle = Math.IEEERemainder(Angle, 2 * Math.PI);
 
-        if (Input.Thrust)
+        // The speed that a joystick asks for. Keys, and a joystick all the way out, always ask for more.
+        var wanted = Input.Aim is not null && Input.Push < 1 ? Input.Push * MaxSpeed * HeroClass.Of(Hero).TopSpeed : double.PositiveInfinity;
+        if (thrusts)
         {
             var acceleration = Class.Acceleration * HeroClass.Of(Hero).Acceleration;
+            var forward = VelocityX * Math.Cos(Angle) + VelocityY * Math.Sin(Angle);
+            acceleration = Math.Clamp((wanted - forward) / seconds, 0, acceleration);
             VelocityX += Math.Cos(Angle) * acceleration * seconds;
             VelocityY += Math.Sin(Angle) * acceleration * seconds;
         }
@@ -433,6 +457,8 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
 
         // The brakes work against the direction of travel, whichever way the ship points, and stop at standstill.
         if (Input.Brake && speed > 0) scale *= Math.Max(0, 1 - Class.Braking * seconds / Math.Min(speed, _topSpeed));
+        // Pulling a joystick back slows the ship down to the speed that it asks for.
+        else if (thrusts && DashFor <= 0 && speed > wanted) scale *= 1 - Math.Min(Class.Braking * seconds, speed - wanted) / speed;
 
         // A ship's own base slows it down softly, so that it comes to rest inside. Thrusting overrides that.
         if (InBase && !Input.Thrust && speed > 0)

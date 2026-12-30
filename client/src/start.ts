@@ -3,6 +3,7 @@ import { DIFFICULTIES, savedName, saveName } from './settings.ts';
 import { showStartScores } from './owner.ts';
 import { Space } from './space.ts';
 import { viewFor } from './view.ts';
+import { usesTouch } from './touch-mode.ts';
 
 /** size goes from 0, small, to 2, and computers from 0, none, and 1, easy, to 3. */
 export interface NewGame { size: number; teamSize: number; computers: number; /** 1 lets anyone find the game, and 0 only those with the link. */ listed: number }
@@ -89,7 +90,7 @@ export class StartScreen {
     this.root.hidden = false;
     document.querySelector('#start-message')!.textContent = message;
     this.name.value = savedName();
-    if (!this.name.value) this.name.focus();
+    if (!this.name.value && !usesTouch()) this.name.focus(); // On a phone the keyboard would cover the page.
     this.shown = null;
     this.touchedAt = performance.now();
     this.resting = false;

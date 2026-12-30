@@ -15,14 +15,18 @@
           "left": false,
           "right": true,
           "thrust": true,
-          "brake": false
+          "brake": false,
+          "aim": null,
+          "push": 1
         },
         {
           "ticks": 30,
           "left": false,
           "right": false,
           "thrust": false,
-          "brake": false
+          "brake": false,
+          "aim": null,
+          "push": 1
         }
       ],
       "rocks": [],
@@ -69,7 +73,9 @@
           "left": false,
           "right": false,
           "thrust": true,
-          "brake": false
+          "brake": false,
+          "aim": null,
+          "push": 1
         }
       ],
       "rocks": [],
@@ -116,14 +122,18 @@
           "left": false,
           "right": false,
           "thrust": false,
-          "brake": true
+          "brake": true,
+          "aim": null,
+          "push": 1
         },
         {
           "ticks": 60,
           "left": true,
           "right": false,
           "thrust": false,
-          "brake": true
+          "brake": true,
+          "aim": null,
+          "push": 1
         }
       ],
       "rocks": [],
@@ -170,7 +180,9 @@
           "left": false,
           "right": false,
           "thrust": true,
-          "brake": false
+          "brake": false,
+          "aim": null,
+          "push": 1
         }
       ],
       "rocks": [],
@@ -217,7 +229,9 @@
           "left": false,
           "right": false,
           "thrust": true,
-          "brake": false
+          "brake": false,
+          "aim": null,
+          "push": 1
         }
       ],
       "rocks": [],
@@ -264,14 +278,18 @@
           "left": false,
           "right": true,
           "thrust": false,
-          "brake": false
+          "brake": false,
+          "aim": null,
+          "push": 1
         },
         {
           "ticks": 50,
           "left": false,
           "right": false,
           "thrust": false,
-          "brake": false
+          "brake": false,
+          "aim": null,
+          "push": 1
         }
       ],
       "rocks": [],
@@ -318,7 +336,9 @@
           "left": false,
           "right": false,
           "thrust": true,
-          "brake": false
+          "brake": false,
+          "aim": null,
+          "push": 1
         }
       ],
       "rocks": [],
@@ -365,7 +385,9 @@
           "left": false,
           "right": false,
           "thrust": false,
-          "brake": false
+          "brake": false,
+          "aim": null,
+          "push": 1
         }
       ],
       "rocks": [
@@ -420,7 +442,9 @@
           "left": false,
           "right": false,
           "thrust": true,
-          "brake": false
+          "brake": false,
+          "aim": null,
+          "push": 1
         }
       ],
       "rocks": [
@@ -475,7 +499,9 @@
           "left": false,
           "right": false,
           "thrust": false,
-          "brake": false
+          "brake": false,
+          "aim": null,
+          "push": 1
         }
       ],
       "rocks": [],
@@ -508,6 +534,251 @@
   },
   {
     "flight": {
+      "name": "a joystick turns the ship the short way without thrust",
+      "level": 0,
+      "hero": 2,
+      "x": 2400,
+      "y": 500,
+      "angle": 3,
+      "vx": 100,
+      "vy": 0,
+      "legs": [
+        {
+          "ticks": 40,
+          "left": false,
+          "right": false,
+          "thrust": false,
+          "brake": false,
+          "aim": -2.5,
+          "push": 1
+        }
+      ],
+      "rocks": [],
+      "dash": false,
+      "slow": false
+    },
+    "bases": [
+      {
+        "side": 0,
+        "x": 1200,
+        "y": 1350,
+        "radius": 130
+      },
+      {
+        "side": 1,
+        "x": 3600,
+        "y": 1350,
+        "radius": 130
+      }
+    ],
+    "end": {
+      "x": 2459.286867150287,
+      "y": 500,
+      "angle": -2.5,
+      "vx": 79.18895663367832,
+      "vy": 0
+    },
+    "startTopSpeed": 520,
+    "startDashFor": 0
+  },
+  {
+    "flight": {
+      "name": "a joystick far out turns and flies",
+      "level": 1,
+      "hero": 0,
+      "x": 2400,
+      "y": 500,
+      "angle": 0,
+      "vx": 0,
+      "vy": 0,
+      "legs": [
+        {
+          "ticks": 90,
+          "left": false,
+          "right": false,
+          "thrust": true,
+          "brake": false,
+          "aim": 2.5,
+          "push": 1
+        }
+      ],
+      "rocks": [],
+      "dash": false,
+      "slow": false
+    },
+    "bases": [
+      {
+        "side": 0,
+        "x": 1200,
+        "y": 1350,
+        "radius": 130
+      },
+      {
+        "side": 1,
+        "x": 3600,
+        "y": 1350,
+        "radius": 130
+      }
+    ],
+    "end": {
+      "x": 2251.3442851202813,
+      "y": 655.4018827533082,
+      "angle": 2.5,
+      "vx": -273.06875334053524,
+      "vy": 239.27780606661236
+    },
+    "startTopSpeed": 520,
+    "startDashFor": 0
+  },
+  {
+    "flight": {
+      "name": "a joystick halfway out keeps half the speed",
+      "level": 0,
+      "hero": 2,
+      "x": 2400,
+      "y": 500,
+      "angle": 0,
+      "vx": 0,
+      "vy": 0,
+      "legs": [
+        {
+          "ticks": 90,
+          "left": false,
+          "right": false,
+          "thrust": true,
+          "brake": false,
+          "aim": 0.3,
+          "push": 0.5
+        }
+      ],
+      "rocks": [],
+      "dash": false,
+      "slow": false
+    },
+    "bases": [
+      {
+        "side": 0,
+        "x": 1200,
+        "y": 1350,
+        "radius": 130
+      },
+      {
+        "side": 1,
+        "x": 3600,
+        "y": 1350,
+        "radius": 130
+      }
+    ],
+    "end": {
+      "x": 2691.1588465970985,
+      "y": 585.5786075942539,
+      "angle": 0.3,
+      "vx": 247.595029575641,
+      "vy": 74.27980077490871
+    },
+    "startTopSpeed": 520,
+    "startDashFor": 0
+  },
+  {
+    "flight": {
+      "name": "pulling a joystick back slows down",
+      "level": 2,
+      "hero": 3,
+      "x": 2400,
+      "y": 500,
+      "angle": 0,
+      "vx": 450,
+      "vy": 60,
+      "legs": [
+        {
+          "ticks": 50,
+          "left": false,
+          "right": false,
+          "thrust": true,
+          "brake": false,
+          "aim": 0.1,
+          "push": 0.3
+        }
+      ],
+      "rocks": [],
+      "dash": false,
+      "slow": false
+    },
+    "bases": [
+      {
+        "side": 0,
+        "x": 1200,
+        "y": 1350,
+        "radius": 130
+      },
+      {
+        "side": 1,
+        "x": 3600,
+        "y": 1350,
+        "radius": 130
+      }
+    ],
+    "end": {
+      "x": 2638.2689846061326,
+      "y": 531.7686146452752,
+      "angle": 0.1,
+      "vx": 153.81684241335378,
+      "vy": 20.476611847670146
+    },
+    "startTopSpeed": 520,
+    "startDashFor": 0
+  },
+  {
+    "flight": {
+      "name": "a dash with a joystick",
+      "level": 0,
+      "hero": 0,
+      "x": 2400,
+      "y": 300,
+      "angle": 0.4,
+      "vx": 875.0079443027408,
+      "vy": 369.947425193218,
+      "legs": [
+        {
+          "ticks": 80,
+          "left": false,
+          "right": false,
+          "thrust": true,
+          "brake": false,
+          "aim": 1,
+          "push": 0.4
+        }
+      ],
+      "rocks": [],
+      "dash": true,
+      "slow": false
+    },
+    "bases": [
+      {
+        "side": 0,
+        "x": 1200,
+        "y": 1350,
+        "radius": 130
+      },
+      {
+        "side": 1,
+        "x": 3600,
+        "y": 1350,
+        "radius": 130
+      }
+    ],
+    "end": {
+      "x": 3253.7441374853297,
+      "y": 1129.206562642451,
+      "angle": 1,
+      "vx": 378.9431245913303,
+      "vy": 500.84460048281755
+    },
+    "startTopSpeed": 520,
+    "startDashFor": 1
+  },
+  {
+    "flight": {
       "name": "bouncing off the other base",
       "level": 0,
       "hero": 2,
@@ -522,7 +793,9 @@
           "left": false,
           "right": false,
           "thrust": true,
-          "brake": false
+          "brake": false,
+          "aim": null,
+          "push": 1
         }
       ],
       "rocks": [],

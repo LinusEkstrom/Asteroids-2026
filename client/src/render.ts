@@ -33,6 +33,9 @@ const LAST_ROCKS = 5;
 const WILMA = 4;
 const MARK_REACH = [38, 46, 56];
 
+/** In pixels on the screen. */
+const SMALLEST_NAME = 8.5;
+
 export class Renderer {
   private readonly canvas: HTMLCanvasElement;
   private readonly world: { width: number; height: number; bases: BaseState[] };
@@ -78,6 +81,8 @@ export class Renderer {
     // From here on, (0, 0) is the middle of the screen and one unit is one world unit.
     const view = this.view = viewFor(width, height);
     const scale = width / view.width;
+    // On a phone everything is small, but names still have to be readable.
+    const textSize = Math.max(1, SMALLEST_NAME / (11 * (canvas.clientWidth / view.width)));
     this.lastCrash = this.newestCrash;
     this.newestCrash = Math.max(this.newestCrash, ...crashes.map((c) => c.id));
     this.explosions.watchCrashes(crashes, ownId, now);
@@ -227,9 +232,9 @@ export class Renderer {
         ctx.restore();
         continue;
       }
-      drawMark(ctx, relationTo(ship.side, own.side), ship.side, MARK_REACH[ship.level] ?? MARK_REACH[0]!, ship.name, ship.heroLevel);
+      drawMark(ctx, relationTo(ship.side, own.side), ship.side, MARK_REACH[ship.level] ?? MARK_REACH[0]!, ship.name, ship.heroLevel, textSize);
       const bars = barsFor(ship);
-      if (bars) drawBars(ctx, bars, MARK_REACH[ship.level] ?? MARK_REACH[0]!);
+      if (bars) drawBars(ctx, bars, (MARK_REACH[ship.level] ?? MARK_REACH[0]!) + 10 * (textSize - 1));
       ctx.restore();
     }
     this.explosions.draw(ctx, now, place);
