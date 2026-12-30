@@ -100,7 +100,7 @@ input:is([type='text'], [type='password']) { box-sizing: border-box; width: 100%
 input:is([type='text'], [type='password']):focus { outline: 2px solid #6ff0c0; outline-offset: 0; }
 #invite { display: flex; gap: 8px; }
 #invite button, #leave { padding: 8px 12px; background: rgba(255, 255, 255, 0.08); border: 0; border-radius: 8px; }
-#link-note, #teams-note, #name-note, #help-note { display: block; margin-top: 6px; font-size: 12px; line-height: 1.4; color: #9fb0cc; }
+#link-note, #teams-note, #name-note, #help-level-note { display: block; margin-top: 6px; font-size: 12px; line-height: 1.4; color: #9fb0cc; }
 #link-note[hidden], #teams-note[hidden], #name-note[hidden] { display: none; }
 #name-note { color: #ffb3a7; }
 #leave { width: 100%; margin-top: 14px; }
@@ -193,10 +193,15 @@ dialog button { padding: 9px 18px; font-weight: 600; background: rgba(255, 255, 
 #scores-button { display: none; }
 #find-button:hover { background: rgba(111, 240, 192, 0.22); }
 #start-computers button, #difficulty button { flex: 1 1 auto; }
+.choice button:disabled { opacity: 0.45; cursor: default; }
+#start #start-help-note { display: block; margin-top: 4px; }
+:is(#room, #join) .choice { margin-top: 12px; text-align: left; }
+:is(#room, #join) .choice small { grid-column: 1 / -1; margin-top: 6px; text-align: center; font-size: 13px; color: #9fb0cc; }
+:is(#room, #join) .choice button[aria-pressed='true'] { color: #6ff0c0; border-color: #6ff0c0; }
 #start .choice + small { display: block; margin-top: 10px; }
 /* The waiting room before the first match. */
 body.waiting #panel, body.waiting #help { display: none; }
-:is(#room, #join) { position: fixed; top: 50%; left: 50%; width: 660px; max-width: calc(100cqw - 28px); max-height: calc(100cqh - 40px); overflow-y: auto; padding: 24px 26px; box-sizing: border-box; transform: translate(-50%, -50%); color: #d7e0ee; font: 15px system-ui, sans-serif; text-align: center; background: rgba(12, 18, 34, 0.94); border: 1px solid rgba(140, 165, 215, 0.4); border-radius: 14px; }
+:is(#room, #join) { position: fixed; top: 50%; left: 50%; width: 660px; max-width: calc(100cqw - 28px); max-height: calc(100cqh - 40px); overflow-y: auto; padding: 18px 26px; box-sizing: border-box; transform: translate(-50%, -50%); color: #d7e0ee; font: 15px system-ui, sans-serif; text-align: center; background: rgba(12, 18, 34, 0.94); border: 1px solid rgba(140, 165, 215, 0.4); border-radius: 14px; }
 :is(#room, #join)[hidden], :is(#room, #join) [hidden] { display: none; }
 :is(#room, #join) h2 { margin: 0 0 6px; font-size: 26px; }
 #room-time { display: inline-block; min-width: 34px; color: #ffe38a; font-variant-numeric: tabular-nums; }
@@ -215,8 +220,8 @@ body.waiting #panel, body.waiting #help { display: none; }
 :is(#room, #join) button:hover:enabled { border-color: #6ff0c0; }
 :is(#room, #join) button:disabled { opacity: 0.45; cursor: default; }
 :is(#room-teams, #join-teams) button { width: 100%; margin-top: 8px; font-size: 14px; }
-#room #room-start { width: 100%; margin-top: 16px; padding: 13px 0; font-size: 17px; font-weight: 700; color: #06231a; background: #6ff0c0; }
-#room .copy { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; margin: 16px 0 12px; }
+#room #room-start { width: 100%; margin-top: 12px; padding: 13px 0; font-size: 17px; font-weight: 700; color: #06231a; background: #6ff0c0; }
+#room .copy { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; margin: 12px 0 10px; }
 #room-link { min-width: 0; padding: 9px 10px; color: inherit; font: 14px system-ui, sans-serif; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(140, 165, 215, 0.35); border-radius: 8px; }
 #join #join-back { margin-top: 16px; }
 #join .account-button { margin: 10px auto 0; padding: 0; font-weight: 400; background: none; border: 0; }
@@ -401,7 +406,7 @@ body.touch #shop { right: calc(var(--side) + 122px); max-width: calc(100cqw - 2 
   #start-form, #start-scores { grid-column: 1 / -1; width: 100%; }
   #start-form { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 5fr); gap: 0 20px; padding: 10px 14px; }
   #start-join { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
-  #start-join label, #start-form h2, #start .choice + small { display: none; }
+  #start-join label, #start-form h2, #start .choice + small, #start #start-help-note, :is(#room, #join) .choice small { display: none; }
   #start-form input { padding: 7px 10px; }
   #find-button { margin: 0; padding: 9px 0; }
   #games { flex: 1 1 0; min-height: 60px; }
@@ -419,7 +424,7 @@ body.touch #shop { right: calc(var(--side) + 122px); max-width: calc(100cqw - 2 
   #start-scores td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 0; }
 
   :is(#room, #join) { width: calc(100cqw - 2 * max(8px, env(safe-area-inset-left), env(safe-area-inset-right))); max-width: 900px; max-height: calc(100cqh - 8px); padding: 6px 12px; font-size: 13px; }
-  #room:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) 88px 78px 56px 122px; grid-template-rows: 36px auto 1fr; gap: 6px 8px; align-items: center; }
+  #room:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) 88px 78px 56px 122px; grid-template-rows: 36px auto auto 1fr; gap: 6px 8px; align-items: center; }
   :is(#room, #join) h2 { grid-area: 1 / 1; margin: 0; font-size: 17px; text-align: left; white-space: nowrap; }
   :is(#room, #join) button { padding: 0 4px; }
   #room #room-start { grid-area: 1 / 2; width: auto; height: 36px; margin: 0; padding: 0; font-size: 14px; }
@@ -430,7 +435,7 @@ body.touch #shop { right: calc(var(--side) + 122px); max-width: calc(100cqw - 2 
   #room-copy { width: 100%; height: 36px; }
   #room-copy::after { content: ' link'; }
   #room-leave { grid-area: 1 / 4; height: 36px; }
-  #room-heroes { grid-area: 2 / 1 / 4 / 3; align-self: start; }
+  #room-heroes { grid-area: 2 / 1 / 5 / 3; align-self: start; }
   :is(#room, #join) .heroes button { gap: 3px; padding: 4px 1px; font-size: 11px; }
   :is(#room, #join) .heroes button small { display: none; }
   :is(#room, #join) .heroes .portrait { width: 38px; height: 38px; }
@@ -442,16 +447,20 @@ body.touch #shop { right: calc(var(--side) + 122px); max-width: calc(100cqw - 2 
   :is(#room, #join) li { padding: 1px 0; }
   :is(#room, #join) li .portrait { width: 18px; height: 18px; margin-right: 6px; vertical-align: -5px; }
   :is(#room-teams, #join-teams) button { height: 32px; margin-top: 4px; font-size: 12px; }
-  #room #room-note { grid-area: 3 / 3 / 4 / -1; align-self: start; margin: 0; font-size: 12px; line-height: 1.3; }
+  #room #room-note { grid-area: 4 / 3 / 5 / -1; align-self: start; margin: 0; font-size: 12px; line-height: 1.3; }
 
-  #join:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: 36px auto 1fr; gap: 6px 12px; align-items: center; }
+  #join:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: 36px auto auto 1fr; gap: 6px 12px; align-items: center; }
   #join-title { padding-right: 70px; overflow: hidden; text-overflow: ellipsis; }
   #join .account-button { display: none; } /* It is under "Game" too, and there is no room here. */
   #join #join-back { grid-area: 1 / 1; justify-self: end; width: 62px; height: 36px; margin: 0; }
   #join #join-note { grid-area: 1 / 2; margin: 0 48px 0 0; font-size: 12px; line-height: 1.3; text-align: left; }
   #join-teams button:enabled { padding: 0; }
-  #join-heroes { grid-area: 2 / 1; align-self: start; }
+  #join-heroes { grid-area: 2 / 1 / 5 / 2; align-self: start; }
   #join-teams { grid-area: 2 / 2; }
+  :is(#room, #join) .choice { grid-template-columns: auto 1fr; gap: 8px; margin: 0; }
+  :is(#room, #join) .choice button { height: 30px; }
+  #room .choice { grid-area: 3 / 3 / 4 / -1; }
+  #join .choice { grid-area: 3 / 2; }
 
   #results { width: min(100cqw - 2 * max(62px, env(safe-area-inset-right) + 50px), 760px); max-width: none; max-height: calc(100cqh - 8px); padding: 10px 14px; font-size: 13px; }
   #results:not([hidden]) { display: grid; grid-template-columns: 150px minmax(0, 1fr); grid-template-rows: auto auto auto auto 1fr; gap: 6px 16px; align-items: start; }
@@ -481,6 +490,10 @@ body.touch #shop { right: calc(var(--side) + 122px); max-width: calc(100cqw - 2 
 }
 /* Even lower: the shop takes all the height. */
 @container (max-height: 370px) {
+  #start .choice { margin-bottom: 3px; }
+  #start .choice button { padding: 3px 0; }
+  :is(#room, #join) .choice button { height: 26px; }
+  #room:not([hidden]) { row-gap: 4px; }
   body.touch #shop { top: 8px; max-height: calc(100cqh - 16px); }
   #shop-tabs { margin-bottom: 7px; }
   #shop-tabs button { height: 36px; }
@@ -500,7 +513,7 @@ body.touch #shop { right: calc(var(--side) + 122px); max-width: calc(100cqw - 2 
   #start #start-message { min-height: 0; margin: 4px 0 8px; }
   #start-form { padding: 12px 16px 14px; }
   #start h2 { margin: 12px 0 6px; font-size: 15px; }
-  #start-join > label, #start .choice + small { display: none; }
+  #start-join > label, #start .choice + small, #start #start-help-note, :is(#room, #join) .choice small { display: none; }
   #games { max-height: 130px; }
   .choice { grid-template-columns: 112px minmax(0, 1fr); }
   .choice > div { gap: 5px; }
@@ -517,7 +530,11 @@ body.touch #shop { right: calc(var(--side) + 122px); max-width: calc(100cqw - 2 
   :is(#room, #join) h3 { margin: 0 0 4px; font-size: 14px; }
   :is(#room, #join) li { padding: 1px 0; }
   :is(#room-teams, #join-teams) button { margin-top: 5px; padding: 7px 0; font-size: 12px; }
-  #room #room-start { margin-top: 10px; padding: 11px 0; }
+  #room li { padding: 0; }
+  #room #room-start { margin-top: 6px; padding: 9px 0; }
   #join-teams button, #join-teams button:enabled { padding: 11px 0; }
-  #room .copy { grid-template-columns: 1fr auto; margin: 8px 0; }
+  #room .copy { grid-template-columns: 1fr auto; margin: 5px 0; }
+  :is(#room, #join) .choice { grid-template-columns: 90px minmax(0, 1fr); margin-top: 6px; }
+  :is(#room, #join) .choice button { padding: 6px 0; }
+  #room #room-leave { padding: 6px 14px; }
 }

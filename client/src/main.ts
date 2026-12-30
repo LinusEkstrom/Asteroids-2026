@@ -16,7 +16,7 @@ import { Shop } from './shop.ts';
 import { Sound } from './sound.ts';
 import { addFullScreenButton } from './full-screen.ts';
 import { fitScreen } from './screen.ts';
-import { forgetTeam, hasJoined, savedName, savedSettings, savedTeam, saveJoined, saveName, saveTeam, SettingsPanel, tabKey } from './settings.ts';
+import { changeSettings, forgetTeam, hasJoined, savedName, savedSettings, savedTeam, saveJoined, saveName, saveTeam, SettingsPanel, tabKey } from './settings.ts';
 import { type Choice, StartScreen } from './start.ts';
 import { TouchControls } from './touch.ts';
 import { noticeTouch, usesTouch } from './touch-mode.ts';
@@ -306,7 +306,7 @@ const settingsPanel = new SettingsPanel({
   remove: (ship) => send({ type: 'remove', ship }),
 }, sound);
 const panel = new Panel(selectWeapon, useSaved, useSkill);
-const room = new WaitingRoom({ start: () => send({ type: 'start' }), team: (team) => send({ type: 'team', team }) });
+const room = new WaitingRoom({ start: () => send({ type: 'start' }), team: (team) => send({ type: 'team', team }), help: (help) => sendSettings(changeSettings({ help })) });
 const heroes = ['#room-heroes', '#shop-heroes'].map((id) => new HeroPicker(document.querySelector<HTMLElement>(id)!, sendHero));
 const results = new Results(() => send({ type: 'ready' }));
 const shop = new Shop({

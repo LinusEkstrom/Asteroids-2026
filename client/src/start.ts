@@ -1,6 +1,7 @@
 import { KEYS, remember } from './account.ts';
+import { HelpPicker, mostHelpFor } from './help.ts';
 import type { GameSummary } from './protocol.ts';
-import { DIFFICULTIES, savedName, saveName } from './settings.ts';
+import { changeSettings, DIFFICULTIES, savedName, savedSettings, saveName } from './settings.ts';
 import { showStartScores } from './owner.ts';
 import { Space } from './space.ts';
 import { viewFor } from './view.ts';
@@ -61,8 +62,13 @@ export class StartScreen {
     this.choose = choose;
     const updates = [this.addChoices('#start-size', SIZES, 'size'), 
       this.addChoices('#start-team', ['1', '2', '3', '4'], 'teamSize', 1), this.addChoices('#start-computers', ['None', ...DIFFICULTIES], 'computers'), this.addChoices('#start-listed', ['With the link', 'Anyone'], 'listed')];
+    const help = new HelpPicker('#start-help', (wanted) => {
+      changeSettings({ help: wanted });
+      this.update();
+    });
     this.update = () => {
       for (const update of updates) update();
+      help.show(savedSettings().help, mostHelpFor(this.choice.computers));
     };
     this.update();
     document.querySelector<HTMLFormElement>('#start-form')!.onsubmit = (e) => {
@@ -100,6 +106,7 @@ export class StartScreen {
     this.root.hidden = false;
     document.querySelector('#start-message')!.textContent = message;
     this.name.value = savedName();
+    this.update();
     if (!this.name.value && !usesTouch()) this.name.focus(); // On a phone the keyboard would cover the page.
     this.shown = null;
     this.touchedAt = performance.now();
