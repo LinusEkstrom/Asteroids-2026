@@ -283,9 +283,10 @@ public sealed class ComputerPilot(Ship ship, Random random)
         if (!skill.Weapons) return;
         bool Has(Weapon weapon) => Ship.Ammunition[(int)weapon] > 0;
         Ship.SelectWeapon(
-            Has(Weapon.ShortLaser) && distance < 280 ? Weapon.ShortLaser
-            : Has(Weapon.LongLaser) && distance < 650 ? Weapon.LongLaser
+            Has(Weapon.Laser) && distance < 650 ? Weapon.Laser
             : Has(Weapon.ClusterBomb) && distance is > 150 and < 550 ? Weapon.ClusterBomb
+            // They only turn a little, so they are for far away. Heavy shots do more up close.
+            : Has(Weapon.HomingMissile) && distance > 300 ? Weapon.HomingMissile
             : Has(Weapon.Heavy) ? Weapon.Heavy : Weapon.Basic);
     }
 
@@ -371,7 +372,7 @@ public sealed class ComputerPilot(Ship ship, Random random)
         if (!skill.Weapons) return;
         if (WantsToHealBase(world, skill)) world.Buy(Ship, ShopItem.BaseHealing);
         if (random.NextDouble() < 0.5) world.Buy(Ship, ShopItem.BaseGun);
-        foreach (var item in new[] { ShopItem.ShipUpgrade, ShopItem.Shield, ShopItem.Heavy, ShopItem.ShortLaser })
+        foreach (var item in new[] { ShopItem.ShipUpgrade, ShopItem.Shield, ShopItem.Heavy, ShopItem.HomingMissile })
             Shop.TryBuy(Ship, item);
     }
 

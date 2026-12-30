@@ -94,8 +94,8 @@ public class CharmTests
         var ray = Add(MonsterKind.Ray, 2600, 500);
         _world.UseBigSkill(_wilma);
         ray.Freeze(10);
-        _wilma.AddAmmunition(Weapon.LongLaser);
-        _wilma.SelectWeapon(Weapon.LongLaser);
+        _wilma.AddAmmunition(Weapon.Laser);
+        _wilma.SelectWeapon(Weapon.Laser);
         _wilma.Input = new ShipInput(false, false, false, Fire: true);
         Run(2);
         Assert.Equal(ray.MaxHealth, ray.Health);

@@ -138,7 +138,7 @@ export class TouchControls {
     if (this.weaponButton.dataset.weapon !== String(weapon)) {
       this.weaponButton.dataset.weapon = String(weapon);
       this.weaponButton.setAttribute('aria-label', `${WEAPONS[weapon]}. Change weapon`);
-      text.replaceChildren(icon(WEAPON_ICONS[weapon]!), WEAPONS[weapon]!.replace(' gun', '').replace(' shots', '').replace(' bomb', ''));
+      text.replaceChildren(icon(WEAPON_ICONS[weapon]!), WEAPONS[weapon]!.replace(' gun', '').replace(' shots', '').replace(' bomb', '').replace('Homing missiles', 'Missiles'));
     }
     left.textContent = amount(weapon);
     this.choices.forEach((choice, i) => {

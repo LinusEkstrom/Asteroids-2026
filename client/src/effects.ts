@@ -16,7 +16,7 @@ interface Explosion { x: number; y: number; start: number; size: number; glow: n
 
 const EXPLOSION_MS = 900;
 
-/** Size of a shot by its kind: basic, heavy, bomb, fragment and bomblet. */
+/** Size of a shot by its kind: basic, heavy, bomb, fragment and bomblet. Missiles are drawn in their own way. */
 const SHOT_SIZE = [1, 1.8, 1, 0.8, 0.65];
 /** Seconds that a beam is seen, as in server/Game/Shot.cs. */
 const BEAM_LIFETIME = 0.2;
@@ -96,11 +96,55 @@ function drawHeavyShot(ctx: CanvasRenderingContext2D, color: string, shot: ShotS
   ctx.restore();
 }
 
-/** Draws a shot at (0, 0) of ctx, as a streak of light unless it is a bomb. */
+/** A small rocket with a flame and a trail of smoke. */
+function drawMissile(ctx: CanvasRenderingContext2D, color: string, shot: ShotState): void {
+  ctx.save();
+  ctx.rotate(Math.atan2(shot.vy, shot.vx));
+  const long = 60 * Math.min(1, shot.age / 0.15);
+  const smoke = ctx.createLinearGradient(-12 - long, 0, -12, 0);
+  smoke.addColorStop(0, 'rgba(200, 210, 230, 0)');
+  smoke.addColorStop(1, 'rgba(200, 210, 230, 0.4)');
+  ctx.fillStyle = smoke;
+  ctx.beginPath();
+  ctx.moveTo(-12, -3);
+  ctx.lineTo(-12 - long, -7);
+  ctx.lineTo(-12 - long, 7);
+  ctx.lineTo(-12, 3);
+  ctx.fill();
+  const flame = 14 + 5 * Math.sin(shot.age * 70);
+  for (const [fill, length, half] of [['#ff8a2a', flame, 4.5], ['#fff1b8', flame * 0.55, 2.5]] as const) {
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.moveTo(-10, -half);
+    ctx.lineTo(-10 - length, 0);
+    ctx.lineTo(-10, half);
+    ctx.fill();
+  }
+  // Fins and nose in the color of the ship that fired it.
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(-2, 0);
+  ctx.lineTo(-12, -9);
+  ctx.lineTo(-10, 0);
+  ctx.lineTo(-12, 9);
+  ctx.fill();
+  ctx.fillStyle = '#eef2fb';
+  ctx.fillRect(-10, -4, 16, 8);
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(6, -4);
+  ctx.quadraticCurveTo(12, -3, 15, 0);
+  ctx.quadraticCurveTo(12, 3, 6, 4);
+  ctx.fill();
+  ctx.restore();
+}
+
+/** Draws a shot at (0, 0) of ctx, as a streak of light unless it is a bomb or a missile. */
 export function drawShot(ctx: CanvasRenderingContext2D, shot: ShotState): void {
   const color = colorOf(shot.color);
   if (shot.kind === 3 || shot.kind === 4) drawSplit(ctx, shot.age);
   if (shot.kind === 2 || shot.kind === 4) return drawBomb(ctx, color, shot.age, SHOT_SIZE[shot.kind]!);
+  if (shot.kind === 5) return drawMissile(ctx, color, shot);
   if (shot.kind === 1) return drawHeavyShot(ctx, color, shot);
   const size = SHOT_SIZE[shot.kind] ?? 1;
   ctx.save();

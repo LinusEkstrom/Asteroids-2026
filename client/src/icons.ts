@@ -19,8 +19,8 @@ const ICONS = {
   close: ['currentColor', '<path d="M12 12l24 24M36 12L12 36"/>'],
   basic: ['#e8eefa', '<path d="M8 24h5M21 24h6M35 24h5" stroke-width="5"/>'],
   heavy: ['#ff9b4a', '<g fill="currentColor" stroke="none"><circle cx="24" cy="11" r="6"/><circle cx="24" cy="24" r="6" opacity=".7"/><circle cx="24" cy="37" r="6" opacity=".4"/></g>'],
-  short: ['#ff5d7d', '<path d="M12 36l18-18" stroke-width="8"/><path d="M12 36l18-18" stroke="#fff" stroke-width="3"/><path d="M34 7v6M41 14h-6M39 9l-3 3" stroke-width="2.500"/>'],
-  long: ['#c77dff', '<path d="M6 42L42 6" stroke-width="9"/><path d="M6 42L42 6" stroke="#fff" stroke-width="3.500"/>'],
+  laser: ['#c77dff', '<path d="M6 42L42 6" stroke-width="9"/><path d="M6 42L42 6" stroke="#fff" stroke-width="3.500"/>'],
+  missile: ['#ff5d7d', '<path d="M42 6c-12 0-20 5-26 14l12 12c9-6 14-14 14-26z" fill="currentColor" stroke="none"/><path d="M16 20l-9 3 7 5M28 32l-3 9-5-7" stroke-width="3.500"/><path d="M14 34l-8 8" stroke="#ffb347" stroke-width="5"/><circle cx="31" cy="17" r="3.500" fill="#fff" stroke="none"/>'],
   cluster: ['#ffe03d', '<g fill="currentColor" stroke="none"><circle cx="24" cy="24" r="8"/><circle cx="24" cy="6" r="4"/><circle cx="41" cy="18" r="4"/><circle cx="35" cy="39" r="4"/><circle cx="13" cy="39" r="4"/><circle cx="7" cy="18" r="4"/></g>'],
   repair: ['#5fe08a', '<path d="M24 8v32M8 24h32" stroke-width="11" stroke-linecap="butt"/>'],
   shield: ['#58c8ff', '<path d="M24 4l17 6v12c0 11-7 18-17 22C14 40 7 33 7 22V10z" fill="currentColor" stroke="none"/>'],
@@ -31,7 +31,7 @@ const ICONS = {
 export type IconName = keyof typeof ICONS;
 
 /** In the order of the keys 1 to 5. */
-export const WEAPON_ICONS: IconName[] = ['basic', 'heavy', 'short', 'long', 'cluster'];
+export const WEAPON_ICONS: IconName[] = ['basic', 'heavy', 'laser', 'missile', 'cluster'];
 
 /** The skill and the big skill of each hero, in the order of HEROES. */
 export const SKILL_ICONS: [IconName, IconName][] = [['dash', 'ghost'], ['pack', 'umbrella'], ['magnet', 'hole'], ['rock', 'shower'], ['whistle', 'friend']];

@@ -43,7 +43,7 @@ public class MatchTests
 
         Assert.True(_world.Buy(_comet, ShopItem.StarterHeavy));
         Assert.True(_world.Buy(_comet, ShopItem.StarterShield));
-        Assert.False(_world.Buy(_comet, ShopItem.StarterLaser)); // Only 5 coins left.
+        Assert.False(_world.Buy(_comet, ShopItem.StarterMissiles)); // Only 5 coins left.
         Assert.Equal((5, 10, 20), (_comet.Coins, _comet.Ammunition[(int)Weapon.Heavy], _comet.ShieldComing));
 
         Run(0.2);
@@ -77,8 +77,8 @@ public class MatchTests
         home.TakeDamage(1200, _comet);
         Assert.Equal((0, 2790), (home.Shield, home.Health));
         Assert.Equal(HomeBase.Core, home.Radius);
-        _comet.AddAmmunition(Weapon.LongLaser);
-        _comet.SelectWeapon(Weapon.LongLaser);
+        _comet.AddAmmunition(Weapon.Laser);
+        _comet.SelectWeapon(Weapon.Laser);
         GoToEnemyBase();
         _comet.Input = new ShipInput(false, false, false, Fire: true);
         _world.Step(Tick);

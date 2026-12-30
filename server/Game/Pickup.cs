@@ -1,6 +1,6 @@
 namespace Asteroids.Server.Game;
 
-public enum PickupKind { Coin, Heavy, ShortLaser, LongLaser, ClusterBomb, Shield, Repair }
+public enum PickupKind { Coin, Heavy, Laser, HomingMissile, ClusterBomb, Shield, Repair }
 
 /// <summary>How much help a player wants with picking things up.</summary>
 public enum HelpLevel { None, Some, Lots }
@@ -29,7 +29,7 @@ public sealed class Pickup(int id, PickupKind kind, int value, double x, double 
     public int Value { get; } = value;
     public DropLevel Level { get; } = kind switch
     {
-        PickupKind.LongLaser => DropLevel.Good,
+        PickupKind.Laser => DropLevel.Good,
         PickupKind.ClusterBomb => DropLevel.Rare,
         PickupKind.Shield or PickupKind.Repair => value >= 100 ? DropLevel.Rare : value >= 50 ? DropLevel.Good : DropLevel.Common,
         _ => DropLevel.Common,
@@ -82,8 +82,9 @@ public sealed class Pickup(int id, PickupKind kind, int value, double x, double 
                 ship.CoinsFound += worth;
                 break;
             case PickupKind.Heavy: ship.AddAmmunition(Weapon.Heavy); break;
-            case PickupKind.ShortLaser: ship.AddAmmunition(Weapon.ShortLaser); break;
-            case PickupKind.LongLaser: ship.AddAmmunition(Weapon.LongLaser); break;
+            case PickupKind.Laser: ship.AddAmmunition(Weapon.Laser); break;
+            case PickupKind.HomingMissile when ship.RoomFor(Weapon.HomingMissile) <= 0: return false;
+            case PickupKind.HomingMissile: ship.AddAmmunition(Weapon.HomingMissile); break;
             case PickupKind.ClusterBomb: ship.AddAmmunition(Weapon.ClusterBomb); break;
             default: return ship.TakeOrSave(Kind, Value);
         }
@@ -93,6 +94,7 @@ public sealed class Pickup(int id, PickupKind kind, int value, double x, double 
     /// <summary>Whether GiveTo would do anything.</summary>
     public bool IsUsefulTo(Ship ship) => Kind switch
     {
+        PickupKind.HomingMissile => ship.RoomFor(Weapon.HomingMissile) > 0,
         PickupKind.Shield => ship.Shield < Ship.MaxShield || ship.SavedShield.Count < Ship.MaxSaved,
         PickupKind.Repair => ship.Health < ship.MaxHealth || ship.SavedHealth.Count < Ship.MaxSaved,
         _ => true,
@@ -141,8 +143,8 @@ public sealed class Pickup(int id, PickupKind kind, int value, double x, double 
     // What each level has, and how likely it is.
     private static readonly ((PickupKind Kind, int Value) Thing, double First, double Best)[][] PowerUps =
     [
-        [((PickupKind.Heavy, 0), 3, 3), ((PickupKind.ShortLaser, 0), 2, 2), ((PickupKind.Shield, 25), 2, 2), ((PickupKind.Repair, 25), 2, 2)],
-        [((PickupKind.LongLaser, 0), 2, 2), ((PickupKind.Shield, 50), 1, 1), ((PickupKind.Repair, 50), 1, 1)],
+        [((PickupKind.Heavy, 0), 3, 3), ((PickupKind.HomingMissile, 0), 2, 2), ((PickupKind.Shield, 25), 2, 2), ((PickupKind.Repair, 25), 2, 2)],
+        [((PickupKind.Laser, 0), 2, 2), ((PickupKind.Shield, 50), 1, 1), ((PickupKind.Repair, 50), 1, 1)],
         [((PickupKind.ClusterBomb, 0), 2, 2), ((PickupKind.Shield, 100), 1, 1), ((PickupKind.Repair, 100), 1, 1)],
     ];
 

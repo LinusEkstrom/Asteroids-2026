@@ -23,7 +23,7 @@ public class TeamTests
 
     [Theory]
     [InlineData(Weapon.Basic)]
-    [InlineData(Weapon.LongLaser)]
+    [InlineData(Weapon.Laser)]
     [InlineData(Weapon.ClusterBomb)]
     public void Weapons_do_not_hurt_teammates_but_reach_the_opponent_behind(Weapon weapon)
     {

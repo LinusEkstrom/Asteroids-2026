@@ -54,9 +54,9 @@ public class PowerUpTests
 
     [Theory]
     [InlineData(PickupKind.Heavy, Weapon.Heavy, 250, 30)]
-    [InlineData(PickupKind.ShortLaser, Weapon.ShortLaser, 250, 20)]
-    [InlineData(PickupKind.ShortLaser, Weapon.ShortLaser, 500, 0)] // Out of reach.
-    [InlineData(PickupKind.LongLaser, Weapon.LongLaser, 500, 40)]
+    [InlineData(PickupKind.Laser, Weapon.Laser, 750, 0)] // Out of reach.
+    [InlineData(PickupKind.Laser, Weapon.Laser, 500, 40)]
+    [InlineData(PickupKind.HomingMissile, Weapon.HomingMissile, 400, 20)]
     public void Each_weapon_does_its_own_damage(PickupKind pickup, Weapon weapon, double distance, double damage)
     {
         (_target.X, _target.Y) = (1000, WrapMath.Wrap(900 - distance, 1800));
@@ -67,6 +67,60 @@ public class PowerUpTests
         Assert.Equal(100 - damage, _target.Health);
     }
 
+    /// <summary>Whether a missile hits a ship this far ahead and to the side, that flies sideways at this speed.</summary>
+    private bool MissileHits(double ahead, double aside, double speed)
+    {
+        (_target.X, _target.Y) = (1000 + aside, 900 - ahead);
+        _target.VelocityX = speed;
+        _shooter.AddAmmunition(Weapon.HomingMissile);
+        Tap(Weapon.HomingMissile);
+        Run(1.6);
+        Assert.Empty(_world.Shots);
+        return _target.Health < 100;
+    }
+
+    [Theory]
+    [InlineData(500, 0, 0, true)]
+    [InlineData(500, 120, 0, true)] // An ordinary shot would miss this.
+    [InlineData(500, -120, 0, true)]
+    [InlineData(500, 0, 150, true)] // It follows a ship that drifts.
+    [InlineData(500, 0, 450, false)] // But not one that hurries aside.
+    [InlineData(300, 280, 0, false)] // Too far to the side.
+    public void A_missile_homes_in_a_little(double ahead, double aside, double speed, bool hits) => Assert.Equal(hits, MissileHits(ahead, aside, speed));
+
+    [Fact]
+    public void A_missile_ignores_teammates_and_those_who_are_protected()
+    {
+        var friend = _world.AddShipInSpace(_shooter.Side);
+        (friend.X, friend.Y) = (1080, 600);
+        _target.X = 3000;
+        _shooter.AddAmmunition(Weapon.HomingMissile);
+        Tap(Weapon.HomingMissile);
+        Run(0.9);
+        Assert.Equal(1000, Assert.Single(_world.Shots).X, 6);
+
+        (_target.X, _target.Y) = (1080, 600);
+        _target.ExtendProtection(10);
+        Run(1);
+        Tap(Weapon.HomingMissile);
+        Run(0.9);
+        Assert.Equal(1000, Assert.Single(_world.Shots).X, 6);
+    }
+
+    [Fact]
+    public void A_ship_has_room_for_ten_missiles_and_pays_only_for_those_that_fit()
+    {
+        (_shooter.Coins, _shooter.InBase) = (100, true);
+        Assert.True(Shop.TryBuy(_shooter, ShopItem.HomingMissile));
+        Assert.Equal((60, 5), (_shooter.Coins, _shooter.Ammunition[(int)Weapon.HomingMissile]));
+        _shooter.AddAmmunition(Weapon.HomingMissile, 3);
+        Assert.True(Shop.TryBuy(_shooter, ShopItem.HomingMissile));
+        Assert.Equal((44, 10), (_shooter.Coins, _shooter.Ammunition[(int)Weapon.HomingMissile]));
+        Assert.False(Shop.TryBuy(_shooter, ShopItem.HomingMissile));
+        Assert.False(Make(PickupKind.HomingMissile).GiveTo(_shooter)); // Left for someone else.
+        Assert.Equal((44, 10), (_shooter.Coins, _shooter.Ammunition[(int)Weapon.HomingMissile]));
+    }
+
     [Fact]
     public void A_laser_goes_through_one_ship_into_the_next_and_across_the_edge()
     {
@@ -74,8 +128,8 @@ public class PowerUpTests
         (_shooter.X, _shooter.Y) = (1000, 100);
         (_target.X, _target.Y) = (1000, 20);
         (third.X, third.Y) = (1000, 1650);
-        Make(PickupKind.LongLaser).GiveTo(_shooter);
-        Tap(Weapon.LongLaser);
+        Make(PickupKind.Laser).GiveTo(_shooter);
+        Tap(Weapon.Laser);
         Assert.Equal((60, 60), (_target.Health, third.Health));
         Assert.Single(_world.Beams);
         Run(0.3);
@@ -223,11 +277,11 @@ public class PowerUpTests
         double Share(int wave, Func<(PickupKind Kind, int Value), bool> which) => In(wave) is var all ? all.Count(which) / (double)all.Count : 0;
 
         var first = In(1);
-        Assert.DoesNotContain(first, d => d.Value > 25 || d.Kind is PickupKind.LongLaser or PickupKind.ClusterBomb);
+        Assert.DoesNotContain(first, d => d.Value > 25 || d.Kind is PickupKind.Laser or PickupKind.ClusterBomb);
         Assert.Contains(first, d => d.Kind == PickupKind.Repair && d.Value == 25);
 
         var big = new[] { 1, 3, 5, 9 }.Select(wave => Share(wave, d => d.Value >= 50)).ToList();
-        var strong = new[] { 1, 3, 5, 9 }.Select(wave => Share(wave, d => d.Kind is PickupKind.LongLaser or PickupKind.ClusterBomb)).ToList();
+        var strong = new[] { 1, 3, 5, 9 }.Select(wave => Share(wave, d => d.Kind is PickupKind.Laser or PickupKind.ClusterBomb)).ToList();
         Assert.Equal(big.Order(), big);
         Assert.Equal(strong.Order(), strong);
         Assert.InRange(strong[3], 0.3, 0.45);
