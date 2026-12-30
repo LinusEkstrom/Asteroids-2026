@@ -23,7 +23,13 @@ export interface AccountSettings { name?: string | null; color?: number | null; 
 /** From /account. logins has "google" and "facebook" when this server offers them, and provider is the one you are logged in with, or null. */
 export interface AccountAnswer { logins: string[]; provider: string | null; settings: AccountSettings | null; /** Null when you haven't logged in. */ statistics: Statistics | null }
 /** All matches together. Those left before the end are only in matches. best has the best score for each difficulty, and heroes the number of matches with each hero. */
-export interface Statistics { matches: number; won: number; lost: number; drawn: number; score: number; kills: number; deaths: number; damage: number; seconds: number; best: number[] | null; heroes: number[] | null }
+export interface Statistics { matches: number; won: number; lost: number; drawn: number; score: number; kills: number; deaths: number; damage: number; seconds: number; best: number[] | null; heroes: number[] | null;
+  /** These two came later, so they can have fewer matches. The latest match is first. */ byHero: HeroTotals[] | null; recent: PlayedMatch[] | null }
+/** Everything done with one hero on one difficulty, by players or by computer ships. best is the best score, and coins what they were worth. */
+export interface HeroTotals { hero: number; difficulty: number; computer: boolean; matches: number; won: number; lost: number; drawn: number; score: number; best: number; kills: number; deaths: number;
+  damage: number; baseDamage: number; rocks: number; monsters: number; coins: number; seconds: number }
+/** outcome is 0 for won, 1 lost, 2 drawn and 3 left early. */
+export interface PlayedMatch { when: string; result: { outcome: number; score: number; kills: number; deaths: number; damage: number; seconds: number; difficulty: number; hero: number; baseDamage: number; rocks: number; monsters: number; coins: number } }
 /** The home base of one side. */
 export interface BaseState { side: number; x: number; y: number; radius: number }
 /** startsIn is how many seconds the waiting room is still open, or null when the game has started, and host the ship of the first player, who can start it, change the computer ships and remove others.

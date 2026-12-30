@@ -49,7 +49,9 @@ public sealed class HomeBase(int side, double x, double y) : ITarget
         Health -= amount - absorbed;
         _sinceHit = 0;
         _attacker = by;
-        if (by is not null) by.DamageDone += amount;
+        if (by is null) return;
+        by.DamageDone += amount;
+        by.BaseDamage += amount;
     }
 
     /// <summary>Seconds of double damage from ships, after the opponents have beaten the Star Kraken.</summary>

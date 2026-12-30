@@ -16,8 +16,6 @@ public sealed class Player(Ship ship, Visitor visitor, string? tab = null)
     public int ScoredMatch { get; set; }
     /// <summary>The id of the account that the statistics are for, or null for somebody who hasn't logged in.</summary>
     public string? Account { get; set; }
-    /// <summary>Seconds in this match.</summary>
-    public double Played { get; set; }
 
     // A slow connection skips old states instead of holding up the game for everyone else.
     public Channel<byte[]> Outbox { get; } = Channel.CreateBounded<byte[]>(
@@ -53,10 +51,10 @@ public sealed class RunningGame
 
     /// <param name="code">Names the game in links.</param>
     /// <param name="address">Where others on the network reach the server, or null when they can't.</param>
-    public RunningGame(string code, GameOptions options, MatchRules rules, string? address, HighScores scores, Visitor? maker = null, Accounts? accounts = null)
+    public RunningGame(string code, GameOptions options, MatchRules rules, string? address, HighScores scores, Visitor? maker = null, Accounts? accounts = null, HeroStatistics? heroes = null)
     {
         Maker = maker ?? Visitor.Here;
-        _accounts = accounts;
+        (_accounts, _heroes) = (accounts, heroes);
         (Code, _options, _address, _scores, _untilStart) = (code, options, address, scores, rules.Waiting);
         var (width, height) = WorldSizes.Of(options.Size);
         _world = new World(width, height, new Random(), rules);
@@ -66,6 +64,7 @@ public sealed class RunningGame
     private readonly string? _address;
     private readonly HighScores _scores;
     private readonly Accounts? _accounts;
+    private readonly HeroStatistics? _heroes;
     public string Code { get; }
     public Visitor Maker { get; }
     public bool IsListed => _options.Listed;
@@ -106,7 +105,7 @@ public sealed class RunningGame
             var player = new Player(ship, visitor ?? Visitor.Here, tab);
             if (old is not null)
             {
-                (player.ScoredMatch, player.Played) = (old.ScoredMatch, old.Played);
+                player.ScoredMatch = old.ScoredMatch;
                 ship.Input = default;
                 if (IsHost(old)) hostKey = HostKey;
                 _players.Remove(old);
@@ -137,10 +136,14 @@ public sealed class RunningGame
     private Difficulty _easiest;
     private int _easiestIn;
 
+    /// <summary>Seconds that this match has lasted.</summary>
+    private double _played;
+
     private void NoteDifficulty()
     {
         if (_world.Phase != MatchPhase.Playing) return;
         var now = _world.FillsPlaces ? _world.Difficulty : Difficulty.Easy;
+        if (_easiestIn != _world.MatchNumber) _played = 0;
         if (_easiestIn != _world.MatchNumber || now < _easiest) _easiest = now;
         _easiestIn = _world.MatchNumber;
     }
@@ -155,7 +158,6 @@ public sealed class RunningGame
         var account = _accounts?.Find(player.Account); // Null when it has been deleted.
         _scores.Add(new(ship.Name, ship.Color, ship.Score, ship.Kills, _options.Size, _easiest, DateTime.UtcNow, ScoreId, _world.MatchNumber, ship.Id, account?.Provider, account?.Id));
         if (account is not null && (ended || _world.Phase == MatchPhase.Playing)) Count(account.Id, player, ended);
-        player.Played = 0;
     }
 
     /// <summary>The accounts that this match has been counted for, and whether they were there at the end.</summary>
@@ -170,10 +172,18 @@ public sealed class RunningGame
         var again = _counted.TryGetValue(account, out var finished);
         if (finished) return;
         _counted[account] = ended;
-        var ship = player.Ship;
-        var outcome = !ended ? MatchOutcome.Left : _world.Winner is not { } winner ? MatchOutcome.Drawn : winner == ship.Side ? MatchOutcome.Won : MatchOutcome.Lost;
-        _accounts!.Count(account, new(outcome, ship.Score, ship.Kills, ship.Deaths, ship.DamageDone, player.Played, _easiest, ship.Hero), again);
+        _accounts!.Count(account, ResultOf(player.Ship, ended), again);
     }
+
+    private MatchResult ResultOf(Ship ship, bool ended)
+    {
+        var outcome = !ended ? MatchOutcome.Left : _world.Winner is not { } winner ? MatchOutcome.Drawn : winner == ship.Side ? MatchOutcome.Won : MatchOutcome.Lost;
+        return new(outcome, ship.Score, ship.Kills, ship.Deaths, ship.DamageDone, ship.Flown, _easiest, ship.Hero, ship.BaseDamage, ship.RocksBroken, ship.MonstersBeaten, ship.CoinsFound);
+    }
+
+    /// <summary>Only ships that say something about their hero count: there for at least half the match and until its end, with the same pilot, and not just standing still.</summary>
+    private void CompareHeroes() => _heroes?.Add([.. _world.Ships.Where(s => !s.TakenOver && s.Flown >= _played / 2 && (s.Score > 0 || s.DamageDone > 0))
+        .Select(s => (ResultOf(s, ended: true), _world.IsComputer(s)))]);
 
     public GameSummary Summarize()
     {
@@ -303,8 +313,16 @@ public sealed class RunningGame
                 var before = _world.Phase;
                 _world.Step(1.0 / TickRate);
                 NoteDifficulty();
-                if (before == MatchPhase.Playing) _players.ForEach(p => p.Played += 1.0 / TickRate);
-                if (_world.Phase == MatchPhase.Results && before != MatchPhase.Results) _players.ForEach(p => HandIn(p, ended: true));
+                if (before == MatchPhase.Playing)
+                {
+                    _played += 1.0 / TickRate;
+                    foreach (var ship in _world.Ships) ship.Flown += 1.0 / TickRate;
+                }
+                if (_world.Phase == MatchPhase.Results && before != MatchPhase.Results)
+                {
+                    _players.ForEach(p => HandIn(p, ended: true));
+                    CompareHeroes();
+                }
             }
             if (++_ticks % TicksPerState != 0) return;
 

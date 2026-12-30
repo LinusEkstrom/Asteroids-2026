@@ -178,6 +178,12 @@ A match starts with 15 seconds in your base and 30 coins for something small. Th
 
 The ten best scores of players on each difficulty are listed on the start screen, and those on the same difficulty after each match. A game without computer ships counts as easy. If the first player changes the computer ships during a match, the easiest setting counts. The logo of Google or Facebook beside a name shows that the player had logged in. Names without one were only typed in. The scores are saved in `Asteroids/highscores.json` in your local application data folder (`%LOCALAPPDATA%` on Windows), so they survive restarts and updates. Delete the file to clear the lists, or set `"HighScores"` in `server/appsettings.json` to another path.
 
+### Compare the heroes
+
+**Compare the heroes** below the high scores opens `/statistics.html`. It shows the average score, the share of matches won, the best score and more for each hero, for players or computer ships and for each difficulty, to see whether the heroes are balanced. Those who have logged in also see their own numbers for each hero there, and their latest 30 matches.
+
+A ship counts in the comparison if it was there for at least half the match and until the end, and did something. A ship that a computer took over from a player doesn't count. The totals are in `heroes.json`, beside the high scores, without anything about who played. Delete that file to start again, for example after changing what a hero can do. The code is in `server/HeroStatistics.cs` and `client/src/statistics-page.ts`.
+
 ### Delete one high score
 
 1. Open the start screen with `/?owner` at the end of the address: http://localhost:3000/?owner on your own computer.

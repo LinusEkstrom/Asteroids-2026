@@ -17,7 +17,7 @@ import { whyNot } from '../src/panel.ts';
 import { ITEMS, priceOf, refusal } from '../src/shop.ts';
 import { news, upgradeNotice } from '../src/panel.ts';
 import { isOwnerPage, problemFor } from '../src/owner.ts';
-import { describeStatistics, favorite, playedFor } from '../src/statistics.ts';
+import { compare, describeStatistics, favorite, playedFor } from '../src/statistics.ts';
 import { firstLevel, placeOf, scoresOn } from '../src/scores.ts';
 import { describeGame, readChoice } from '../src/start.ts';
 import { nameOf } from '../src/ships.ts';
@@ -512,7 +512,7 @@ test('the settings of an account replace those in the browser, but not whether t
 });
 
 test('statistics leave out what never happened, and matches left early do not count against you', () => {
-  const played = { matches: 5, won: 3, lost: 1, drawn: 0, score: 900, kills: 7, deaths: 4, damage: 650, seconds: 12000, best: [400, 0], heroes: [1, 4] };
+  const played = { matches: 5, won: 3, lost: 1, drawn: 0, score: 900, kills: 7, deaths: 4, damage: 650, seconds: 12000, best: [400, 0], heroes: [1, 4], byHero: null, recent: null };
   const shown = new Map(describeStatistics(played));
   assert.equal(shown.get('Won'), '3 (75%)');
   assert.equal(shown.get('Left early'), '1');
@@ -521,6 +521,17 @@ test('statistics leave out what never happened, and matches left early do not co
   assert.equal(new Map(describeStatistics({ ...played, matches: 1, won: 0, lost: 0 })).get('Won'), '0');
   assert.deepEqual([playedFor(89), playedFor(3599), playedFor(12000)], ['1 min', '1 h 0 min', '3 h 20 min']);
   assert.deepEqual([favorite(played.heroes), favorite([0]), favorite(null)], [1, null, null]);
+});
+
+test('heroes are compared by averages over all difficulties, the best first', () => {
+  const none = { computer: false, drawn: 0, best: 0, kills: 0, deaths: 0, damage: 0, baseDamage: 0, rocks: 0, monsters: 0, coins: 0, seconds: 0 };
+  const rows = compare([
+    { ...none, hero: 1, difficulty: 0, matches: 1, won: 1, lost: 0, score: 100, best: 100 },
+    { ...none, hero: 2, difficulty: 0, matches: 2, won: 0, lost: 0, score: 900, best: 700 },
+    { ...none, hero: 1, difficulty: 2, matches: 3, won: 0, lost: 3, score: 500, best: 300, kills: 6 },
+  ]);
+  assert.deepEqual(rows.map((r) => [r.hero, r.matches, r.score, r.best, r.won]), [[2, 2, 450, 700, null], [1, 4, 150, 300, 0.25]]);
+  assert.equal(rows[1]!.kills, 1.5);
 });
 
 test('the address after logging in keeps only the game', () => {

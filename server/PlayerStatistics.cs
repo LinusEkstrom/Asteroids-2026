@@ -5,13 +5,21 @@ namespace Asteroids.Server;
 public enum MatchOutcome { Won, Lost, Drawn, Left }
 
 /// <summary>What a player did in one match. Seconds is how long they played.</summary>
-public sealed record MatchResult(MatchOutcome Outcome, int Score, int Kills, int Deaths, double Damage, double Seconds, Difficulty Difficulty, Hero Hero);
+public sealed record MatchResult(MatchOutcome Outcome, int Score, int Kills, int Deaths, double Damage, double Seconds, Difficulty Difficulty, Hero Hero,
+    double BaseDamage = 0, int Rocks = 0, int Monsters = 0, int Coins = 0);
+
+/// <summary>One line in the list of a player's latest matches.</summary>
+public sealed record PlayedMatch(DateTime When, MatchResult Result);
 
 /// <summary>What a player who has logged in did in all matches together. Matches that they left before the end are in Matches, but not in Won, Lost or Drawn.
-/// Best has the best score for each difficulty, and Heroes the number of matches with each hero.</summary>
+/// Best has the best score for each difficulty, and Heroes the number of matches with each hero.
+/// ByHero and Recent, with the latest match first, came later, so they can have fewer matches.</summary>
 public sealed record PlayerStatistics(int Matches = 0, int Won = 0, int Lost = 0, int Drawn = 0, long Score = 0, int Kills = 0, int Deaths = 0, double Damage = 0, double Seconds = 0,
-    IReadOnlyList<int>? Best = null, IReadOnlyList<int>? Heroes = null)
+    IReadOnlyList<int>? Best = null, IReadOnlyList<int>? Heroes = null,
+    IReadOnlyList<HeroTotals>? ByHero = null, IReadOnlyList<PlayedMatch>? Recent = null)
 {
+    public const int MostRecent = 30;
+
     /// <param name="again">The same match as before, which the player had left.</param>
     public PlayerStatistics With(MatchResult result, bool again = false)
     {
@@ -19,7 +27,24 @@ public sealed record PlayerStatistics(int Matches = 0, int Won = 0, int Lost = 0
         return new(Matches + one,
             Won + (result.Outcome == MatchOutcome.Won ? 1 : 0), Lost + (result.Outcome == MatchOutcome.Lost ? 1 : 0), Drawn + (result.Outcome == MatchOutcome.Drawn ? 1 : 0),
             Score + result.Score, Kills + result.Kills, Deaths + result.Deaths, Math.Round(Damage + result.Damage), Math.Round(Seconds + result.Seconds),
-            Changed(Best, (int)result.Difficulty, old => Math.Max(old, result.Score)), Changed(Heroes, (int)result.Hero, old => old + one));
+            Changed(Best, (int)result.Difficulty, old => Math.Max(old, result.Score)), Changed(Heroes, (int)result.Hero, old => old + one),
+            HeroTotals.Add(ByHero ?? [], result, computer: false, again), Latest(result, again));
+    }
+
+    private PlayedMatch[] Latest(MatchResult result, bool again)
+    {
+        var before = Recent ?? [];
+        // Somebody who comes back to a match goes on from zero, so both parts are added up.
+        if (again && before is [{ Result: var part }, ..])
+        {
+            before = [.. before.Skip(1)];
+            result = result with
+            {
+                Score = part.Score + result.Score, Kills = part.Kills + result.Kills, Deaths = part.Deaths + result.Deaths, Damage = part.Damage + result.Damage, Seconds = part.Seconds + result.Seconds,
+                BaseDamage = part.BaseDamage + result.BaseDamage, Rocks = part.Rocks + result.Rocks, Monsters = part.Monsters + result.Monsters, Coins = part.Coins + result.Coins,
+            };
+        }
+        return [new(DateTime.UtcNow, result with { Damage = Math.Round(result.Damage), BaseDamage = Math.Round(result.BaseDamage), Seconds = Math.Round(result.Seconds) }), .. before.Take(MostRecent - 1)];
     }
 
     /// <summary>A copy with another number in one place. It gets longer when there is a new hero.</summary>

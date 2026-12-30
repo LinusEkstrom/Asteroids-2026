@@ -16,6 +16,8 @@ builder.Services.AddSingleton(new ServerAddress(wifi && LocalNetwork.Addresses()
 // "HighScores" in appsettings.json can name another file.
 var scoresFile = builder.Configuration["HighScores"] ?? HighScores.DefaultFile;
 builder.Services.AddSingleton(services => new HighScores(scoresFile, services.GetRequiredService<ILogger<HighScores>>()));
+// Beside the high scores.
+builder.Services.AddSingleton(services => new HeroStatistics(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(scoresFile))!, "heroes.json"), services.GetRequiredService<ILogger<HeroStatistics>>()));
 builder.Services.AddSingleton<Lobby>();
 builder.Services.AddSingleton(new VisitorLimits());
 // "OwnerPassword" lets the owner delete high scores from another computer. Keep it out of files that others can read.
@@ -67,6 +69,13 @@ app.MapGet("/highscores", (HttpContext context, HighScores scores) =>
 {
     context.Response.Headers.CacheControl = "no-store";
     return Results.Json(scores.List(), Json.Options);
+});
+
+// Totals for each hero, which anyone may see.
+app.MapGet("/heroes", (HttpContext context, HeroStatistics heroes) =>
+{
+    context.Response.Headers.CacheControl = "no-store";
+    return Results.Json(heroes.List(), Json.Options);
 });
 
 app.MapDeleteScore(VisitorOf);
