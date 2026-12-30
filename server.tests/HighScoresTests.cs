@@ -73,6 +73,20 @@ public sealed class HighScoresTests : IDisposable
     }
 
     [Fact]
+    public void Scores_from_before_the_hero_was_kept_are_still_read_and_can_be_deleted()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(File_)!);
+        File.WriteAllText(File_, """[{"name":"Ann","color":0,"score":90,"kills":1,"size":0,"difficulty":0,"when":"2026-12-29T00:00:00Z","game":"BCDF","match":1,"ship":1}]""");
+        var scores = new HighScores(File_);
+        scores.Add(Run(80, "Bo") with { Hero = Hero.Magda });
+        Hero?[] expected = [null, Hero.Magda];
+        Assert.Equal(expected, new HighScores(File_).List().Select(s => s.Hero));
+        Assert.True(scores.Remove(scores.List()[0]));
+        Assert.True(scores.Remove(scores.List()[0]));
+        Assert.Empty(new HighScores(File_).List());
+    }
+
+    [Fact]
     public void A_broken_file_is_put_aside_and_does_not_stop_the_game()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(File_)!);
@@ -95,12 +109,14 @@ public sealed class HighScoresTests : IDisposable
 
         Advance(0.2);
         (ann.Ship.Score, bo.Ship.Score) = (500, 300);
+        (ann.Ship.Hero, bo.Ship.Hero) = (Hero.Wilma, Hero.Flint);
         game.Leave(bo);
         Assert.Equal([("Bo", 300)], scores.List().Select(s => (s.Name, s.Score)));
 
         Advance(1.2); // The match ends.
         game.Leave(ann); // During the results.
         Assert.Equal([("Ann", 500), ("Bo", 300)], scores.List().Select(s => (s.Name, s.Score)));
+        Assert.Equal([Hero.Wilma, Hero.Flint], scores.List().Select(s => s.Hero!.Value));
         Assert.Equal((WorldSize.Medium, (Difficulty?)Difficulty.Hard, game.ScoreId, 1), (scores.List()[0].Size, scores.List()[0].Difficulty, scores.List()[0].Game, scores.List()[0].Match));
     }
 }
