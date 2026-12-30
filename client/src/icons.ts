@@ -14,6 +14,8 @@ const ICONS = {
   whistle: ['currentColor', '<circle cx="17" cy="29" r="11"/><path d="M17 18h26v9H27M20 6v5M29 6l-2 5"/>'],
   friend: ['currentColor', '<path d="M24 41C8 29 6 22 7 17c2-9 13-10 17-1 4-9 15-8 17 1 1 5-1 12-17 24z"/>'],
   shop: ['currentColor', '<path d="M6 8h6l5 22h20l4-16H14"/><circle cx="20" cy="39" r="2.500"/><circle cx="34" cy="39" r="2.500"/>'],
+  grow: ['currentColor', '<path d="M18 7H7v11M30 7h11v11M18 41H7V30M30 41h11V30"/>'],
+  shrink: ['currentColor', '<path d="M7 18h11V7M41 18H30V7M7 30h11v11M41 30H30v11"/>'],
   close: ['currentColor', '<path d="M12 12l24 24M36 12L12 36"/>'],
   basic: ['#e8eefa', '<path d="M8 24h5M21 24h6M35 24h5" stroke-width="5"/>'],
   heavy: ['#ff9b4a', '<g fill="currentColor" stroke="none"><circle cx="24" cy="11" r="6"/><circle cx="24" cy="24" r="6" opacity=".7"/><circle cx="24" cy="37" r="6" opacity=".4"/></g>'],

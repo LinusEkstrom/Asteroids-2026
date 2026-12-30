@@ -2,9 +2,14 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
     <title>Asteroids</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M16 3 26 28 16 23 6 28Z' fill='none' stroke='%237fdbff' stroke-width='3'/></svg>" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#000000" />
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
@@ -61,6 +66,7 @@
     </section>
     <button id="settings-button" type="button" aria-expanded="false" aria-controls="settings">Game</button>
     <section id="settings" aria-label="Game" hidden>
+      <div id="settings-parts">
       <h2>Link to this game</h2>
       <div id="invite"><input id="link" type="text" readonly aria-label="Link to this game" /><button id="copy" type="button">Copy</button></div>
       <small id="link-note" hidden>Works on this computer. To play with others at home, start the game with start-wifi.cmd.</small>
@@ -86,6 +92,7 @@
       <div id="tracks" role="group" aria-label="Music"></div>
       <button id="mute" type="button"></button>
       <button id="leave" type="button">Leave this game</button>
+      </div>
     </section>
     <section id="shop" aria-label="Shop" hidden>
       <button id="shop-close" type="button" title="Close (B)" aria-label="Close (B)">×</button>
@@ -119,12 +126,16 @@
     <main id="start" hidden>
       <h1>Asteroids</h1>
       <p id="start-message" role="status"></p>
+      <button id="scores-button" type="button">High scores</button>
       <form id="start-form">
+        <div id="start-join">
         <label for="start-name">Your name</label>
-        <input id="start-name" type="text" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Optional" />
+        <input id="start-name" type="text" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Your name (optional)" />
         <h2>Join a game</h2>
         <button id="find-button" type="button">Find a game</button>
         <div id="games"></div>
+        </div>
+        <div id="start-make">
         <h2>Make a new game</h2>
         <div class="choice"><span>World</span><div id="start-size" role="group" aria-label="World size"></div></div>
         <div class="choice"><span>Ships per team</span><div id="start-team" role="group" aria-label="Ships per team"></div></div>
@@ -132,6 +143,7 @@
         <div class="choice"><span>Who can join</span><div id="start-listed" role="group" aria-label="Who can join"></div></div>
         <small>Computer ships take the places that no player has. On your own network everyone can see and join your game.</small>
         <button id="start-button" type="submit">Make the game</button>
+        </div>
       </form>
       <div id="start-scores" class="scores"></div>
       <dialog id="delete-score" aria-labelledby="delete-question">
@@ -147,6 +159,12 @@
         </form>
       </dialog>
     </main>
+    <button id="full-screen" type="button"></button>
+    <dialog id="full-screen-help" aria-labelledby="full-screen-title">
+      <h2 id="full-screen-title"></h2>
+      <div></div>
+      <button type="button">OK</button>
+    </dialog>
     <p id="help">Turn with ← → or A D. Thrust with ↑ or W. Brake with ↓ or S. Fire with space. Weapons 1 to 5. Use saved health Q, shield E. Skills R and F. Shop B. Panel P. Sound M.</p>
     <script type="module" src="/src/main.ts"></script>
   </body>

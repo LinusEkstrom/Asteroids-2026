@@ -11,6 +11,8 @@ import { WaitingRoom } from './room.ts';
 import { stationNews, STATION_NAME } from './station.ts';
 import { Shop } from './shop.ts';
 import { Sound } from './sound.ts';
+import { addFullScreenButton } from './full-screen.ts';
+import { fitScreen } from './screen.ts';
 import { forgetTeam, savedName, savedSettings, savedTeam, saveName, SettingsPanel } from './settings.ts';
 import { type Choice, StartScreen } from './start.ts';
 import { TouchControls } from './touch.ts';
@@ -335,7 +337,10 @@ document.addEventListener('click', (e) => {
 canvas.onclick = (e) => { if (game?.renderer.isHome(e.clientX, e.clientY)) openShop(); };
 canvas.onmousemove = (e) => { canvas.style.cursor = game?.renderer.isHome(e.clientX, e.clientY) ? 'pointer' : ''; };
 
+addFullScreenButton();
+
 function frame(now: number): void {
+  fitScreen();
   if (start.isOpen) start.draw(canvas, now);
   if (game?.state) game.renderer.draw(game.ownShip.at(now), game.id, now, game.state);
   requestAnimationFrame(frame);
