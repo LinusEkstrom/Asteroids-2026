@@ -61,7 +61,7 @@ button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 #panel-players li.team { margin-top: 6px; font-weight: 600; }
 #others-list button { width: 100%; margin-bottom: 6px; padding: 8px 0; color: inherit; font-weight: 600; background: rgba(255, 255, 255, 0.05); border: 1px solid transparent; border-radius: 8px; }
 #others-list button:hover { border-color: #ff8f7a; }
-#difficulty button:disabled { opacity: 0.55; cursor: default; }
+#teams button:disabled, #difficulty button:disabled { opacity: 0.55; cursor: default; }
 #settings { max-height: calc(100vh - 90px); overflow-y: auto; }
 #sound { display: grid; grid-template-columns: 60px 1fr; align-items: center; gap: 6px 10px; margin-bottom: 10px; }
 #sound input { width: 100%; margin: 0; accent-color: #6ff0c0; }
@@ -108,8 +108,8 @@ input[type='text'] { box-sizing: border-box; width: 100%; padding: 8px 10px; fon
 input[type='text']:focus { outline: 2px solid #6ff0c0; outline-offset: 0; }
 #invite { display: flex; gap: 8px; }
 #invite button, #leave { padding: 8px 12px; background: rgba(255, 255, 255, 0.08); border: 0; border-radius: 8px; }
-#link-note { display: block; margin-top: 6px; font-size: 12px; line-height: 1.4; color: #9fb0cc; }
-#link-note[hidden] { display: none; }
+#link-note, #teams-note { display: block; margin-top: 6px; font-size: 12px; line-height: 1.4; color: #9fb0cc; }
+#link-note[hidden], #teams-note[hidden] { display: none; }
 #leave { width: 100%; margin-top: 14px; }
 #panel-players span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #panel-players i { flex: none; }

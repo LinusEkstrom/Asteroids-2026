@@ -80,7 +80,7 @@ public class WaitingRoomTests
 
     [Theory]
     [InlineData(0)] // In the waiting room,
-    [InlineData(30)] // and in the middle of a match.
+    [InlineData(12)] // and in the opening of a match.
     public void Players_take_the_places_of_computers_and_give_them_back(double after)
     {
         var (game, ann) = _lobby.Create(Two, "Ann")!.Value;
@@ -111,6 +111,36 @@ public class WaitingRoomTests
         Run(0.1);
         Assert.Equal("Ann +0 / Cleo +0", Teams(ann));
         Assert.Null(_lobby.List()[0].Computers);
+    }
+
+    [Fact]
+    public void Nobody_can_change_team_during_a_match_but_again_after_it()
+    {
+        var lobby = new Lobby(new MatchRules { Waiting = 10, Opening = 5, Length = 20 }, new ServerAddress(null), new HighScores(null));
+        void Run(double seconds) { for (var i = 0; i < Math.Round(seconds * RunningGame.TickRate); i++) lobby.Advance(); }
+        var (game, ann) = lobby.Create(Two with { Computers = null }, "Ann")!.Value;
+        Run(15.5);
+        var (x, y) = (ann.Ship.X, ann.Ship.Y);
+        game.ChangeTeam(ann, 1);
+        Assert.Equal((0, x, y), (ann.Ship.Side, ann.Ship.X, ann.Ship.Y));
+
+        Run(20); // The time is up, and everyone sees the results.
+        Assert.Equal(2, StateFor(ann).GetProperty("match").GetProperty("phase").GetInt32());
+        game.ChangeTeam(ann, 1);
+        Assert.Equal(1, ann.Ship.Side);
+    }
+
+    [Fact]
+    public void A_player_who_joins_during_a_match_takes_the_place_of_a_computer_and_gives_it_back()
+    {
+        var (game, ann) = _lobby.Create(Two, "Ann")!.Value;
+        Run(30.1);
+        var bo = game.Join(null, "Bo")!;
+        Run(0.1);
+        Assert.Equal("Ann +1 / Bo +1", Teams(ann));
+        game.Leave(bo);
+        Run(0.1);
+        Assert.Equal("Ann +1 / +2", Teams(ann));
     }
 
     [Fact]
