@@ -139,6 +139,10 @@ input:is([type='text'], [type='password']):focus { outline: 2px solid #6ff0c0; o
 .levels { display: flex; gap: 8px; margin-bottom: 8px; }
 .levels button { flex: 1; padding: 7px 0; font-weight: 600; background: rgba(255, 255, 255, 0.06); border: 1px solid transparent; border-radius: 8px; }
 .levels button[aria-pressed='true'] { color: #6ff0c0; border-color: #6ff0c0; }
+/* Who had logged in. */
+.login-mark { width: 14px; height: 14px; margin-left: 7px; vertical-align: -2px; }
+.login-mark.facebook { background: #fff; border-radius: 50%; }
+.login-mark.facebook path { fill: #1877f2; }
 /* Only the owner has these. */
 .scores td button { width: 28px; padding: 2px 0; background: rgba(255, 255, 255, 0.08); border: 0; border-radius: 6px; }
 .scores td button:hover { color: #fff; background: #b3324a; }
@@ -158,6 +162,14 @@ dialog button { padding: 9px 18px; font-weight: 600; background: rgba(255, 255, 
 #account .login svg { width: 20px; height: 20px; }
 #login-google { color: #1f1f1f; background: #fff; }
 #login-facebook { color: #fff; background: #1877f2; }
+#account:has(#statistics:not([hidden])) { width: 440px; }
+#statistics { margin-bottom: 14px; }
+#statistics dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
+#statistics dl > div { padding: 7px 10px; background: rgba(255, 255, 255, 0.06); border-radius: 8px; }
+#statistics dt { font-size: 12px; color: #9fb0cc; }
+#statistics dd { margin: 2px 0 0; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#statistics dl > div:has(.portrait) { grid-column: 1 / -1; }
+#statistics .portrait { width: 20px; height: 20px; margin-right: 5px; vertical-align: -5px; }
 #account-in { display: flex; flex-wrap: wrap; gap: 8px; }
 #account-close { margin-top: 14px; }
 #account a { margin-left: 14px; font-size: 13px; color: #8fd0ff; }

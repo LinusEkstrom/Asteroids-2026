@@ -14,6 +14,10 @@ public sealed class Player(Ship ship, Visitor visitor, string? tab = null)
     public Ship Ship { get; } = ship;
     /// <summary>The last match whose score has been handed in for the high scores.</summary>
     public int ScoredMatch { get; set; }
+    /// <summary>The id of the account that the statistics are for, or null for somebody who hasn't logged in.</summary>
+    public string? Account { get; set; }
+    /// <summary>Seconds in this match.</summary>
+    public double Played { get; set; }
 
     // A slow connection skips old states instead of holding up the game for everyone else.
     public Channel<byte[]> Outbox { get; } = Channel.CreateBounded<byte[]>(
@@ -49,9 +53,10 @@ public sealed class RunningGame
 
     /// <param name="code">Names the game in links.</param>
     /// <param name="address">Where others on the network reach the server, or null when they can't.</param>
-    public RunningGame(string code, GameOptions options, MatchRules rules, string? address, HighScores scores, Visitor? maker = null)
+    public RunningGame(string code, GameOptions options, MatchRules rules, string? address, HighScores scores, Visitor? maker = null, Accounts? accounts = null)
     {
         Maker = maker ?? Visitor.Here;
+        _accounts = accounts;
         (Code, _options, _address, _scores, _untilStart) = (code, options, address, scores, rules.Waiting);
         var (width, height) = WorldSizes.Of(options.Size);
         _world = new World(width, height, new Random(), rules);
@@ -60,6 +65,7 @@ public sealed class RunningGame
 
     private readonly string? _address;
     private readonly HighScores _scores;
+    private readonly Accounts? _accounts;
     public string Code { get; }
     public Visitor Maker { get; }
     public bool IsListed => _options.Listed;
@@ -100,7 +106,7 @@ public sealed class RunningGame
             var player = new Player(ship, visitor ?? Visitor.Here, tab);
             if (old is not null)
             {
-                player.ScoredMatch = old.ScoredMatch;
+                (player.ScoredMatch, player.Played) = (old.ScoredMatch, old.Played);
                 ship.Input = default;
                 if (IsHost(old)) hostKey = HostKey;
                 _players.Remove(old);
@@ -121,7 +127,7 @@ public sealed class RunningGame
         lock (_lock)
         {
             if (!_players.Contains(player)) return; // Its tab came back, and the ship may be somebody else's now.
-            HandIn(player); // Leaving early counts too.
+            HandIn(player, ended: false); // Leaving early counts too.
             _players.Remove(player);
             _world.RemoveShip(player.Ship);
         }
@@ -139,13 +145,34 @@ public sealed class RunningGame
         _easiestIn = _world.MatchNumber;
     }
 
-    /// <summary>Offers what a player reached in this match to the high scores, once.</summary>
-    private void HandIn(Player player)
+    /// <summary>Offers what a player reached in this match to the high scores and the statistics of the account, once.</summary>
+    /// <param name="ended">Whether the match has just ended. Otherwise the player leaves.</param>
+    private void HandIn(Player player, bool ended)
     {
         if (player.ScoredMatch == _world.MatchNumber) return;
         player.ScoredMatch = _world.MatchNumber;
         var ship = player.Ship;
-        _scores.Add(new(ship.Name, ship.Color, ship.Score, ship.Kills, _options.Size, _easiest, DateTime.UtcNow, ScoreId, _world.MatchNumber, ship.Id));
+        var account = _accounts?.Find(player.Account); // Null when it has been deleted.
+        _scores.Add(new(ship.Name, ship.Color, ship.Score, ship.Kills, _options.Size, _easiest, DateTime.UtcNow, ScoreId, _world.MatchNumber, ship.Id, account?.Provider, account?.Id));
+        if (account is not null && (ended || _world.Phase == MatchPhase.Playing)) Count(account.Id, player, ended);
+        player.Played = 0;
+    }
+
+    /// <summary>The accounts that this match has been counted for, and whether they were there at the end.</summary>
+    private readonly Dictionary<string, bool> _counted = [];
+    private int _countedIn;
+
+    /// <summary>Somebody who reloads the page leaves and comes back, and that is still one match. With two windows open at the end, only one of them counts.</summary>
+    private void Count(string account, Player player, bool ended)
+    {
+        if (_countedIn != _world.MatchNumber) _counted.Clear();
+        _countedIn = _world.MatchNumber;
+        var again = _counted.TryGetValue(account, out var finished);
+        if (finished) return;
+        _counted[account] = ended;
+        var ship = player.Ship;
+        var outcome = !ended ? MatchOutcome.Left : _world.Winner is not { } winner ? MatchOutcome.Drawn : winner == ship.Side ? MatchOutcome.Won : MatchOutcome.Lost;
+        _accounts!.Count(account, new(outcome, ship.Score, ship.Kills, ship.Deaths, ship.DamageDone, player.Played, _easiest, ship.Hero), again);
     }
 
     public GameSummary Summarize()
@@ -276,7 +303,8 @@ public sealed class RunningGame
                 var before = _world.Phase;
                 _world.Step(1.0 / TickRate);
                 NoteDifficulty();
-                if (_world.Phase == MatchPhase.Results && before != MatchPhase.Results) _players.ForEach(HandIn);
+                if (before == MatchPhase.Playing) _players.ForEach(p => p.Played += 1.0 / TickRate);
+                if (_world.Phase == MatchPhase.Results && before != MatchPhase.Results) _players.ForEach(p => HandIn(p, ended: true));
             }
             if (++_ticks % TicksPerState != 0) return;
 

@@ -4,8 +4,10 @@ namespace Asteroids.Server;
 
 /// <summary>What one player reached in one match. Name can be empty, and then the player goes by the color of the ship.
 /// Difficulty tells which list it is in. Scores saved before there was a list for each have null for a game without computer ships.
-/// Game isn't the code in links. It, Match and Ship tell a page which entries came from the match it just showed.</summary>
-public sealed record HighScore(string Name, int Color, int Score, int Kills, WorldSize Size, Difficulty? Difficulty, DateTime When, string Game, int Match, int Ship)
+/// Game isn't the code in links. It, Match and Ship tell a page which entries came from the match it just showed.
+/// Provider is where the player had logged in, or null for somebody who only typed a name. Account is theirs, and only for the server.</summary>
+public sealed record HighScore(string Name, int Color, int Score, int Kills, WorldSize Size, Difficulty? Difficulty, DateTime When, string Game, int Match, int Ship,
+    string? Provider = null, string? Account = null)
 {
     /// <summary>Without computer ships there is less to fight, so those games share the list for easy.</summary>
     public Difficulty ListedAs() => Difficulty ?? Server.Game.Difficulty.Easy;
@@ -26,10 +28,10 @@ public sealed class HighScores(string? file, ILogger<HighScores>? logger = null)
     public static string DefaultFile => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.Create), "Asteroids", "highscores.json");
 
-    /// <summary>Those of all lists together, the best first.</summary>
+    /// <summary>Those of all lists together, the best first, and without the accounts, because everyone can see them.</summary>
     public IReadOnlyList<HighScore> List()
     {
-        lock (_lock) return [.. _best ??= Load()];
+        lock (_lock) return [.. (_best ??= Load()).Select(s => s with { Account = null })];
     }
 
     /// <summary>Adds a score if it is good enough for the list of its difficulty.</summary>
@@ -49,13 +51,27 @@ public sealed class HighScores(string? file, ILogger<HighScores>? logger = null)
         }
     }
 
-    /// <summary>Takes away one score, or returns false when it isn't in the list.</summary>
+    /// <summary>Keeps the scores of a deleted account, but nothing about the login.</summary>
+    public void Forget(string account)
+    {
+        lock (_lock)
+        {
+            _best ??= Load();
+            if (!_best.Exists(s => s.Account == account)) return;
+            _best = [.. _best.Select(s => s.Account == account ? s with { Provider = null, Account = null } : s)];
+            _saved.Write([.. _best]);
+        }
+    }
+
+    /// <summary>Takes away one score as it is in the list, or returns false when it isn't in the list.</summary>
     public bool Remove(HighScore score)
     {
         lock (_lock)
         {
             _best ??= Load();
-            if (!_best.Remove(score)) return false;
+            var place = _best.FindIndex(s => s with { Account = null } == score);
+            if (place < 0) return false;
+            _best.RemoveAt(place);
             _saved.Write([.. _best]);
             return true;
         }

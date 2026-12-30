@@ -17,6 +17,7 @@ import { whyNot } from '../src/panel.ts';
 import { ITEMS, priceOf, refusal } from '../src/shop.ts';
 import { news, upgradeNotice } from '../src/panel.ts';
 import { isOwnerPage, problemFor } from '../src/owner.ts';
+import { describeStatistics, favorite, playedFor } from '../src/statistics.ts';
 import { firstLevel, placeOf, scoresOn } from '../src/scores.ts';
 import { describeGame, readChoice } from '../src/start.ts';
 import { nameOf } from '../src/ships.ts';
@@ -508,6 +509,18 @@ test('the settings of an account replace those in the browser, but not whether t
   assert.deepEqual(readBrowser(local, tab), { name: 'Cia', hero: 4, color: 0, help: 1, sound: { music: 1, effects: 0.5, track: 0 } });
   assert.equal(JSON.parse(local.getItem('asteroids.sound')!).muted, true);
   assert.equal(local.getItem('asteroids.newGame'), null);
+});
+
+test('statistics leave out what never happened, and matches left early do not count against you', () => {
+  const played = { matches: 5, won: 3, lost: 1, drawn: 0, score: 900, kills: 7, deaths: 4, damage: 650, seconds: 12000, best: [400, 0], heroes: [1, 4] };
+  const shown = new Map(describeStatistics(played));
+  assert.equal(shown.get('Won'), '3 (75%)');
+  assert.equal(shown.get('Left early'), '1');
+  assert.equal(shown.has('Draws'), false);
+  assert.deepEqual(['easy', 'moderate', 'hard'].map((level) => shown.get(`Best on ${level}`)), ['400', '–', '–']);
+  assert.equal(new Map(describeStatistics({ ...played, matches: 1, won: 0, lost: 0 })).get('Won'), '0');
+  assert.deepEqual([playedFor(89), playedFor(3599), playedFor(12000)], ['1 min', '1 h 0 min', '3 h 20 min']);
+  assert.deepEqual([favorite(played.heroes), favorite([0]), favorite(null)], [1, null, null]);
 });
 
 test('the address after logging in keeps only the game', () => {

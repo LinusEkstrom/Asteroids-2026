@@ -8,6 +8,7 @@ import { Panel, SAVED_KINDS, type SavedKind, whyNot, upgradeNotice } from './pan
 import { OwnShip } from './own-ship.ts';
 import type { Input, MatchState, NameRefused, Pong, Settings, ShipState, State, Welcome } from './protocol.ts';
 import { clock, Renderer } from './render.ts';
+import { showStatistics } from './statistics.ts';
 import { Results } from './results.ts';
 import { WaitingRoom } from './room.ts';
 import { stationNews, STATION_NAME } from './station.ts';
@@ -371,7 +372,7 @@ canvas.onclick = (e) => { if (game?.renderer.isHome(e.clientX, e.clientY)) openS
 canvas.onmousemove = (e) => { canvas.style.cursor = game?.renderer.isHome(e.clientX, e.clientY) ? 'pointer' : ''; };
 
 addFullScreenButton();
-addAccount();
+addAccount(showStatistics, () => { if (game) send({ type: 'logout' }); });
 
 function frame(now: number): void {
   fitScreen();
