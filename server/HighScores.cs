@@ -5,9 +5,10 @@ namespace Asteroids.Server;
 /// <summary>What one player reached in one match. Name can be empty, and then the player goes by the color of the ship.
 /// Difficulty tells which list it is in. Scores saved before there was a list for each have null for a game without computer ships.
 /// Game isn't the code in links. It, Match and Ship tell a page which entries came from the match it just showed.
-/// Provider is where the player had logged in, or null for somebody who only typed a name. Account is theirs, and only for the server.</summary>
+/// Provider is where the player had logged in, or null for somebody who only typed a name. Account is theirs, and only for the server.
+/// Hero is null in scores saved before it was kept.</summary>
 public sealed record HighScore(string Name, int Color, int Score, int Kills, WorldSize Size, Difficulty? Difficulty, DateTime When, string Game, int Match, int Ship,
-    string? Provider = null, string? Account = null)
+    string? Provider = null, string? Account = null, Hero? Hero = null)
 {
     /// <summary>Without computer ships there is less to fight, so those games share the list for easy.</summary>
     public Difficulty ListedAs() => Difficulty ?? Server.Game.Difficulty.Easy;

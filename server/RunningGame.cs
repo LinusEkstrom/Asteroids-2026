@@ -153,7 +153,7 @@ public sealed class RunningGame
         player.ScoredMatch = _world.MatchNumber;
         var ship = player.Ship;
         var account = _accounts?.Find(player.Account); // Null when it has been deleted.
-        _scores.Add(new(ship.Name, ship.Color, ship.Score, ship.Kills, _options.Size, _easiest, DateTime.UtcNow, ScoreId, _world.MatchNumber, ship.Id, account?.Provider, account?.Id));
+        _scores.Add(new(ship.Name, ship.Color, ship.Score, ship.Kills, _options.Size, _easiest, DateTime.UtcNow, ScoreId, _world.MatchNumber, ship.Id, account?.Provider, account?.Id, ship.Hero));
         if (account is not null && (ended || _world.Phase == MatchPhase.Playing)) Count(account.Id, player, ended);
         player.Played = 0;
     }

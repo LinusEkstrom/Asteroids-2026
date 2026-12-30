@@ -108,6 +108,18 @@ export function levelGain({ heroLevel, hero }: Pick<ShipState, 'heroLevel' | 'he
     : heroLevel === LEVEL_NEEDS.length ? 'More health and damage, and golden edges' : 'More health and damage';
 }
 
+/** The face of a hero where no name stands beside it, so that it says who it is. */
+export function namedPortrait(hero: number): SVGElement {
+  const svg = portrait(hero);
+  const title = document.createElementNS('http://www.w3.org/2000/svg', 'title');
+  title.textContent = HEROES[hero]!.name;
+  svg.prepend(title);
+  svg.removeAttribute('aria-hidden');
+  svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', HEROES[hero]!.name);
+  return svg;
+}
+
 /** The face of a hero, as large as its style says. */
 export function portrait(hero: number): SVGElement {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
