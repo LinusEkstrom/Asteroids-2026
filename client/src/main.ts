@@ -100,7 +100,7 @@ function connect(newGame: Exclude<Choice, string> | null = null, chosen = newGam
         touch.update(own, home, shop.isOpen);
         document.body.classList.toggle('results', message.match.phase === 2);
         room.update(message, own, game.world);
-        results.update(message.match, message.ships, own, message.wave, game.world.scoreId);
+        results.update(message.match, message.ships, own, message.wave, game.world.scoreId, message.room.computers);
         heroes.forEach((picker) => picker.show(own.hero));
         // Also for those who join later, so that they can choose a hero too.
         if ((message.match.phase === 0 || message.match.phase === 1 && !before && own.canPickHero) && message.room.startsIn === null && (isNewMatch || before!.room.startsIn !== null) && document.querySelector<HTMLElement>('#settings')!.hidden) shop.open();

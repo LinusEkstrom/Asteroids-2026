@@ -16,7 +16,7 @@ export interface GameSummary { code: string; host: string; size: number; compute
 export interface ShipSummary { id: number; name: string; color: number; side: number; hero: number; computer: boolean }
 /** A game and who is in it, from /games/ and its code. */
 export interface GameDetails { about: GameSummary; ships: ShipSummary[] }
-/** One of the best scores, from /highscores. game, match and ship tell where it was reached. */
+/** One of the best scores, from /highscores. game, match and ship tell where it was reached. difficulty goes from 0, easy, and is null in some old scores. */
 export interface HighScore { name: string; color: number; score: number; kills: number; size: number; difficulty: number | null; when: string; game: string; match: number; ship: number }
 /** What an account remembers. The parts that nobody has chosen yet are null or missing. */
 export interface AccountSettings { name?: string | null; color?: number | null; /** As in Settings. */ help?: number | null; hero?: number | null; newGame?: { size: number; teamSize: number; computers: number; listed: number } | null; sound?: { music: number; effects: number; track: number } | null }
