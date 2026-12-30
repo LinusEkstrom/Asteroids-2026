@@ -35,7 +35,8 @@ public sealed record PlayerSettings(string? Name = null, int? Color = null, int?
 /// <param name="Id">Our own, and random, so that a deleted account doesn't come back to life in another browser.</param>
 /// <param name="Provider">"google" or "facebook".</param>
 /// <param name="User">Who that is there. It is a number, and the only thing about the person that is kept.</param>
-public sealed record Account(string Id, string Provider, string User, PlayerSettings Settings);
+/// <param name="Statistics">Null until the first match.</param>
+public sealed record Account(string Id, string Provider, string User, PlayerSettings Settings, PlayerStatistics? Statistics = null);
 
 /// <summary>Everybody who has logged in, in a file.</summary>
 /// <param name="file">Null keeps them in memory only.</param>
@@ -75,6 +76,18 @@ public sealed class Accounts(string? file, ILogger<Accounts>? logger = null)
             var settings = account.Settings.With(change.Checked());
             if (settings == account.Settings) return;
             All[id] = account with { Settings = settings };
+            Save();
+        }
+    }
+
+    /// <summary>Adds a match to the statistics. Nothing happens when the account has been deleted.</summary>
+    /// <param name="again">The player had left this match before and came back, so it is the same one.</param>
+    public void Count(string id, MatchResult result, bool again = false)
+    {
+        lock (_lock)
+        {
+            if (!All.TryGetValue(id, out var account)) return;
+            All[id] = account with { Statistics = (account.Statistics ?? new()).With(result, again) };
             Save();
         }
     }
