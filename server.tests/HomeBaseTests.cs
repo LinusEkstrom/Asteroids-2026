@@ -161,6 +161,44 @@ public class HomeBaseTests
     }
 
     [Fact]
+    public void Bought_shield_loads_gradually_next_to_a_repair_and_an_upgrade()
+    {
+        _home.Coins = 250;
+        _home.TakeDamage(80);
+        Assert.True(Shop.TryBuy(_home, ShopItem.Repair));
+        Assert.True(Shop.TryBuy(_home, ShopItem.ShipUpgrade));
+        Assert.True(Shop.TryBuy(_home, ShopItem.Shield));
+        Assert.Equal((0, 40), (_home.Shield, _home.Coins));
+        Run(2);
+        Assert.Equal((20, 40), (Math.Round(_home.Shield, 6), Math.Round(_home.Health, 6)));
+
+        Assert.True(Shop.TryBuy(_home, ShopItem.Shield)); // More comes after it.
+        _home.Coins = 100;
+        Assert.False(Shop.TryBuy(_home, ShopItem.Shield)); // 100 are here or on their way.
+        Run(8.1);
+        Assert.Equal((100, 0, 100, 1), (_home.Shield, _home.ShieldComing, _home.Coins, _home.Level));
+    }
+
+    [Fact]
+    public void Shield_that_did_not_load_is_paid_back()
+    {
+        _home.Coins = 40;
+        Assert.True(Shop.TryBuy(_home, ShopItem.Shield));
+        Run(2.5);
+        var (x, y) = (_home.X, _home.Y);
+        (_home.X, _home.Y) = (1600, 100); // Leaves with half of it.
+        Run(1);
+        Assert.Equal((25, 0, 20), (Math.Round(_home.Shield, 6), _home.ShieldComing, _home.Coins));
+
+        (_home.X, _home.Y, _home.VelocityX, _home.VelocityY, _home.Coins) = (x, y, 0, 0, 40);
+        Run(0.1);
+        Assert.True(Shop.TryBuy(_home, ShopItem.Shield));
+        _home.AddShield(75); // A teammate's shield fills it up.
+        Run(0.1);
+        Assert.Equal((100, 0, 40), (_home.Shield, _home.ShieldComing, _home.Coins));
+    }
+
+    [Fact]
     public void Ships_are_upgraded_one_step_at_a_time_and_kept_after_being_destroyed()
     {
         _home.Coins = 400;
