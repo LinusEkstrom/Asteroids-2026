@@ -1,3 +1,4 @@
+import { icon } from './icons.ts';
 import { KEYS, remember } from './account.ts';
 import { HelpPicker } from './help.ts';
 import type { Settings, ShipState, State } from './protocol.ts';
@@ -206,8 +207,10 @@ export class SettingsPanel {
       return button;
     });
     const mute = document.querySelector<HTMLButtonElement>('#mute')!;
-    mute.onclick = () => {
-      mute.blur();
+    // In the corner of every screen, also before a game has started.
+    const corner = document.querySelector<HTMLButtonElement>('#sound-button')!;
+    for (const button of [mute, corner]) button.onclick = () => {
+      button.blur(); // Or space would press it again instead of firing.
       sound.change({ muted: !settings.muted });
       this.showSound();
     };
@@ -215,6 +218,10 @@ export class SettingsPanel {
       tracks.forEach((button, i) => button.setAttribute('aria-pressed', String(i === settings.track)));
       mute.textContent = settings.muted ? 'Sound is off (M)' : 'Turn sound off (M)';
       mute.setAttribute('aria-pressed', String(settings.muted));
+      const label = settings.muted ? 'Turn sound on' : 'Turn sound off';
+      corner.title = `${label} (M)`;
+      corner.setAttribute('aria-label', label);
+      corner.replaceChildren(icon(settings.muted ? 'soundOff' : 'soundOn'));
     };
     this.showSound();
   }

@@ -16,6 +16,8 @@ const ICONS = {
   shop: ['currentColor', '<path d="M6 8h6l5 22h20l4-16H14"/><circle cx="20" cy="39" r="2.500"/><circle cx="34" cy="39" r="2.500"/>'],
   grow: ['currentColor', '<path d="M18 7H7v11M30 7h11v11M18 41H7V30M30 41h11V30"/>'],
   shrink: ['currentColor', '<path d="M7 18h11V7M41 18H30V7M7 30h11v11M41 30H30v11"/>'],
+  soundOn: ['currentColor', '<path d="M6 18h8l11-9v30l-11-9H6zM32 17a10 10 0 0 1 0 14M37 11a18 18 0 0 1 0 26"/>'],
+  soundOff: ['currentColor', '<path d="M6 18h8l11-9v30l-11-9H6zM32 18l11 12M43 18L32 30"/>'],
   close: ['currentColor', '<path d="M12 12l24 24M36 12L12 36"/>'],
   basic: ['#e8eefa', '<path d="M8 24h5M21 24h6M35 24h5" stroke-width="5"/>'],
   heavy: ['#ff9b4a', '<g fill="currentColor" stroke="none"><circle cx="24" cy="11" r="6"/><circle cx="24" cy="24" r="6" opacity=".7"/><circle cx="24" cy="37" r="6" opacity=".4"/></g>'],
