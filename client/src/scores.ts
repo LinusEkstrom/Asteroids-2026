@@ -1,4 +1,5 @@
 import { PROVIDERS } from './account.ts';
+import { HEROES, namedPortrait } from './heroes.ts';
 import type { HighScore } from './protocol.ts';
 import { DIFFICULTIES } from './settings.ts';
 import { COLORS } from './ships.ts';
@@ -94,6 +95,14 @@ function loginMark(provider: string): SVGElement | null {
   return mark;
 }
 
+/** The hero of a score. Old scores don't know theirs, and get an empty place, so that the names stay in line. */
+function faceOf(score: HighScore): Element {
+  if (HEROES[score.hero ?? -1]) return namedPortrait(score.hero!);
+  const empty = document.createElement('i');
+  empty.className = 'portrait none';
+  return empty;
+}
+
 function tableOf(scores: HighScore[], place: number | null, remove: ((score: HighScore) => void) | null = null): HTMLTableElement {
   const table = document.createElement('table');
   table.append(...scores.map((score, i) => {
@@ -108,6 +117,7 @@ function tableOf(scores: HighScore[], place: number | null, remove: ((score: Hig
       cell.textContent = text;
       return cell;
     }));
+    row.children[1]!.prepend(faceOf(score));
     const mark = score.provider && loginMark(score.provider);
     if (mark) row.children[1]!.append(mark);
     if (remove) {

@@ -137,11 +137,17 @@ input:is([type='text'], [type='password']):focus { outline: 2px solid #6ff0c0; o
 .scores td:nth-child(3), #results .scores td:nth-child(3) { text-align: right; padding-right: 18px; font-weight: 600; }
 .scores tr.own td, #results .scores tr.own td { color: #06231a; background: #6ff0c0; }
 #start-scores { width: 440px; max-width: 100%; margin: 14px auto 0; padding: 4px 24px 18px; box-sizing: border-box; background: rgba(12, 18, 34, 0.86); border: 1px solid rgba(140, 165, 215, 0.35); border-radius: 14px; }
+#start-privacy { display: block; width: fit-content; margin: 14px auto 0; font-size: 13px; color: #8fd0ff; }
 .levels { display: flex; gap: 8px; margin-bottom: 8px; }
 .levels button { flex: 1; padding: 7px 0; font-weight: 600; background: rgba(255, 255, 255, 0.06); border: 1px solid transparent; border-radius: 8px; }
 .levels button[aria-pressed='true'] { color: #6ff0c0; border-color: #6ff0c0; }
 #start-scores > a { display: inline-block; margin-top: 10px; font-size: 13px; color: #8fd0ff; }
 /* Who had logged in. */
+/* The second line of a long name starts beside the face as well. */
+.scores td:nth-child(2), #results .scores td:nth-child(2) { padding-left: 31px; }
+.scores td:nth-child(4) { white-space: nowrap; }
+.scores .portrait, #results .scores .portrait { width: 20px; height: 20px; margin: 0 7px 0 -27px; vertical-align: -5px; }
+.scores .portrait.none { display: inline-block; background: none; }
 .login-mark { width: 14px; height: 14px; margin-left: 7px; vertical-align: -2px; }
 .login-mark.facebook { background: #fff; border-radius: 50%; }
 .login-mark.facebook path { fill: #1877f2; }
@@ -185,7 +191,7 @@ dialog button { padding: 9px 18px; font-weight: 600; background: rgba(255, 255, 
 /* Beside each other when there is room. */
 @container (min-width: 960px) {
   #start:not([hidden]) { display: grid; grid-template-columns: 440px auto; justify-content: center; align-content: start; align-items: start; gap: 0 18px; }
-  #start h1, #start-message { grid-column: 1 / -1; }
+  #start h1, #start-message, #start-privacy { grid-column: 1 / -1; }
   #start-form, #start-scores { margin: 0; }
   #start-scores { width: 380px; }
 }
@@ -406,6 +412,7 @@ body.touch #shop { right: calc(var(--side) + 122px); max-width: calc(100cqw - 2 
   body:has(#full-screen[hidden]) #scores-button { margin-right: 0; }
   #start:has(#start-scores[hidden]) #scores-button { visibility: hidden; }
   #start-form, #start-scores { grid-column: 1 / -1; width: 100%; }
+  #start-privacy { grid-column: 1 / -1; margin-top: 0; }
   #start-form { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 5fr); gap: 0 20px; padding: 10px 14px; }
   #start-join { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
   #start-join label, #start-form h2, #start .choice + small, #start #start-help-note, :is(#room, #join) .choice small { display: none; }

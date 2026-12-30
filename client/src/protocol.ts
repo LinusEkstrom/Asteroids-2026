@@ -17,7 +17,7 @@ export interface ShipSummary { id: number; name: string; color: number; side: nu
 /** A game and who is in it, from /games/ and its code. */
 export interface GameDetails { about: GameSummary; ships: ShipSummary[]; /** The most help that the difficulty allows, from 0, none, to 2. */ mostHelp: number }
 /** One of the best scores, from /highscores. game, match and ship tell where it was reached. difficulty goes from 0, easy, and is null in some old scores. */
-export interface HighScore { name: string; color: number; score: number; kills: number; size: number; difficulty: number | null; when: string; game: string; match: number; ship: number; /** "google" or "facebook" for a player who had logged in, and null or missing for one who only typed a name. */ provider?: string | null }
+export interface HighScore { name: string; color: number; score: number; kills: number; size: number; difficulty: number | null; when: string; game: string; match: number; ship: number; /** "google" or "facebook" for a player who had logged in, and null or missing for one who only typed a name. */ provider?: string | null; /** As in HEROES, and null or missing in old scores. */ hero?: number | null }
 /** What an account remembers. The parts that nobody has chosen yet are null or missing. */
 export interface AccountSettings { name?: string | null; color?: number | null; /** As in Settings. */ help?: number | null; hero?: number | null; newGame?: { size: number; teamSize: number; computers: number; listed: number } | null; sound?: { music: number; effects: number; track: number } | null }
 /** From /account. logins has "google" and "facebook" when this server offers them, and provider is the one you are logged in with, or null. */
