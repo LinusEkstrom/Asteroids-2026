@@ -1,3 +1,4 @@
+import { KEYS, remember, soundOf } from './account.ts';
 import type { MonsterState, ShipState, State, StationState } from './protocol.ts';
 import { delta } from './wrap.ts';
 
@@ -138,7 +139,7 @@ function listenToOwn(before: ShipState, own: ShipState): Heard[] {
 }
 
 export interface SoundSettings { music: number; effects: number; track: number; muted: boolean }
-const SAVED = 'asteroids.sound';
+const SAVED = KEYS.sound;
 
 /** Plays effects and music. Only the window in front makes sound, so that two on one computer don't play over each other. */
 export class Sound {
@@ -168,6 +169,7 @@ export class Sound {
   change(change: Partial<SoundSettings>): void {
     Object.assign(this.settings, change);
     try { localStorage.setItem(SAVED, JSON.stringify(this.settings)); } catch { /* Not remembered, then. */ }
+    remember({ sound: soundOf(this.settings) });
     this.applyVolume();
     void this.playMusic();
   }

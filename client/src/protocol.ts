@@ -14,6 +14,10 @@ export interface Welcome { type: 'welcome'; id: number; width: number; height: n
 export interface GameSummary { code: string; host: string; size: number; computers: number | null; players: number; maxPlayers: number; startsIn: number | null }
 /** One of the best scores, from /highscores. game, match and ship tell where it was reached. */
 export interface HighScore { name: string; color: number; score: number; kills: number; size: number; difficulty: number | null; when: string; game: string; match: number; ship: number }
+/** What an account remembers. The parts that nobody has chosen yet are null or missing. */
+export interface AccountSettings { name?: string | null; color?: number | null; hero?: number | null; newGame?: { size: number; teamSize: number; computers: number; listed: number } | null; sound?: { music: number; effects: number; track: number } | null }
+/** From /account. logins has "google" and "facebook" when this server offers them, and provider is the one you are logged in with, or null. */
+export interface AccountAnswer { logins: string[]; provider: string | null; settings: AccountSettings | null }
 /** The home base of one side. */
 export interface BaseState { side: number; x: number; y: number; radius: number }
 /** startsIn is how many seconds the waiting room is still open, or null when the game has started, and host the ship of the first player, who can start it, change the computer ships and remove others.

@@ -104,6 +104,21 @@ Visitors from outside your network also have limits, so that nobody can take all
 
 The page may only load things from its own server, and other websites can't show it in a frame. The rules are in `server/SecurityHeaders.cs`. They also block scripts and styles written inside the page, so keep those in files.
 
+### Logging in with Google or Facebook
+
+Nobody has to log in. Those who do get their name, color, hero, sound and choices for new games back on any computer or phone. A login is only offered when the server has its two settings, and over https or on your own computer:
+
+| Setting | Where it comes from |
+| --- | --- |
+| `GoogleId`, `GoogleSecret` | An OAuth client of the type "Web application" in the [Google Cloud console](https://console.cloud.google.com/auth/clients) |
+| `FacebookId`, `FacebookSecret` | The App ID and App secret of an app with Facebook Login, on [Meta for Developers](https://developers.facebook.com/apps) |
+
+Both also want to know where they may send people back: `https://NAME.fly.dev/login/google/done` and `https://NAME.fly.dev/login/facebook/done`. For your own computer it is `http://localhost:3000/login/google/done`. The page about privacy that they ask for is `/privacy.html`, and how to delete your data is at `/privacy.html#delete`.
+
+On Fly.io, add the settings under **Secrets**, like the owner password below. Never write a secret in a file in this folder, because everyone can read those on GitHub.
+
+`accounts.json`, beside the high scores, has a random id, the user number at Google or Facebook and the settings of each player. Real names and mail addresses aren't saved. The folder `keys` there locks the cookies, so without it everyone has to log in again. Google and Facebook accounts of the same person count as two. The code is in `server/Logins.cs`, `server/Accounts.cs` and `client/src/account.ts`.
+
 ### Running it on Fly.io
 
 `Dockerfile` and `fly.toml` are ready for [Fly.io](https://fly.io): one small machine in Frankfurt, which sleeps when nobody is connected and wakes up when somebody opens the page. Give the app a name when you create it, and the address becomes `https://NAME.fly.dev`. Nothing is published by itself.

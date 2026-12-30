@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Asteroids.Server.Game;
 
 namespace Asteroids.Server;
@@ -15,6 +14,7 @@ public sealed class HighScores(string? file, ILogger<HighScores>? logger = null)
     public const int Most = 10;
 
     private readonly Lock _lock = new();
+    private readonly SavedFile<List<HighScore?>> _saved = new(file, "high scores", logger);
     private List<HighScore>? _best;
 
     /// <summary>In the user's own folder rather than the game's, so that updating the game doesn't touch it.</summary>
@@ -40,7 +40,7 @@ public sealed class HighScores(string? file, ILogger<HighScores>? logger = null)
             if (place >= Most) return;
             _best.Insert(place, score);
             if (_best.Count > Most) _best.RemoveAt(Most);
-            Save(_best);
+            _saved.Write([.. _best]);
         }
     }
 
@@ -51,42 +51,10 @@ public sealed class HighScores(string? file, ILogger<HighScores>? logger = null)
         {
             _best ??= Load();
             if (!_best.Remove(score)) return false;
-            Save(_best);
+            _saved.Write([.. _best]);
             return true;
         }
     }
 
-    private List<HighScore> Load()
-    {
-        if (file is null || !File.Exists(file)) return [];
-        try
-        {
-            var saved = JsonSerializer.Deserialize<List<HighScore?>>(File.ReadAllBytes(file), Json.Options) ?? [];
-            return [.. saved.OfType<HighScore>().Where(s => s.Name is not null).OrderByDescending(s => s.Score).Take(Most)];
-        }
-        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
-        {
-            logger?.LogWarning("Can't read the high scores in {File}: {Problem}", file, e.Message);
-            // Keep what is there, because the next good score would overwrite it.
-            try { File.Copy(file, file + ".broken", overwrite: true); }
-            catch (Exception copy) when (copy is IOException or UnauthorizedAccessException) { }
-            return [];
-        }
-    }
-
-    private void Save(List<HighScore> scores)
-    {
-        if (file is null) return;
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file))!);
-            // Written beside it and then moved, so that a crash halfway never leaves half a file.
-            File.WriteAllBytes(file + ".new", Json.Write(scores));
-            File.Move(file + ".new", file, overwrite: true);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            logger?.LogWarning("Can't save the high scores in {File}: {Problem}", file, e.Message);
-        }
-    }
+    private List<HighScore> Load() => [.. (_saved.Read() ?? []).OfType<HighScore>().Where(s => s.Name is not null).OrderByDescending(s => s.Score).Take(Most)];
 }

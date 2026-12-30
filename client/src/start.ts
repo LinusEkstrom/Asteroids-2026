@@ -1,3 +1,4 @@
+import { KEYS, remember } from './account.ts';
 import type { GameSummary } from './protocol.ts';
 import { DIFFICULTIES, savedName, saveName } from './settings.ts';
 import { showStartScores } from './owner.ts';
@@ -11,7 +12,7 @@ export interface NewGame { size: number; teamSize: number; computers: number; /*
 export type Choice = NewGame | string | (NewGame & { find: 1 });
 
 export const SIZES = ['Small', 'Medium', 'Large'];
-const STORAGE_KEY = 'asteroids.newGame';
+const STORAGE_KEY = KEYS.newGame;
 const MAX_TEAM = 4;
 const REFRESH_MS = 1000;
 /** A page that nobody looks at or touches for this long stops asking, so that a server that sleeps when it isn't needed can do so. */
@@ -63,8 +64,10 @@ export class StartScreen {
     document.querySelector<HTMLFormElement>('#start-form')!.onsubmit = (e) => {
       e.preventDefault();
       localStorage.setItem(STORAGE_KEY, JSON.stringify(this.choice));
+      remember({ newGame: { ...this.choice } });
       this.leave({ ...this.choice });
     };
+    this.name.onchange = () => saveName(this.name.value.trim()); // Logging in leaves the page before a game starts.
     document.querySelector<HTMLButtonElement>('#find-button')!.onclick = () => this.leave({ ...this.choice, find: 1 });
     // Only a low window has this button. A higher one shows the scores all the time.
     const scores = document.querySelector<HTMLButtonElement>('#scores-button')!;

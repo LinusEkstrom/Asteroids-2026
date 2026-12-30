@@ -37,6 +37,10 @@ public sealed record Visitor(string Key, bool AtHome)
 
     private static IPAddress Plain(IPAddress address) => address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address;
 
+    /// <summary>Browsers say which page a request comes from. Any website can send some here, so check it before doing something.</summary>
+    public static bool IsOnOurPage(HttpRequest request) =>
+        Uri.TryCreate(request.Headers.Origin, UriKind.Absolute, out var origin) && origin.Authority == request.Host.Value;
+
     /// <summary>One IPv6 connection has a whole range of addresses, so only the first half counts.</summary>
     private static string KeyOf(IPAddress address) => IPAddress.IsLoopback(address) ? Here.Key
         : address.AddressFamily == AddressFamily.InterNetworkV6 ? Convert.ToHexString(address.GetAddressBytes().AsSpan(0, 8)) : address.ToString();
@@ -63,6 +67,8 @@ public sealed class VisitorLimits(TimeProvider? time = null)
     public const int WrongCodes = 10;
     /// <summary>For each address, wrong passwords in a minute.</summary>
     public const int WrongPasswords = 5;
+    /// <summary>For each address, saved settings in a minute.</summary>
+    public const int Saves = 60;
 
     private static readonly TimeSpan Window = TimeSpan.FromMinutes(1);
     private readonly TimeProvider _time = time ?? TimeProvider.System;
@@ -114,6 +120,9 @@ public sealed class VisitorLimits(TimeProvider? time = null)
     {
         lock (_lock) return Recent((visitor.Key, "password")) < WrongPasswords;
     }
+
+    /// <summary>Counts settings that a player with an account saves, or returns false when it was too often.</summary>
+    public bool TrySave(Visitor visitor) => Count(visitor, "save", Saves);
 
     private bool Count(Visitor visitor, string what, int most)
     {
