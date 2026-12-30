@@ -438,7 +438,8 @@ public sealed partial class World(double width, double height, Random? random = 
     }
 
     private int PlayersIn(int side) => _ships.Count(s => s.Side == side && !IsComputer(s));
-    private bool HasRoom(int side) => PlayersIn(side) < TeamSize;
+    /// <summary>Whether a player can join this team. Computer ships make room.</summary>
+    public bool HasRoom(int side) => PlayersIn(side) < TeamSize;
     private int ComputersFor(int side) => FillsPlaces ? Math.Max(0, TeamSize - PlayersIn(side)) : _wantedComputers[side];
 
     private void BalanceComputers()

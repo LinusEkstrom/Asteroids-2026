@@ -4,11 +4,13 @@ using Asteroids.Server.Game;
 namespace Asteroids.Server;
 
 /// <summary>One connected browser: its ship, and the messages waiting to be sent to it.</summary>
-public sealed class Player(Ship ship, Visitor visitor)
+/// <param name="tab">A secret that the browser tab made up, so that it can come back to its ship. Null for none.</param>
+public sealed class Player(Ship ship, Visitor visitor, string? tab = null)
 {
     public Visitor Visitor { get; } = visitor;
-    /// <summary>Is done when the first player has removed this one from the game.</summary>
-    public TaskCompletionSource Removed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    public string? Tab { get; } = tab;
+    /// <summary>Gets a reason when this player is out of the game: "removed" by the first player, or "moved" to another connection.</summary>
+    public TaskCompletionSource<string> Removed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public Ship Ship { get; } = ship;
     /// <summary>The last match whose score has been handed in for the high scores.</summary>
     public int ScoredMatch { get; set; }
@@ -79,13 +81,31 @@ public sealed class RunningGame
     public double EmptyFor { get { lock (_lock) return _emptyFor; } }
 
     /// <summary>Adds a player, or returns null when the game is full.</summary>
-    public Player? Join(int? team, string name, Visitor? visitor = null, string? hostKey = null)
+    /// <param name="tab">Names the browser tab. When it is in the game already, its old connection broke without a goodbye, and the new one takes its place.</param>
+    /// <param name="fresh">The player has just picked this team, so no other will do, and an old ship stays behind.</param>
+    public Player? Join(int? team, string name, Visitor? visitor = null, string? hostKey = null, string? tab = null, bool fresh = false)
     {
         lock (_lock)
         {
-            if (_world.AddShip(team) is not { } ship) return null;
+            var old = tab is null ? null : _players.Find(p => p.Tab == tab);
+            if (fresh && old is not null)
+            {
+                Leave(old);
+                old.Removed.TrySetResult("moved");
+                old = null;
+            }
+            if (fresh && team is (0 or 1) && !_world.HasRoom(team.Value)) return null;
+            if ((old?.Ship ?? _world.AddShip(team)) is not { } ship) return null;
             ship.Name = name;
-            var player = new Player(ship, visitor ?? Visitor.Here);
+            var player = new Player(ship, visitor ?? Visitor.Here, tab);
+            if (old is not null)
+            {
+                player.ScoredMatch = old.ScoredMatch;
+                ship.Input = default;
+                if (IsHost(old)) hostKey = HostKey;
+                _players.Remove(old);
+                old.Removed.TrySetResult("moved");
+            }
             var isHost = hostKey == HostKey;
             player.Outbox.Writer.TryWrite(Json.Write(new WelcomeMessage(ship.Id, _world.Width, _world.Height, TickRate,
                 [.. _world.Bases.Select(b => new BaseState(b.Side, b.X, b.Y, HomeBase.Size))], Shop.Prices, Code, _options.Size, _address, ScoreId, isHost ? HostKey : null)));
@@ -100,6 +120,7 @@ public sealed class RunningGame
     {
         lock (_lock)
         {
+            if (!_players.Contains(player)) return; // Its tab came back, and the ship may be somebody else's now.
             HandIn(player); // Leaving early counts too.
             _players.Remove(player);
             _world.RemoveShip(player.Ship);
@@ -120,6 +141,12 @@ public sealed class RunningGame
         lock (_lock)
             return new(Code, _players.FirstOrDefault()?.Ship.Name ?? "", _options.Size, _world.FillsPlaces ? _world.Difficulty : null, _players.Count, Places,
                 IsWaiting ? (int)Math.Ceiling(_untilStart) : null);
+    }
+
+    /// <summary>The game and who is in it, for someone who thinks of joining.</summary>
+    public GameDetails Detail()
+    {
+        lock (_lock) return new(Summarize(), [.. _world.Ships.Select(s => new ShipSummary(s.Id, s.Name, s.Color, s.Side, s.Hero, _world.IsComputer(s)))]);
     }
 
     public void SetInput(Player player, ShipInput input)
@@ -185,7 +212,7 @@ public sealed class RunningGame
         {
             if (!IsHost(by) || _players.Find(p => p.Ship.Id == ship) is not { } player || player == by) return;
             if (player.Visitor.Key != by.Visitor.Key) _removed.Add(player.Visitor.Key);
-            player.Removed.TrySetResult();
+            player.Removed.TrySetResult("removed");
         }
     }
 
