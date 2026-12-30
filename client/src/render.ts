@@ -60,7 +60,7 @@ export class Renderer {
     this.space = new Space(world);
   }
 
-  draw({ ships, shots, beams, rocks, pickups, monsters }: Scene, ownId: number, now: number, { match, bases, crashes, holes }: Pick<State, 'match' | 'bases' | 'crashes' | 'holes'>): void {
+  draw({ ships, shots, beams, rocks, pickups, monsters, guns }: Scene, ownId: number, now: number, { match, bases, crashes, holes }: Pick<State, 'match' | 'bases' | 'crashes' | 'holes'>): void {
     const own = ships.find((s) => s.id === ownId);
     if (!own) return;
     const { ctx, canvas, world } = this;
@@ -113,7 +113,7 @@ export class Renderer {
       if (Math.abs(x) > view.width / 2 + base.radius || Math.abs(y) > view.height / 2 + base.radius + 50) continue;
       ctx.save();
       ctx.translate(x, y);
-      drawBase(ctx, base, { own: base.side === own.side, condition, hit: now - memory.at < 120, note: noteFor(match, base.side) }, now);
+      drawBase(ctx, base, { own: base.side === own.side, condition: { ...condition, gun: { ...condition.gun, angle: guns[base.side] ?? condition.gun.angle } }, hit: now - memory.at < 120, note: noteFor(match, base.side) }, now);
       ctx.restore();
     }
     for (const hole of holes) {

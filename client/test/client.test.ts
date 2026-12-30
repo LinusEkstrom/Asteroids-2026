@@ -73,7 +73,7 @@ function flyFrom(trip: number, jitter = 0): { x: number; y: number }[] {
       while (toServer[0] && toServer[0].at <= (tick + 1) * (1000 / 60)) input = toServer.shift()!.input;
       ship = fly(ship, input, 1 / 60, { ...world, rocks: [], opening: false }, 0);
       tick++;
-      if (tick % 3 === 0) toPage.push({ at: now + trip / 2 + (late++ % 4 === 1 ? jitter : 0), state: { tick, room: { startsIn: null }, match: { phase: 1 }, shots: [], beams: [], rocks: [], pickups: [], monsters: [],
+      if (tick % 3 === 0) toPage.push({ at: now + trip / 2 + (late++ % 4 === 1 ? jitter : 0), state: { tick, room: { startsIn: null }, match: { phase: 1 }, bases: [], shots: [], beams: [], rocks: [], pickups: [], monsters: [],
         ships: [{ ...ship, id: 1, health: 100, protectedFor: 0, ghost: false, color: 0 }] } as unknown as State });
     }
     while (toPage[0] && toPage[0].at <= now) own.add(toPage.shift()!.state, now);
@@ -99,10 +99,19 @@ test('our own ship answers the keys as fast from far away as at home', () => {
   }
 });
 
+test('the gun of a base is drawn as late as its shots, and turns the short way', () => {
+  const buffer = new StateBuffer({ width: 3200, height: 1800, tickRate: 60 });
+  const state = (tick: number, angle: number) => ({ tick, bases: [{ gun: { angle } }], ships: [], shots: [], beams: [], pickups: [], monsters: [], rocks: [] }) as unknown as State;
+  buffer.add(state(60, 3.1), 1000);
+  buffer.add(state(63, -3.1), 1050);
+  close(delta(buffer.at(1100).guns[0]!, Math.PI, 2 * Math.PI), 0);
+  close(buffer.at(1200).guns[0]!, -3.1);
+});
+
 test('our shots leave the ship that is drawn ahead, and are soon where they really are', () => {
   const buffer = new StateBuffer({ width: 3200, height: 1800, tickRate: 60 });
   const shot = { kind: 0, color: 2, y: 900, vx: 1000, vy: 0 };
-  const state = (tick: number, shots: object[]) => ({ tick, ships: [], shots, beams: [], pickups: [], monsters: [], rocks: [] }) as unknown as State;
+  const state = (tick: number, shots: object[]) => ({ tick, bases: [], ships: [], shots, beams: [], pickups: [], monsters: [], rocks: [] }) as unknown as State;
   buffer.add(state(60, []), 1000);
   // Fired at 1040 ms on the server from x = 100.
   buffer.add(state(63, [{ ...shot, x: 110, age: 0.01 }]), 1050);
@@ -119,8 +128,8 @@ test('our shots leave the ship that is drawn ahead, and are soon where they real
 test('a ship crossing an edge moves the short way between two states', () => {
   const buffer = new StateBuffer({ width: 3200, height: 1800, tickRate: 60 });
   const ship = { id: 1, name: '', color: 0, level: 0, maxHealth: 100, y: 900, angle: 0, thrust: false, brake: false, health: 100, shield: 0, respawnIn: 0, protectedFor: 0, score: 0, coins: 0, weapon: 0, ammunition: [0, 0, 0, 0, 0], side: 0, inBase: false, canShop: false, owned: [0], computer: false };
-  buffer.add({ type: 'state', room: { startsIn: null, host: 1, teamSize: 4, computers: null }, tick: 60, ships: [{ ...ship, x: 3190 }], shots: [], beams: [], pickups: [], crashes: [], holes: [], monsters: [], rocks: [], wave: 0 }, 1000);
-  buffer.add({ type: 'state', room: { startsIn: null, host: 1, teamSize: 4, computers: null }, tick: 63, ships: [{ ...ship, x: 20 }], shots: [], beams: [], pickups: [], crashes: [], holes: [], monsters: [], rocks: [], wave: 0 }, 1050);
+  buffer.add({ type: 'state', bases: [], room: { startsIn: null, host: 1, teamSize: 4, computers: null }, tick: 60, ships: [{ ...ship, x: 3190 }], shots: [], beams: [], pickups: [], crashes: [], holes: [], monsters: [], rocks: [], wave: 0 }, 1000);
+  buffer.add({ type: 'state', bases: [], room: { startsIn: null, host: 1, teamSize: 4, computers: null }, tick: 63, ships: [{ ...ship, x: 20 }], shots: [], beams: [], pickups: [], crashes: [], holes: [], monsters: [], rocks: [], wave: 0 }, 1050);
   // Drawn 75 ms late: at 1100 ms we are halfway between the two.
   close(buffer.at(1100).ships[0]!.x, 5);
 });
@@ -128,8 +137,8 @@ test('a ship crossing an edge moves the short way between two states', () => {
 test('a shot is drawn along its path, and not before it was fired', () => {
   const buffer = new StateBuffer({ width: 3200, height: 1800, tickRate: 60 });
   const shot = { kind: 0, color: 0, y: 900, vx: 1000, vy: 0 };
-  buffer.add({ type: 'state', room: { startsIn: null, host: 1, teamSize: 4, computers: null }, tick: 60, ships: [], shots: [], beams: [], pickups: [], crashes: [], holes: [], monsters: [], rocks: [], wave: 0 }, 1000);
-  buffer.add({ type: 'state', room: { startsIn: null, host: 1, teamSize: 4, computers: null }, tick: 63, ships: [], shots: [{ ...shot, x: 10, age: 0.04 }, { ...shot, x: 500, age: 0.01 }], beams: [], pickups: [], crashes: [], holes: [], monsters: [], rocks: [], wave: 0 }, 1050);
+  buffer.add({ type: 'state', bases: [], room: { startsIn: null, host: 1, teamSize: 4, computers: null }, tick: 60, ships: [], shots: [], beams: [], pickups: [], crashes: [], holes: [], monsters: [], rocks: [], wave: 0 }, 1000);
+  buffer.add({ type: 'state', bases: [], room: { startsIn: null, host: 1, teamSize: 4, computers: null }, tick: 63, ships: [], shots: [{ ...shot, x: 10, age: 0.04 }, { ...shot, x: 500, age: 0.01 }], beams: [], pickups: [], crashes: [], holes: [], monsters: [], rocks: [], wave: 0 }, 1050);
   // Halfway between the states is 25 ms before the second one. Only the first shot existed then.
   const { shots } = buffer.at(1100);
   assert.equal(shots.length, 1);
@@ -347,8 +356,8 @@ test('every part of a worm crosses an edge the short way, and new parts just app
   const buffer = new StateBuffer({ width: 3200, height: 1800, tickRate: 60 });
   const worm = { id: 1, kind: 0, y: 10, angle: 0, health: 300, maxHealth: 300, age: 5, wakesIn: 0, trail: [], strikes: [] };
   const rest = { type: 'state' as const, room: { startsIn: null, host: 1, teamSize: 4, computers: null }, ships: [], shots: [], beams: [], pickups: [], crashes: [], holes: [], rocks: [], wave: 0 } as unknown as State;
-  buffer.add({ ...rest, tick: 60, monsters: [{ ...worm, x: 3190, body: [3190, 1790] }] }, 1000);
-  buffer.add({ ...rest, tick: 63, monsters: [{ ...worm, x: 20, body: [20, 10, 5, 6] }] }, 1050);
+  buffer.add({ ...rest, tick: 60, bases: [], monsters: [{ ...worm, x: 3190, body: [3190, 1790] }] }, 1000);
+  buffer.add({ ...rest, tick: 63, bases: [], monsters: [{ ...worm, x: 20, body: [20, 10, 5, 6] }] }, 1050);
   const [moved] = buffer.at(1100).monsters;
   close(moved!.x, 5);
   assert.deepEqual(moved!.body.map(Math.round), [5, 0, 5, 6]);

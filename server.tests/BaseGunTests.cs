@@ -138,6 +138,41 @@ public class BaseGunTests
         Assert.True(near.Health < near.Class.Hits * Shot.Damage);
     }
 
+    [Theory, InlineData(1), InlineData(2), InlineData(3), InlineData(4)]
+    public void Every_shot_leaves_from_where_the_gun_points_and_it_stays_there_for_a_moment(int level)
+    {
+        var world = new World(3200, 1800, new Random(level), new MatchRules { Opening = 0.1, Length = 1000 });
+        world.SetDifficulty(Difficulty.Easy); // Most shots miss.
+        var ship = world.AddShip(0)!;
+        world.AddShip(1);
+        var home = world.Bases[1];
+        for (var i = 1; i < level; i++) home.Gun.Upgrade();
+        var known = new HashSet<object>();
+        var (fired, held, angle) = (0, 0.0, 0.0);
+        var directions = new List<double>();
+        for (var i = 0; i < 90 / Tick; i++)
+        {
+            // In circles around the base, sometimes near and sometimes far.
+            var (around, away) = (i * Tick * 0.8, 350 + 200 * Math.Sin(i * Tick));
+            ship.TakeDamage(-1000);
+            (ship.X, ship.Y, ship.VelocityX, ship.VelocityY) = (home.X + Math.Cos(around) * away, home.Y + Math.Sin(around) * away, -Math.Sin(around) * 0.8 * away, Math.Cos(around) * 0.8 * away);
+            world.Step(Tick);
+            foreach (var (it, x, y, way) in world.Shots.Where(s => s.Color == home.Color).Select(s => ((object)s, s.X, s.Y, Math.Atan2(s.VelocityY, s.VelocityX)))
+                .Concat(world.Beams.Where(b => b.Color == home.Color).Select(b => ((object)b, b.X, b.Y, b.Angle))))
+            {
+                if (!known.Add(it)) continue;
+                fired++;
+                Assert.Equal(0, WrapMath.Delta(home.Gun.Angle, way, 2 * Math.PI), 6);
+                Assert.InRange(Math.Abs(WrapMath.Delta(home.X, x, 3200) * -Math.Sin(way) + WrapMath.Delta(home.Y, y, 1800) * Math.Cos(way)), level == 2 ? 5.9 : 0, level == 2 ? 6.1 : 0.001);
+                (held, angle) = (0.15, way);
+                directions.Add(WrapMath.Delta(around, way, 2 * Math.PI));
+            }
+            if ((held -= Tick) > 0) Assert.Equal(0, WrapMath.Delta(angle, home.Gun.Angle, 2 * Math.PI), 6);
+        }
+        Assert.True(fired > 30, $"{fired} shots");
+        Assert.Contains(directions, d => d < -0.15); // Misses on one side.
+    }
+
     /// <summary>Fires at a ship that flies straight for ten minutes. Returns the share of shots that would hit it, and the damage they would do.</summary>
     private static (double Rate, double Damage) Practice(Difficulty difficulty, int level, double speed = 200)
     {

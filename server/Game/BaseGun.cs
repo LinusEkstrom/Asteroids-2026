@@ -58,7 +58,16 @@ public sealed class BaseGun
     public const double AnswerSeconds = 3;
     private const double TurnSpeed = 5; // radians per second
 
+    /// <summary>It stands still this long after firing, so that everyone sees where the shot came from. A laser is seen for as long.</summary>
+    public const double HoldSeconds = Beam.Lifetime;
+    /// <summary>How long before firing it knows whether it will miss, and starts to turn there.</summary>
+    private const double DecideSeconds = 0.25;
+
     private double _reload;
+    private double _hold;
+    /// <summary>How many radians beside the target the next shot goes, once that is decided.</summary>
+    private double? _miss;
+    private bool _left;
 
     public int Level { get; private set; } = 1;
     public GunClass Class => GunClass.Of(Level);
@@ -67,24 +76,38 @@ public sealed class BaseGun
     public double Angle { get; private set; } = -Math.PI / 2;
 
     public void Upgrade() => Level = Math.Min(GunClass.Best, Level + 1);
-    public void Reset() => (Level, _reload) = (1, 0);
+    public void Reset() => (Level, _reload, _hold, _miss) = (1, 0, 0, null);
 
-    /// <summary>Turns towards something that is (dx, dy) from the gun and moves. Returns the direction to fire in, or null when it can't fire yet.</summary>
+    /// <summary>How far beside the middle line the next shot leaves. The fast gun has two barrels, which take turns.</summary>
+    public double NextBarrel() => Level != 2 ? 0 : (_left = !_left) ? -6 : 6;
+
+    /// <summary>Turns towards something that is (dx, dy) from the gun and moves. Returns the direction to fire in, which is always where it points, or null when it can't fire yet.</summary>
     public double? Step(double seconds, (double Dx, double Dy, double VelocityX, double VelocityY)? target, Difficulty difficulty, Random? random)
     {
         _reload = Math.Max(0, _reload - seconds);
-        if (target is not var (dx, dy, velocityX, velocityY)) return null;
+        _hold = Math.Max(0, _hold - seconds);
+        if (target is not var (dx, dy, velocityX, velocityY))
+        {
+            _miss = null;
+            return null;
+        }
+        if (_hold > 0) return null;
+
+        if (_miss is null && _reload <= DecideSeconds)
+        {
+            var right = random is null || random.NextDouble() < GunSkill.AccuracyOf(difficulty, Level, Math.Sqrt(velocityX * velocityX + velocityY * velocityY));
+            // A miss passes near the target, on either side.
+            _miss = right ? 0 : (80 + random!.NextDouble() * 80) / Math.Max(HomeBase.Size, Math.Sqrt(dx * dx + dy * dy)) * (random.Next(2) == 0 ? 1 : -1);
+        }
 
         // Aim where the target will be. A laser is there at once.
         var flight = Class.Shot is { } shot ? (Math.Sqrt(dx * dx + dy * dy) - HomeBase.Size) / ShotClass.Of(shot).Speed : 0;
-        var off = WrapMath.Delta(Angle, Math.Atan2(dy + velocityY * flight, dx + velocityX * flight), 2 * Math.PI);
+        var off = WrapMath.Delta(Angle, Math.Atan2(dy + velocityY * flight, dx + velocityX * flight) + (_miss ?? 0), 2 * Math.PI);
         Angle = WrapMath.Delta(0, Angle + Math.Clamp(off, -TurnSpeed * seconds, TurnSpeed * seconds), 2 * Math.PI);
         if (_reload > 0 || Math.Abs(off) > 0.1) return null;
 
         _reload = Class.ReloadSeconds * GunSkill.SlownessOf(difficulty);
-        if (random is null || random.NextDouble() < GunSkill.AccuracyOf(difficulty, Level, Math.Sqrt(velocityX * velocityX + velocityY * velocityY))) return Angle;
-        // A miss passes near the target, on either side.
-        var miss = (80 + random.NextDouble() * 80) / Math.Max(HomeBase.Size, Math.Sqrt(dx * dx + dy * dy));
-        return random.Next(2) == 0 ? Angle + miss : Angle - miss;
+        (_hold, _miss) = (HoldSeconds, null);
+        return Angle;
     }
 }

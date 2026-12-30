@@ -368,7 +368,7 @@ function drawWorker(ctx: CanvasRenderingContext2D, i: number, does: 'walks' | 'w
 function drawGun(ctx: CanvasRenderingContext2D, { level, angle }: BaseCondition['gun'], color: string): void {
   ctx.save();
   ctx.rotate(angle);
-  ctx.translate(76, 0);
+  ctx.translate(96, 0); // So far out that shots start at the end of the barrel.
   const barrels = [[0], [-6, 6], [0], [0]][level - 1]!;
   const [length, width] = [[34, 7], [36, 6], [38, 13], [42, 9]][level - 1]!;
   for (const y of barrels) {

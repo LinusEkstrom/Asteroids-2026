@@ -676,7 +676,8 @@ public sealed class World(double width, double height, Random? random = null, Ma
 
         var (dirX, dirY) = (Math.Cos(angle), Math.Sin(angle));
         const double muzzle = HomeBase.Size + 10;
-        var (x, y) = (WrapMath.Wrap(home.X + dirX * muzzle, Width), WrapMath.Wrap(home.Y + dirY * muzzle, Height));
+        var beside = gun.NextBarrel();
+        var (x, y) = (WrapMath.Wrap(home.X + dirX * muzzle - dirY * beside, Width), WrapMath.Wrap(home.Y + dirY * muzzle + dirX * beside, Height));
         if (gun.Class.Shot is { } kind)
         {
             var speed = ShotClass.Of(kind).Speed;

@@ -7,7 +7,7 @@ const DELAY_MS = 75;
 const SHOTS_CATCH_UP = 0.5;
 
 /** Everything that moves, at one moment. */
-export interface Scene { ships: ShipState[]; shots: ShotState[]; beams: BeamState[]; rocks: RockState[]; pickups: PickupState[]; monsters: MonsterState[] }
+export interface Scene { ships: ShipState[]; shots: ShotState[]; beams: BeamState[]; rocks: RockState[]; pickups: PickupState[]; monsters: MonsterState[]; /** Where the gun of each base points, in the order of teams. */ guns: number[] }
 
 /** Turns 20 state messages a second into smooth movement. */
 export class StateBuffer {
@@ -29,7 +29,7 @@ export class StateBuffer {
       ? offset
       : this.clockOffset + (offset - this.clockOffset) * 0.02;
     const { ships, shots, beams, rocks, pickups, monsters } = state;
-    this.states.push({ time, ships, shots, beams, rocks, pickups, monsters });
+    this.states.push({ time, ships, shots, beams, rocks, pickups, monsters, guns: state.bases.map((b) => b.gun.angle) });
     if (this.states.length > 20) this.states.shift();
   }
 
@@ -63,7 +63,7 @@ export class StateBuffer {
   at(now: number): Scene {
     const time = this.timeAt(now);
     const next = this.states.findIndex((s) => s.time > time);
-    if (next === -1) return this.states.at(-1) ?? { ships: [], shots: [], beams: [], rocks: [], pickups: [], monsters: [] };
+    if (next === -1) return this.states.at(-1) ?? { ships: [], shots: [], beams: [], rocks: [], pickups: [], monsters: [], guns: [] };
     const to = this.states[next]!;
     const from = this.states[next - 1];
     if (!from) return to;
@@ -104,6 +104,8 @@ export class StateBuffer {
       };
     });
     return {
+      // Shots are drawn a little late, so their guns must be too.
+      guns: to.guns.map((angle, i) => (from.guns[i] ?? angle) + delta(from.guns[i] ?? angle, angle, 2 * Math.PI) * t),
       monsters, ships, shots: rewind(to.shots), rocks: rewind(to.rocks), pickups: rewind(to.pickups),
       beams: to.beams.filter((b) => b.age >= seconds).map((b) => ({ ...b, age: b.age - seconds })),
     };
