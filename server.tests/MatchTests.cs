@@ -44,7 +44,7 @@ public class MatchTests
         Assert.True(_world.Buy(_comet, ShopItem.StarterHeavy));
         Assert.True(_world.Buy(_comet, ShopItem.StarterShield));
         Assert.False(_world.Buy(_comet, ShopItem.StarterLaser)); // Only 5 coins left.
-        Assert.Equal((5, 10, 20), (_comet.Coins, _comet.Ammunition[(int)Weapon.Heavy], _comet.Shield));
+        Assert.Equal((5, 10, 20), (_comet.Coins, _comet.Ammunition[(int)Weapon.Heavy], _comet.ShieldComing));
 
         Run(0.2);
         Assert.Equal(MatchPhase.Playing, _world.Phase);
@@ -62,11 +62,11 @@ public class MatchTests
         Run(2.05);
         var home = _world.Bases[1];
         home.TakeDamage(50, _comet);
-        Assert.Equal(HomeBase.FirstShield, home.Shield);
+        Assert.Equal(HomeBase.MaxShield, home.Shield);
 
         Run(1);
         home.TakeDamage(50, _meteor); // Its own team can't hurt it.
-        Assert.Equal(HomeBase.FirstShield, home.Shield);
+        Assert.Equal(HomeBase.MaxShield, home.Shield);
         GoToEnemyBase();
         _comet.Input = new ShipInput(false, false, false, Fire: true);
         _world.Step(Tick);
@@ -104,8 +104,8 @@ public class MatchTests
         Assert.InRange(home.Health, 2450, 2470);
         Assert.InRange(home.Shield, 40, 60);
         for (var i = 0; i < 9; i++) _world.Buy(_comet, ShopItem.BaseShield);
-        Assert.Equal(2000, home.Shield + home.ShieldComing, 0.001); // Those to come count too.
-        Assert.Equal(685, _comet.Coins);
+        Assert.Equal(HomeBase.MaxShield, home.Shield + home.ShieldComing, 0.001); // Those to come count too.
+        Assert.Equal(805, _comet.Coins);
         home.TakeDamage(30, _meteor); // Stops the building for a while, but nothing that was paid for is lost.
         var (shield, coming) = (home.Shield, home.ShieldComing);
         Run(2.5);
@@ -114,6 +114,20 @@ public class MatchTests
         Run(25);
         home.TakeDamage(1000, _meteor);
         Assert.False(_world.Buy(_comet, ShopItem.BaseShield));
+    }
+
+    [Fact]
+    public void A_base_without_damage_has_no_use_for_shield_or_healing()
+    {
+        Run(3.1);
+        _comet.Coins = 1000;
+        Assert.False(_world.Buy(_comet, ShopItem.BaseShield));
+        Assert.False(_world.Buy(_comet, ShopItem.BaseHealing));
+        Assert.Equal(1000, _comet.Coins);
+        _world.Bases[0].TakeDamage(100, _meteor);
+        Assert.True(_world.Buy(_comet, ShopItem.BaseShield));
+        Assert.False(_world.Buy(_comet, ShopItem.BaseShield)); // The rest is on its way.
+        Assert.Equal(940, _comet.Coins);
     }
 
     [Fact]
@@ -179,9 +193,9 @@ public class MatchTests
     {
         var home = _world.Bases[0];
         home.TakeRock(60);
-        Assert.Equal(HomeBase.FirstShield, home.Shield); // Bases are still safe.
+        Assert.Equal(HomeBase.MaxShield, home.Shield); // Bases are still safe.
         home.Vulnerable = true;
-        home.TakeRock(HomeBase.FirstShield + 60);
+        home.TakeRock(HomeBase.MaxShield + 60);
         Assert.Equal((0, HomeBase.MaxHealth - 60), (home.Shield, home.Health));
 
         double HurtBy(int size)
@@ -190,7 +204,7 @@ public class MatchTests
             home.Vulnerable = true;
             _world.AddRock(new Rock(1, size, home.X - 300, home.Y, 200, 0));
             for (var i = 0; i < 3 / Tick; i++) { home.Vulnerable = true; _world.Step(Tick); }
-            return HomeBase.FirstShield - home.Shield;
+            return HomeBase.MaxShield - home.Shield;
         }
         var hurt = new[] { HurtBy(0), HurtBy(2) };
         Assert.Equal((90, 30), (hurt[0], hurt[1])); // 9% and 3% of the first shield.
@@ -224,7 +238,7 @@ public class MatchTests
         for (var i = 0; i < 240 / Tick && world.Phase != MatchPhase.Results; i++)
         {
             world.Step(Tick);
-            hurt = HomeBase.MaxHealth + HomeBase.FirstShield - world.Bases[0].Health - world.Bases[0].Shield;
+            hurt = HomeBase.MaxHealth + HomeBase.MaxShield - world.Bases[0].Health - world.Bases[0].Shield;
         }
         output.WriteLine($"{difficulty}: {hurt} damage, {world.Phase} with {world.PhaseLeft:0} s left");
         Assert.True(hurt > 100, $"{difficulty}: only {hurt} damage");

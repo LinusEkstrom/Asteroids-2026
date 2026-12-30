@@ -58,8 +58,8 @@ export interface MatchState {
   /** The team that everyone is in, if the other one is empty. Rocks damage its base then. */
   onlySide: number | null;
 }
-/** startShield is what a base starts with, and healing and shieldComing are paid for but still to come. */
-export interface BaseCondition { health: number; maxHealth: number; shield: number; startShield: number; maxShield: number; healing: number; shieldComing: number; /** Whether shots have just hit it, and not only rocks. */ underAttack: boolean; /** Healing and new shield wait while it is attacked. */ workPaused: boolean; gun: GunState; /** Seconds of double damage, after the other team beat the Star Kraken. */ weakFor: number }
+/** healing and shieldComing are paid for but still to come. */
+export interface BaseCondition { health: number; maxHealth: number; shield: number; maxShield: number; healing: number; shieldComing: number; /** Whether shots have just hit it, and not only rocks. */ underAttack: boolean; /** Healing and new shield wait while it is attacked. */ workPaused: boolean; gun: GunState; /** Seconds of double damage, after the other team beat the Star Kraken. */ weakFor: number }
 /** level goes from 1, range is from the middle of the base, and nextPrice is null for the best gun. */
 export interface GunState { level: number; angle: number; range: number; nextPrice: number | null }
 /** vx and vy are units per second, and age is in seconds. */
@@ -89,6 +89,8 @@ export interface ShipState {
   upgradePrice: number | null;
   /** Seconds until the upgrade is done, while it stays in the base. */
   upgrading: number;
+  /** Shield that is paid for and still to come, while it stays in the base. */
+  shieldComing: number;
   computer: boolean;
   /** To the other team and its base in this match. */
   damage: number; kills: number; deaths: number;

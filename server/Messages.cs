@@ -18,7 +18,7 @@ public sealed record BaseState(int Side, double X, double Y, double Radius);
 /// Winner is a team, or null after a draw. OnlySide is the team that everyone is in, if the other one is empty.</summary>
 public sealed record MatchState(int Number, MatchPhase Phase, double Left, double BaseSafeFor, bool BaseSales, int? Winner, int? OnlySide);
 
-public sealed record BaseCondition(double Health, double MaxHealth, double Shield, double StartShield, double MaxShield, double Healing, double ShieldComing, bool UnderAttack, bool WorkPaused, GunState Gun, double WeakFor);
+public sealed record BaseCondition(double Health, double MaxHealth, double Shield, double MaxShield, double Healing, double ShieldComing, bool UnderAttack, bool WorkPaused, GunState Gun, double WeakFor);
 
 /// <summary>Level goes from 1, and NextPrice is null for the best gun.</summary>
 public sealed record GunState(int Level, double Angle, double Range, int? NextPrice);
@@ -41,7 +41,7 @@ public sealed record StateMessage(long Tick, int Wave, double NextWaveIn, MatchS
 public sealed record ShipState(int Id, string Name, int Color, int Level, double X, double Y, double Angle, bool Thrust, bool Brake,
     double Health, double MaxHealth, double Shield, double RespawnIn, double ProtectedFor,
     int Score, int Coins, Weapon Weapon, IReadOnlyList<int> Ammunition,
-    int Side, bool InBase, bool CanShop, int? UpgradePrice, double Upgrading, bool Computer,
+    int Side, bool InBase, bool CanShop, int? UpgradePrice, double Upgrading, double ShieldComing, bool Computer,
     double Damage, int Kills, int Deaths, bool CanBuyStarters, bool Ready, IReadOnlyList<int> SavedHealth, IReadOnlyList<int> SavedShield,
     Hero Hero, double SkillReadyIn, bool Dashing, bool CanPickHero, int Experience, int HeroLevel, double BigReadyIn, bool Ghost, bool Umbrella, double Repairing, bool Slow,
     double Vx, double Vy, double TopSpeed, double DashFor, HelpLevel Help);

@@ -63,7 +63,7 @@ public class WaitingRoomTests
         var (game, ann) = lobby.Create(Two, "Ann")!.Value;
         lobby.Advance();
         lobby.Advance();
-        game.Bases[1].TakeDamage(HomeBase.FirstShield, ann.Ship);
+        game.Bases[1].TakeDamage(HomeBase.MaxShield, ann.Ship);
         Assert.Equal(0, game.Bases[1].Shield);
 
         Assert.True(game.Join(null, "Bo")!.Outbox.Reader.TryRead(out var welcome));

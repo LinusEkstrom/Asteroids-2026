@@ -3,7 +3,7 @@ import { percent } from './base.ts';
 import type { BaseCondition, ShipState } from './protocol.ts';
 import { COLORS, DESIGNS, nameOf } from './ships.ts';
 import { markIcon, relationTo } from './marks.ts';
-import { GUNS } from './shop.ts';
+import { GUNS, SHIELD_PER_SECOND } from './shop.ts';
 import { TEAMS } from './teams.ts';
 import { usesTouch } from './touch-mode.ts';
 
@@ -30,9 +30,12 @@ export function whyNot(kind: SavedKind, own: ShipState): string | null {
 const SAVED = 'asteroids.panel';
 const NEWS_MS = 2500;
 
-/** Shown while the ship is upgraded, with the seconds left. */
-export function upgradeNotice({ upgrading }: Pick<ShipState, 'upgrading'>): string | null {
-  return upgrading > 0 ? `Upgrading ship… ${Math.ceil(upgrading)}` : null;
+/** Shown while the ship is upgraded or its shield loads, with the seconds left. One line for each. */
+export function workNotice({ upgrading, shieldComing }: Pick<ShipState, 'upgrading' | 'shieldComing'>): string | null {
+  const lines = [];
+  if (upgrading > 0) lines.push(`Upgrading ship… ${Math.ceil(upgrading)}`);
+  if (shieldComing > 0) lines.push(`Loading shield… ${Math.ceil(shieldComing / SHIELD_PER_SECOND)}`);
+  return lines.join('\n') || null;
 }
 
 /** What to tell a player who just collected something, or null. */
@@ -46,10 +49,11 @@ export function news(before: ShipState, now: ShipState): string | null {
     const amount = has.reduce((sum, n) => sum + n, 0) - had.reduce((sum, n) => sum + n, 0);
     return `Saved ${amount} ${kind}. ${usesTouch() ? 'Tap its button' : `Press ${SAVED_KINDS[kind].key}`} to use it`;
   }
-  if (now.shield > before.shield) return `+${Math.round(now.shield - before.shield)} shield`;
+  if (before.shieldComing === 0 && now.shieldComing === 0 && now.shield > before.shield) return `+${Math.round(now.shield - before.shield)} shield`;
   const coins = now.coins - before.coins;
   if (now.level > before.level) return `Your ship is now a ${DESIGNS[now.level]!.name}`;
   if (before.upgrading > 0 && now.upgrading === 0 && !now.inBase) return `Left before the upgrade was done. ${coins} coins back`;
+  if (before.shieldComing > 0 && now.shieldComing === 0) return now.inBase ? 'Your shield is loaded' : `Left before the shield was loaded. ${coins} ${coins === 1 ? 'coin' : 'coins'} back`;
   if (before.repairing > 0 && now.repairing === 0) return now.inBase ? 'Repairs are done' : `Left before the repair was done. ${coins} ${coins === 1 ? 'coin' : 'coins'} back`;
   if (coins > 0) return coins === 1 ? '+1 coin' : `+${coins} coins`;
   if (before.repairing === 0 && now.repairing === 0 && now.maxHealth === before.maxHealth && now.health > before.health) return `+${Math.round(now.health - before.health)} health`;
@@ -158,7 +162,7 @@ export class Panel {
       button.disabled = amounts.length === 0;
       list.textContent = amounts.length === 0 ? '0' : amounts.join(' · ');
     }
-    showBar('#base-shield', home.shield, home.startShield, home.shieldComing > 0 ? ' +' : '');
+    showBar('#base-shield', home.shield, home.maxShield, home.shieldComing > 0 ? ' +' : '');
     showBar('#base-health', home.health, home.maxHealth, home.healing > 0 ? ' +' : '');
     document.querySelector('#base-gun b')!.textContent = GUNS[home.gun.level - 1]!.name;
     fill('#panel-game', [['Score', score], ['Players', ships.length]]);

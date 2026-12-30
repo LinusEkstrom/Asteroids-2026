@@ -220,7 +220,7 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
     {
         Array.Clear(_ammunition);
         LoseSaved();
-        Repairing = Upgrading = 0;
+        Repairing = Upgrading = ShieldComing = 0;
         Experience = 0;
         SetLevel(0);
         (Weapon, Input, _wantsToFire, _reload) = (Weapon.Basic, default, false, 0);
@@ -280,6 +280,41 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
     {
         if (Repairing > 1e-9) Coins += _repairPrice - (int)Math.Ceiling(_repaired / Shop.HealthPerCoin - 1e-9);
         Repairing = 0;
+    }
+
+    public const double ShieldPerSecond = 10;
+
+    /// <summary>Shield that is paid for and still to come, as long as it stays in the base. More can be bought meanwhile.</summary>
+    public double ShieldComing { get; private set; }
+    private double _shieldOrdered;
+    private int _shieldPaid;
+
+    /// <summary>Starts to load shield that has just been paid, or adds it to what is loading.</summary>
+    public void LoadShield(double amount, int price)
+    {
+        if (ShieldComing <= 0) (_shieldOrdered, _shieldPaid) = (0, 0);
+        amount = Math.Min(amount, MissingShield - ShieldComing);
+        ShieldComing += amount;
+        _shieldOrdered += amount;
+        _shieldPaid += price;
+    }
+
+    /// <summary>Goes on with the loading. What doesn't come, because the ship leaves or its shield got full in another way, is paid back.</summary>
+    public void StepShield(double seconds)
+    {
+        if (ShieldComing <= 0) return;
+        var stays = Alive && InBase;
+        if (stays)
+        {
+            var step = Math.Min(Math.Min(ShieldComing, MissingShield), ShieldPerSecond * seconds);
+            Shield += step;
+            ShieldComing -= step;
+            if (MissingShield < 1e-9) Shield = MaxShield;
+            if (ShieldComing < 1e-9) ShieldComing = 0;
+        }
+        if (stays && Shield < MaxShield) return;
+        Coins += (int)Math.Floor(_shieldPaid * ShieldComing / _shieldOrdered + 1e-9);
+        ShieldComing = 0;
     }
 
     public const double UpgradeSeconds = 5;

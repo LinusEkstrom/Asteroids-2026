@@ -127,7 +127,8 @@ function listenToOwn(before: ShipState, own: ShipState): Heard[] {
   const coins = own.coins - before.coins;
   if (coins < 0) heard.push({ name: 'buy' });
   if (coins > 0) heard.push({ name: 'coin', rate: coins >= 25 ? 1.26 : coins >= 10 ? 1.12 : 1 });
-  if (own.shield > before.shield) heard.push({ name: 'shieldUp' });
+  // Shield that loads is heard when it is done, and not all the time.
+  if (own.shieldComing === 0 && own.shield > before.shield) heard.push({ name: 'shieldUp' });
   else if (own.shield < before.shield) heard.push({ name: own.shield === 0 ? 'shieldDown' : 'shieldHit' });
   // Changing to another ship changes the health too, and that isn't damage.
   if (own.level === before.level && own.health < before.health) heard.push({ name: 'hit' });
