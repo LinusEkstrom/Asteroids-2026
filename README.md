@@ -89,7 +89,17 @@ A key press takes time to reach the server and come back. When that is 15 ms or 
 
 A new game is only for those with the link, unless you choose "Anyone" when you make it. On your own computer and network, every game is listed. The first player can start the match early, change the computer ships and remove other players under "Game". Whoever is removed can't come back from the same address, unless it is also the first player's address. If the first player leaves, the next one takes over.
 
-Visitors from outside your network also have limits, so that nobody can take all the room: 2 new games a minute and 2 at once, 10 links a minute that lead nowhere, 100 connections for all of them together, and they leave the game after 5 minutes without doing anything. Everyone has at most 8 connections from one address and about 100 messages a second, and loses their place about 40 seconds after their browser stops answering. When a Cloudflare tunnel runs on the same computer as the server, the `CF-Connecting-IP` header tells visitors apart. Visitors through any other proxy count as one. The numbers are in `server/Visitors.cs` and `server/PlayerConnection.cs`.
+Visitors from outside your network also have limits, so that nobody can take all the room: 2 new games a minute and 2 at once, 10 links a minute that lead nowhere, 100 connections for all of them together, and they leave the game after 5 minutes without doing anything. Everyone has at most 8 connections from one address and about 100 messages a second, and loses their place about 40 seconds after their browser stops answering. When a Cloudflare tunnel runs on the same computer as the server, the `CF-Connecting-IP` header tells visitors apart. Visitors through any other proxy count as one, unless the setting `VisitorHeader` names the header that has their address. Only set it where every visitor has to come through that proxy, because anyone else could send the header too. The numbers are in `server/Visitors.cs` and `server/PlayerConnection.cs`.
+
+### Running it on Fly.io
+
+`Dockerfile` and `fly.toml` are ready for [Fly.io](https://fly.io): one small machine in Frankfurt, which sleeps when nobody is connected and wakes up when somebody opens the page. Give the app a name when you create it, and the address becomes `https://NAME.fly.dev`. Nothing is published by itself.
+
+- **Only one machine.** Games are in memory, so two machines would hide them from each other. The disk for the high scores keeps Fly at one. If you publish with `fly deploy`, add `--ha=false` to be sure.
+- **A new version ends all games**, so publish when nobody plays.
+- An open start screen stops asking for games when its tab is hidden, or after 10 minutes without a touch, so that it doesn't keep the machine awake.
+
+To try the image on your own computer: `docker build -t asteroids .` and then `docker run -p 3000:3000 asteroids`.
 
 ## Change it
 

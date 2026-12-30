@@ -13,6 +13,8 @@ export const SIZES = ['Small', 'Medium', 'Large'];
 const STORAGE_KEY = 'asteroids.newGame';
 const MAX_TEAM = 4;
 const REFRESH_MS = 1000;
+/** A page that nobody looks at or touches for this long stops asking, so that a server that sleeps when it isn't needed can do so. */
+const REST_AFTER_MS = 10 * 60 * 1000;
 
 /** Two easy ships in each team and only for those with the link, unless you chose something else last time. */
 export function readChoice(saved: string | null): NewGame {
@@ -63,9 +65,21 @@ export class StartScreen {
       this.leave({ ...this.choice });
     };
     document.querySelector<HTMLButtonElement>('#find-button')!.onclick = () => this.leave({ ...this.choice, find: 1 });
+    for (const event of ['pointermove', 'pointerdown', 'keydown', 'focus']) addEventListener(event, () => this.wake());
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) this.wake(); });
   }
 
   private readonly update: () => void;
+  private touchedAt = 0;
+  private resting = false;
+
+  /** Somebody is there. */
+  private wake(): void {
+    this.touchedAt = performance.now();
+    if (!this.resting || !this.isOpen) return;
+    this.resting = false;
+    void this.refresh();
+  }
 
   get isOpen(): boolean {
     return !this.root.hidden;
@@ -77,6 +91,8 @@ export class StartScreen {
     this.name.value = savedName();
     if (!this.name.value) this.name.focus();
     this.shown = null;
+    this.touchedAt = performance.now();
+    this.resting = false;
     clearTimeout(this.timer);
     void this.refresh();
     void fetchScores().then((scores) => showScores('#start-scores', scores));
@@ -102,6 +118,10 @@ export class StartScreen {
   }
 
   private async refresh(): Promise<void> {
+    if (document.hidden || performance.now() - this.touchedAt > REST_AFTER_MS) {
+      this.resting = true;
+      return;
+    }
     let games: GameSummary[] | null = null;
     try {
       const response = await fetch('/games');

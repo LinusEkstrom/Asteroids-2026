@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
+using Microsoft.Extensions.Primitives;
 
 namespace Asteroids.Server;
 
@@ -17,15 +18,22 @@ public sealed record Visitor(string Key, bool AtHome)
     /// A Cloudflare tunnel runs on this computer, so all its visitors seem to come from here, and a header has the real address.
     /// Anyone could send that header, so it only counts when the connection does come from this computer.
     /// </summary>
-    public static Visitor Of(IPAddress? address, IHeaderDictionary headers)
+    /// <param name="trusted">
+    /// The header in which a hosting service gives the real address, or null at home.
+    /// It counts wherever the connection comes from, so only name one that visitors can't send past the service. Nobody is at home then.
+    /// </param>
+    public static Visitor Of(IPAddress? address, IHeaderDictionary headers, string? trusted = null)
     {
+        if (!string.IsNullOrEmpty(trusted)) return Named(headers[trusted]) ?? new("unknown", false);
         address = Plain(address ?? IPAddress.None);
         if (!Forwarding.Any(headers.ContainsKey)) return new(KeyOf(address), IsAtHome(address));
         if (!IPAddress.IsLoopback(address)) return new(KeyOf(address), false);
-        return headers["CF-Connecting-IP"] is [{ } real] && IPAddress.TryParse(real, out var visitor) && !IPAddress.IsLoopback(visitor = Plain(visitor))
-            ? new(KeyOf(visitor), false)
-            : new("tunnel", false);
+        return Named(headers["CF-Connecting-IP"]) ?? new("tunnel", false);
     }
+
+    /// <summary>The visitor from the internet with the address in a header, or null if there isn't exactly one.</summary>
+    private static Visitor? Named(StringValues header) =>
+        header is [{ } real] && IPAddress.TryParse(real, out var address) && !IPAddress.IsLoopback(address = Plain(address)) ? new(KeyOf(address), false) : null;
 
     private static IPAddress Plain(IPAddress address) => address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address;
 

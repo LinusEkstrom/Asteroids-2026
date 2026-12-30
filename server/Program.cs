@@ -27,7 +27,9 @@ app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSecond
 app.UseDefaultFiles();
 app.UseStaticFiles();
 
-Visitor VisitorOf(HttpContext context) => Visitor.Of(context.Connection.RemoteIpAddress, context.Request.Headers);
+// Set where a hosting service passes on the connections and puts the real address in this header.
+var visitorHeader = builder.Configuration["VisitorHeader"];
+Visitor VisitorOf(HttpContext context) => Visitor.Of(context.Connection.RemoteIpAddress, context.Request.Headers, visitorHeader);
 // Tests can shorten it.
 var idleLimit = builder.Configuration.GetValue<TimeSpan?>("IdleLimit") ?? PlayerConnection.IdleLimit;
 

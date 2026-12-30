@@ -37,6 +37,30 @@ public class VisitorTests
     public void Addresses_on_the_own_network_are_at_home(string address, bool atHome) => Assert.Equal(atHome, From(address).AtHome);
 
     [Fact]
+    public void A_hosting_service_names_the_visitor_in_the_header_that_we_trust()
+    {
+        static Visitor Hosted(string address, params (string Name, string Value)[] sent)
+        {
+            var headers = new HeaderDictionary();
+            foreach (var (name, value) in sent) headers.Append(name, value);
+            return Visitor.Of(IPAddress.Parse(address), headers, "Fly-Client-IP");
+        }
+
+        Assert.Equal(new Visitor("1.2.3.4", false), Hosted("172.16.0.2", ("Fly-Client-IP", "1.2.3.4"), ("X-Forwarded-For", "9.9.9.9")));
+        Assert.NotEqual(Hosted("172.16.0.2", ("Fly-Client-IP", "1.2.3.4")), Hosted("172.16.0.2", ("Fly-Client-IP", "1.2.3.5")));
+        // Without exactly one good address nobody is trusted, and all count as one.
+        var unknown = new Visitor("unknown", false);
+        Assert.Equal(unknown, Hosted("172.16.0.2"));
+        Assert.Equal(unknown, Hosted("127.0.0.1", ("CF-Connecting-IP", "1.2.3.4")));
+        Assert.Equal(unknown, Hosted("172.16.0.2", ("Fly-Client-IP", "127.0.0.1")));
+        Assert.Equal(unknown, Hosted("172.16.0.2", ("Fly-Client-IP", "nonsense")));
+        Assert.Equal(unknown, Hosted("172.16.0.2", ("Fly-Client-IP", "1.2.3.4"), ("Fly-Client-IP", "5.6.7.8")));
+        // Without the setting the header means nothing.
+        Assert.Equal(new Visitor("8.8.8.8", false), From("8.8.8.8", "Fly-Client-IP", "1.2.3.4"));
+        Assert.Equal(new Visitor("8.8.8.8", false), Visitor.Of(IPAddress.Parse("8.8.8.8"), new HeaderDictionary { ["Fly-Client-IP"] = "1.2.3.4" }, ""));
+    }
+
+    [Fact]
     public void The_address_from_a_tunnel_counts_only_when_the_tunnel_is_on_this_computer()
     {
         Assert.Equal(new Visitor("1.2.3.4", false), From("127.0.0.1", "CF-Connecting-IP", "1.2.3.4"));
