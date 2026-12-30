@@ -4,13 +4,13 @@ import { StateBuffer } from './interpolation.ts';
 import { listenToKeyboard, usesLetters } from './keyboard.ts';
 import { Panel, SAVED_KINDS, type SavedKind, whyNot } from './panel.ts';
 import { OwnShip } from './own-ship.ts';
-import type { Input, MatchState, Pong, Settings, ShipState, State, Welcome } from './protocol.ts';
+import type { Input, MatchState, NameRefused, Pong, Settings, ShipState, State, Welcome } from './protocol.ts';
 import { clock, Renderer } from './render.ts';
 import { Results } from './results.ts';
 import { WaitingRoom } from './room.ts';
 import { Shop } from './shop.ts';
 import { Sound } from './sound.ts';
-import { forgetTeam, savedName, savedSettings, savedTeam, SettingsPanel } from './settings.ts';
+import { forgetTeam, savedName, savedSettings, savedTeam, saveName, SettingsPanel } from './settings.ts';
 import { type Choice, StartScreen } from './start.ts';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
@@ -29,8 +29,9 @@ const codeInAddress = () => new URLSearchParams(location.search).get('game');
 /** Remembers in this tab that we made the game. */
 const HOST_KEY = 'asteroids.host';
 
-/** Joins the game in the address, makes a new one, or finds one that waits for players. */
-function connect(newGame: Exclude<Choice, string> | null = null): void {
+/** Joins the game in the address, makes a new one, or finds one that waits for players.
+ * @param chosen Whether the player comes from the start screen, rather than by a link. */
+function connect(newGame: Exclude<Choice, string> | null = null, chosen = newGame !== null): void {
   const wanted = new URLSearchParams({ name: savedName() });
   if (newGame) for (const [key, value] of Object.entries(newGame)) wanted.set(key, String(value));
   else {
@@ -48,7 +49,7 @@ function connect(newGame: Exclude<Choice, string> | null = null): void {
   ws.onopen = () => { if (wasPlaying) location.reload(); };
 
   ws.onmessage = (event) => {
-    const message = JSON.parse(event.data) as Welcome | State | Pong;
+    const message = JSON.parse(event.data) as Welcome | State | Pong | NameRefused;
     if (message.type === 'welcome') {
       game = { id: message.id, world: message, ownShip: new OwnShip(message.id, message, new StateBuffer(message)), renderer: new Renderer(canvas, message), state: null };
       // From now on the address is the link to this game, so reloading the page comes back to it.
@@ -63,6 +64,9 @@ function connect(newGame: Exclude<Choice, string> | null = null): void {
       measureDistance();
     } else if (message.type === 'pong') {
       if (message.id === ping.id) game?.ownShip.measured(performance.now() - ping.at, performance.now());
+    } else if (message.type === 'nameRefused') {
+      settingsPanel.refuseName(game?.state?.ships.find((s) => s.id === game?.id)?.name ?? '');
+      sound.play('refused');
     } else {
       if (!game) return;
       const before = game.state;
@@ -107,6 +111,12 @@ function connect(newGame: Exclude<Choice, string> | null = null): void {
     room.hide();
     sound.stop();
     notice.textContent = '';
+    if (event.reason === 'name' && !chosen) {
+      // The start screen doesn't show games that need a link, so join without the old name instead of losing the link.
+      saveName('');
+      connect();
+      return;
+    }
     const refusal = REFUSALS[event.reason];
     if (refusal || newGame && !wasPlaying) {
       // After a break, reloading the page brings you back.
@@ -122,6 +132,7 @@ function connect(newGame: Exclude<Choice, string> | null = null): void {
 const REFUSALS: Record<string, string> = {
   gone: 'That game is over. Start a new one, or join another.',
   full: 'That game is full. Join another, or start a new one.',
+  name: "That name can't be used here. Choose another one.",
   busy: 'No more games can be made right now. Wait a minute, or join one instead.',
   guessing: 'Too many links that lead nowhere. Wait a minute and try again.',
   idle: 'You did nothing for 5 minutes, so you left the game. Reload the page to go back.',
@@ -230,7 +241,7 @@ const start = new StartScreen((choice) => {
   forgetTeam();
   if (typeof choice !== 'string') return connect(choice);
   history.pushState(null, '', `?game=${choice}`);
-  connect();
+  connect(null, true);
 });
 const settingsPanel = new SettingsPanel({
   change: sendSettings,

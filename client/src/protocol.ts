@@ -98,6 +98,8 @@ export interface ShipState {
 }
 /** Answers { type: 'ping', item: id }. */
 export interface Pong { type: 'pong'; id: number }
+/** Answers { type: 'name' } when the name is rude, and then the old one stays. */
+export interface NameRefused { type: 'nameRefused' }
 export interface Input { left: boolean; right: boolean; thrust: boolean; brake: boolean; fire: boolean }
 /** Sent as { type: 'settings' }. null leaves the choice to the server, which also refuses a color that is taken. */
 export interface Settings { color: number | null }

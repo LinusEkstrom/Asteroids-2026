@@ -86,6 +86,7 @@ export class SettingsPanel {
   private readonly teams: HTMLButtonElement[];
   private readonly difficulties: HTMLButtonElement[];
   private readonly name = document.querySelector<HTMLInputElement>('#name')!;
+  private readonly nameNote = document.querySelector<HTMLElement>('#name-note')!;
   private readonly link = document.querySelector<HTMLInputElement>('#link')!;
   private shown = '';
   private readonly remove: (ship: number) => void;
@@ -129,6 +130,7 @@ export class SettingsPanel {
     });
     this.name.value = savedName();
     this.name.onchange = () => {
+      this.nameNote.hidden = true;
       saveName(this.name.value.trim());
       actions.name(this.name.value.trim());
     };
@@ -189,8 +191,16 @@ export class SettingsPanel {
     this.toggle.setAttribute('aria-expanded', String(visible));
   }
 
+  /** Goes back to the name from before, and says why. */
+  refuseName(before: string): void {
+    saveName(before);
+    this.name.value = before;
+    this.nameNote.hidden = false;
+  }
+
   /** Shows the link to this game. */
   showGame({ code, address }: { code: string; address: string | null }): void {
+    this.nameNote.hidden = true;
     this.name.value = savedName();
     this.link.value = linkTo(code, address);
     document.querySelector<HTMLElement>('#link-note')!.hidden = !isLocal(this.link.value);
