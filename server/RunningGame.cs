@@ -152,9 +152,11 @@ public sealed class RunningGame
         lock (_lock) player.Ship.Name = name;
     }
 
+    /// <summary>Changes team, but not during a match, because it moves the ship into the new base and would be a way out of a fight.</summary>
     public void ChangeTeam(Player player, int team)
     {
-        lock (_lock) _world.ChangeSide(player.Ship, team);
+        lock (_lock)
+            if (_world.Phase != MatchPhase.Playing) _world.ChangeSide(player.Ship, team);
     }
 
     /// <summary>Sets how good the computer ships in the empty places are, or null for none. Only the first player can.</summary>
