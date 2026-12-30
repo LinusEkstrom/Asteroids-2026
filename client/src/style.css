@@ -141,6 +141,11 @@ input:is([type='text'], [type='password']):focus { outline: 2px solid #6ff0c0; o
 .levels button { flex: 1; padding: 7px 0; font-weight: 600; background: rgba(255, 255, 255, 0.06); border: 1px solid transparent; border-radius: 8px; }
 .levels button[aria-pressed='true'] { color: #6ff0c0; border-color: #6ff0c0; }
 /* Who had logged in. */
+/* The second line of a long name starts beside the face as well. */
+.scores td:nth-child(2), #results .scores td:nth-child(2) { padding-left: 31px; }
+.scores td:nth-child(4) { white-space: nowrap; }
+.scores .portrait, #results .scores .portrait { width: 20px; height: 20px; margin: 0 7px 0 -27px; vertical-align: -5px; }
+.scores .portrait.none { display: inline-block; background: none; }
 .login-mark { width: 14px; height: 14px; margin-left: 7px; vertical-align: -2px; }
 .login-mark.facebook { background: #fff; border-radius: 50%; }
 .login-mark.facebook path { fill: #1877f2; }
