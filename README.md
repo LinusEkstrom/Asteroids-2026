@@ -201,7 +201,7 @@ If everyone is on the same team, you protect your base from the rocks instead. T
 
 ## Sound
 
-Press M to turn the sound on or off, and use "Game" for the volumes and the music. Only the window in front makes sound. [CREDITS.md](CREDITS.md) says where the sounds come from.
+Press M or the speaker in the bottom right corner to turn the sound on or off, and use "Game" for the volumes and the music. Only the window in front makes sound. [CREDITS.md](CREDITS.md) says where the sounds come from.
 
 ## License
 
