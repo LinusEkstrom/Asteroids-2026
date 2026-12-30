@@ -118,7 +118,11 @@ public static class PlayerConnection
             else if (message is { Type: "settings", Color: { } color })
                 game.SetColor(player, color);
             else if (message is { Type: "name", Name: { } name })
-                game.SetName(player, Lobby.CleanName(name));
+            {
+                var clean = Lobby.CleanName(name);
+                if (RudeNames.IsRude(clean)) player.Outbox.Writer.TryWrite(Json.Write(new NameRefusedMessage()));
+                else game.SetName(player, clean);
+            }
             else if (message is { Type: "hero", Hero: { } hero })
                 game.SetHero(player, (Hero)hero);
             else if (message?.Type == "skill")

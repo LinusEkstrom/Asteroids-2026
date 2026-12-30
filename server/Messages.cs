@@ -47,6 +47,12 @@ public sealed record PongMessage(int Id)
     public string Type => "pong";
 }
 
+/// <summary>The wanted nickname is rude, so the player keeps the one from before.</summary>
+public sealed record NameRefusedMessage
+{
+    public string Type => "nameRefused";
+}
+
 /// <summary>Vx and Vy are units per second, and Age is in seconds.</summary>
 public sealed record ShotState(ShotKind Kind, int Color, double X, double Y, double Vx, double Vy, double Age);
 
@@ -71,7 +77,7 @@ public sealed record MonsterState(int Id, MonsterKind Kind, double X, double Y, 
 public sealed record StrikeState(double Angle, double Length, double Age);
 
 /// <summary>From the browser. Type "input" holds the pressed controls, "settings" the wanted color,
-/// "name" the wanted nickname, "weapon" the wanted weapon, "team" the team to change to, "buy" something to buy in the base, "ship" the level of an owned ship to change to,
+/// "name" the wanted nickname, which is refused when it is rude, "weapon" the wanted weapon, "team" the team to change to, "buy" something to buy in the base, "ship" the level of an owned ship to change to,
 /// "hero" the wanted hero, "skill" uses its skill, or the big one when the item is 1, "use" a saved pickup, with its kind as the item, "ready" skips the rest of the results,
 /// "start" ends the waiting, and "computers" sets how good computer ships are, or turns them off when there is no difficulty.
 /// "remove" takes the player with that ship out of the game. Only the first player can send those three.
