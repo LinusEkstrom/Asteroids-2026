@@ -12,6 +12,8 @@ A multiplayer Asteroids game for the browser with a C# server. On the start scre
 
 Other power-ups give you 25, 50 or 100 shield or health, up to your ship's maximum. If it doesn't all fit, it is saved, up to three of each. Q uses saved health and E saved shield, and they are lost with the ship. Power-ups come in three levels. Common ones are 25 shield or health, heavy shots and the short laser. Good ones, with a blue ring, are 50 shield or health and the long laser. Rare ones, with golden rays, are 100 shield or health and cluster bombs. The first wave only drops common ones, and later waves drop better ones. P or a click makes the stats panel smaller. 
 
+On a phone or tablet you play with your thumbs, with the phone sideways. The left one holds a joystick: the ship turns to where it points, and pushing it further out makes the ship faster. Pull it only a little to turn without thrust, and let go to drift on. The buttons on the right fire, use the hero's skills and saved pickups, and change weapon. Inside your base, the fire button opens the shop. The strip in the top left corner shows your health and coins, and a tap on it shows all the stats. The controls appear when you touch the screen, and go away when you steer with keys.
+
 There are two teams, the Comets and the Meteors. New players join the one with fewer players. You can change in the waiting room, or under "Game" in the top right corner before a match begins and after it ends, as long as the other team has room. During a match you can't, because it would be a way out of a fight. Opponents have a small diamond over them and teammates a small triangle, both in the color of their team. Bars below a ship show its shield and health. Your own always show, and flash red below 25% health. Those of others show when they are damaged or have a shield. A damaged ship leaves smoke below 75% health, and burns below 30%. Teammates can't hurt each other, so put everyone in one team to play together against the rocks.
 
 Computer ships take the places that no player has: easy, moderate, hard or none at all, which you can also change later under "Game". A player who joins takes over one of their ships, and when a player leaves, a computer takes over the ship with everything it has, as long as someone else is still playing.
@@ -67,7 +69,7 @@ You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). `
 
 1. Double-click `start.cmd`, or run `dotnet run --project server`.
 2. Open http://localhost:3000 and start a game. To try two players, join it from a second browser window.
-3. Fly: turn with ← → or A D, thrust with ↑ or W, brake with ↓ or S, fire with space, and choose a weapon with 1 to 5.
+3. Fly: on a computer, turn with ← → or A D, thrust with ↑ or W, brake with ↓ or S, fire with space, and choose a weapon with 1 to 5.
 
 The world has no edges: fly far enough in one direction and you come back to where you started. With `start.cmd`, only your own computer can reach the game.
 

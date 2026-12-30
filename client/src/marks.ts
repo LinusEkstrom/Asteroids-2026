@@ -27,17 +27,17 @@ function drawShape(ctx: CanvasRenderingContext2D, relation: Relation): void {
  * Shows whether another ship is on our team, with a small shape and a nickname or word as well as the color of its team:
  * a triangle over teammates and a diamond over opponents. Faint, so that it doesn't draw attention from the ship.
  */
-export function drawMark(ctx: CanvasRenderingContext2D, relation: Relation, side: number, reach: number, name = '', level = 1): void {
+export function drawMark(ctx: CanvasRenderingContext2D, relation: Relation, side: number, reach: number, name = '', level = 1, textSize = 1): void {
   ctx.save();
   ctx.globalAlpha = 0.75;
   ctx.fillStyle = TEAMS[side]!.color;
   ctx.translate(0, -reach - 4);
   drawShape(ctx, relation);
-  ctx.font = '500 11px system-ui, sans-serif';
+  ctx.font = `500 ${11 * textSize}px system-ui, sans-serif`;
   ctx.textAlign = 'center';
   ctx.shadowColor = '#000';
   ctx.shadowBlur = 4;
-  ctx.fillText((name || (relation === 'teammate' ? 'Teammate' : 'Opponent')) + (level > 1 ? ` · level ${level}` : ''), 0, 2 * reach + 17);
+  ctx.fillText((name || (relation === 'teammate' ? 'Teammate' : 'Opponent')) + (level > 1 ? ` · level ${level}` : ''), 0, 2 * reach + 8 + 9 * textSize);
   ctx.restore();
 }
 

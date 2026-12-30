@@ -12,6 +12,8 @@ import { Shop } from './shop.ts';
 import { Sound } from './sound.ts';
 import { forgetTeam, savedName, savedSettings, savedTeam, saveName, SettingsPanel } from './settings.ts';
 import { type Choice, StartScreen } from './start.ts';
+import { TouchControls } from './touch.ts';
+import { noticeTouch, usesTouch } from './touch-mode.ts';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
 const status = document.querySelector<HTMLElement>('#status')!;
@@ -87,6 +89,8 @@ function connect(newGame: Exclude<Choice, string> | null = null, chosen = newGam
         panel.update(message.ships, own, message.wave, home);
         settingsPanel.update(message, own);
         shop.update(own, message.match.baseSales ? home : null);
+        touch.update(own, home, shop.isOpen);
+        document.body.classList.toggle('results', message.match.phase === 2);
         room.update(message, own, game.world);
         results.update(message.match, message.ships, own, message.wave, game.world.scoreId);
         heroes.forEach((picker) => picker.show(own.hero));
@@ -104,6 +108,7 @@ function connect(newGame: Exclude<Choice, string> | null = null, chosen = newGam
   ws.onclose = (event) => {
     if (game) wasPlaying = true;
     document.body.classList.remove('playing');
+    touch.letGo();
     game = null;
     panel.hide();
     shop.close();
@@ -176,9 +181,9 @@ function tellAboutMonsters(before: State, now: State): void {
 
 function showNotice(own: ShipState, { match, room }: State): void {
   if (match.phase === 2 || room.startsIn !== null) notice.textContent = '';
-  else if (match.phase === 0) notice.textContent = shop.isOpen ? '' : 'Press B to buy something before the match starts';
+  else if (match.phase === 0) notice.textContent = shop.isOpen ? '' : `${usesTouch() ? 'Tap Shop' : 'Press B'} to buy something before the match starts`;
   else if (own.health <= 0) notice.textContent = `Your ship was destroyed. Back in your base in ${Math.max(1, Math.ceil(own.respawnIn))}…`;
-  else if (own.canShop) notice.textContent = shop.isOpen ? '' : 'Safe in your base. Press B or click it to shop';
+  else if (own.canShop) notice.textContent = shop.isOpen ? '' : `Safe in your base. ${usesTouch() ? 'Tap Shop to buy' : 'Press B or click it to shop'}`;
   else if (own.inBase) notice.textContent = 'Slow down to shop';
   else if (own.protectedFor > 0) notice.textContent = `Nothing can hit you for ${Math.ceil(own.protectedFor)}…`;
   else notice.textContent = '';
@@ -236,6 +241,7 @@ function sendSettings(settings: Settings): void {
   send({ type: 'settings', ...settings });
 }
 
+noticeTouch();
 const sound = new Sound();
 const start = new StartScreen((choice) => {
   forgetTeam();
@@ -258,6 +264,18 @@ const shop = new Shop({
   buy: (item) => send({ type: 'buy', item }),
   change: (level) => send({ type: 'ship', level }),
   refuse: () => sound.play('refused'),
+});
+
+const touch = new TouchControls({
+  steer: (thumbs) => {
+    input = { left: false, right: false, brake: false, ...thumbs };
+    sendInput();
+  },
+  weapon: selectWeapon,
+  use: useSaved,
+  skill: useSkill,
+  shop: openShop,
+  stats: () => panel.toggle(),
 });
 
 listenToKeyboard((changed) => {
@@ -297,7 +315,7 @@ function openShop(): void {
 }
 
 document.addEventListener('click', (e) => {
-  if (!(e.target instanceof Element) || !e.target.closest('button')) return;
+  if (!(e.target instanceof Element) || !e.target.closest('button') || e.target.closest('#touch')) return;
   sound.play('click');
   // The shop would cover the panel that opens.
   if (e.target.closest('#settings-button')) shop.close();
