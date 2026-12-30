@@ -299,4 +299,61 @@ public class PowerUpTests
         Assert.Equal(90, computer.Health);
         Assert.Empty(computer.SavedHealth);
     }
+
+    [Theory]
+    [InlineData(Difficulty.Easy, 39, true)]
+    [InlineData(Difficulty.Easy, 41, false)]
+    [InlineData(Difficulty.Moderate, 15, true)]
+    [InlineData(Difficulty.Moderate, 17, false)]
+    [InlineData(Difficulty.Hard, 15, true)]
+    [InlineData(Difficulty.Hard, 17, false)]
+    public void Easy_games_let_a_ship_pick_things_up_from_farther_away(Difficulty difficulty, double away, bool taken)
+    {
+        _world.SetDifficulty(difficulty);
+        var coins = _shooter.Coins;
+        _world.AddPickup(new Pickup(900, PickupKind.Coin, 25, _shooter.X + _shooter.Radius + away, _shooter.Y, 0, 0));
+        _world.Step(Tick);
+        Assert.Equal(taken ? 25 : 0, _shooter.Coins - coins);
+        Assert.Equal(taken ? 0 : 1, _world.Pickups.Count);
+    }
+
+    [Theory]
+    [InlineData(Difficulty.Easy, HelpLevel.Some, 64)]
+    [InlineData(Difficulty.Easy, HelpLevel.Lots, 100)]
+    [InlineData(Difficulty.Hard, HelpLevel.Some, 40)]
+    [InlineData(Difficulty.Hard, HelpLevel.Lots, 76)]
+    public void Help_is_only_for_the_player_who_wants_it(Difficulty difficulty, HelpLevel help, double reach)
+    {
+        _world.SetDifficulty(difficulty);
+        _shooter.Help = help;
+        var (helped, other) = (_shooter.Coins, _target.Coins);
+        foreach (var ship in new[] { _shooter, _target }) _world.AddPickup(new Pickup(900, PickupKind.Coin, 25, ship.X + ship.Radius + reach - 1, ship.Y, 0, 0));
+        _world.Step(Tick);
+        Assert.Equal((helped + 25, other), (_shooter.Coins, _target.Coins));
+        _world.AddPickup(new Pickup(901, PickupKind.Coin, 25, _shooter.X + _shooter.Radius + reach + 1, _shooter.Y, 0, 0));
+        _world.Step(Tick);
+        Assert.Equal(helped + 25, _shooter.Coins);
+    }
+
+    [Fact]
+    public void A_computer_that_takes_over_a_ship_gets_no_help()
+    {
+        var world = new World(3200, 1800);
+        world.SetTeams(1, fillPlaces: true);
+        var (first, second) = (world.AddShip(0)!, world.AddShip(1)!);
+        (first.Help, second.Help) = (HelpLevel.Lots, HelpLevel.Some);
+        world.RemoveShip(first);
+        Assert.True(world.IsComputer(first));
+        Assert.Equal((HelpLevel.None, HelpLevel.Some), (first.Help, second.Help));
+    }
+
+    [Fact]
+    public void The_nearest_ship_gets_what_two_can_reach()
+    {
+        (_target.X, _target.Y) = (_shooter.X + 90, _shooter.Y);
+        var (first, second) = (_shooter.Coins, _target.Coins);
+        _world.AddPickup(new Pickup(900, PickupKind.Coin, 25, _shooter.X + 55, _shooter.Y, 0, 0));
+        _world.Step(Tick);
+        Assert.Equal((first, second + 25), (_shooter.Coins, _target.Coins));
+    }
 }

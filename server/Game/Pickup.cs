@@ -2,6 +2,9 @@ namespace Asteroids.Server.Game;
 
 public enum PickupKind { Coin, Heavy, ShortLaser, LongLaser, ClusterBomb, Shield, Repair }
 
+/// <summary>How much help a player wants with picking things up.</summary>
+public enum HelpLevel { None, Some, Lots }
+
 /// <summary>How good a power-up is.</summary>
 public enum DropLevel { Common, Good, Rare }
 
@@ -11,6 +14,12 @@ public sealed class Pickup(int id, PickupKind kind, int value, double x, double 
 {
     public const double Lifetime = 20.0; // seconds
     public const double Radius = 16.0;
+
+    /// <summary>How far outside a ship it can be and still be picked up, for each difficulty. Easy games are more generous.</summary>
+    private static readonly double[] Reach = [40, Radius, Radius];
+    /// <summary>What is added for a player who wants help, by how much.</summary>
+    private static readonly double[] HelpReach = [0, 24, 60];
+    public static double ReachOf(Difficulty difficulty, HelpLevel help) => Reach[(int)difficulty] + HelpReach[(int)help];
 
     public int Id { get; } = id;
     public PickupKind Kind { get; } = kind;

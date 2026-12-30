@@ -403,7 +403,7 @@ public sealed partial class World(double width, double height, Random? random = 
     {
         if (FillsPlaces && Players > 1 && !IsComputer(ship))
         {
-            (ship.Name, ship.Input) = ("", default);
+            (ship.Name, ship.Input, ship.Help) = ("", default, default);
             _pilots.Add(new ComputerPilot(ship, random ?? new Random(_nextId)));
             return;
         }
@@ -719,7 +719,8 @@ public sealed partial class World(double width, double height, Random? random = 
         _pickups.RemoveAll(pickup =>
         {
             if (pickup.Taken || pickup.Age >= Pickup.Lifetime) return true;
-            return _ships.Any(s => s.Alive && Room(s, pickup.X, pickup.Y) < Pickup.Radius && pickup.GiveTo(s));
+            // The nearest ship gets it, when several can reach it.
+            return _ships.Where(s => s.Alive && Room(s, pickup.X, pickup.Y) < Pickup.ReachOf(Difficulty, s.Help)).OrderBy(s => Room(s, pickup.X, pickup.Y)).Any(pickup.GiveTo);
         });
     }
 

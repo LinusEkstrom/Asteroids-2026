@@ -103,6 +103,8 @@ export interface ShipState {
   slow: boolean;
   /** How it moves, in pixels per second, and the most it can right now. dashFor is in seconds. */
   vx: number; vy: number; topSpeed: number; dashFor: number;
+  /** How much help the player wants with picking things up, from 0, none, to 2. */
+  help: number;
 }
 /** Answers { type: 'ping', item: id }. */
 export interface Pong { type: 'pong'; id: number }
@@ -111,5 +113,5 @@ export interface NameRefused { type: 'nameRefused' }
 export interface Input { left: boolean; right: boolean; thrust: boolean; brake: boolean; fire: boolean;
   /** Where a joystick points, in radians, and how far out it is while it thrusts, from 0 to 1. Left out for keys. */
   aim?: number | null; push?: number }
-/** Sent as { type: 'settings' }. null leaves the choice to the server, which also refuses a color that is taken. */
-export interface Settings { color: number | null }
+/** Sent as { type: 'settings' }. null leaves the choice to the server, which also refuses a color that is taken. help goes from 0, none, to 2, a lot. */
+export interface Settings { color: number | null; help: number }
