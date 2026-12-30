@@ -10,8 +10,8 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="theme-color" content="#000000" />
-    <script type="module" crossorigin src="/assets/index-9isEZgkB.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-BdOItUye.css">
+    <script type="module" crossorigin src="/assets/index-B-Ck6b55.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-P4I3ReMK.css">
   </head>
   <body>
     <canvas id="game"></canvas>
@@ -64,6 +64,14 @@
       <button id="room-start" type="button">Start now</button>
       <div class="copy"><span>Invite others</span><input id="room-link" type="text" readonly aria-label="Link to this game" /><button id="room-copy" type="button">Copy</button></div>
       <button id="room-leave" type="button">Leave</button>
+    </section>
+    <section id="join" aria-labelledby="join-title" hidden>
+      <h2 id="join-title"></h2>
+      <p id="join-note" role="status"></p>
+      <div id="join-heroes"></div>
+      <div id="join-teams"></div>
+      <button id="join-back" type="button">Back</button>
+      <button class="account-button" type="button" hidden></button>
     </section>
     <button id="settings-button" type="button" aria-expanded="false" aria-controls="settings">Game</button>
     <section id="settings" aria-label="Game" hidden>

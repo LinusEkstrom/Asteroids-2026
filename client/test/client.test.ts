@@ -23,6 +23,7 @@ import { nameOf } from '../src/ships.ts';
 import { clock, noteFor } from '../src/render.ts';
 import type { MonsterState, ShipState, State } from '../src/protocol.ts';
 import { placesOf } from '../src/room.ts';
+import { placeIn } from '../src/join.ts';
 import { stationNews } from '../src/station.ts';
 import { outcome } from '../src/results.ts';
 import { listen } from '../src/sound.ts';
@@ -487,4 +488,13 @@ test('the address after logging in keeps only the game', () => {
   assert.deepEqual(readReturn('?login=done&game=BCDFGHJ'), { result: 'done', search: '?game=BCDFGHJ' });
   assert.deepEqual(readReturn('?login=failed'), { result: 'failed', search: '' });
   assert.deepEqual(readReturn('?owner'), { result: null, search: '?owner=' });
+});
+
+test('a team can be joined while it has a free place or a computer ship', () => {
+  const ship = { name: '', color: 0, hero: 0 };
+  const about = { code: 'BCDF', host: 'Ann', size: 0, computers: 0, players: 2, maxPlayers: 4, startsIn: null };
+  const ships = [{ ...ship, id: 1, side: 0, computer: false }, { ...ship, id: 2, side: 0, computer: false }, { ...ship, id: 3, side: 1, computer: true }];
+  assert.equal(placeIn(0, { about, ships }), null);
+  assert.equal(placeIn(1, { about, ships }), 'free');
+  assert.equal(placeIn(1, { about, ships: [...ships, { ...ship, id: 4, side: 1, computer: true }] }), 'computer');
 });

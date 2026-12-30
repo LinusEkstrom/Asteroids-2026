@@ -31,8 +31,8 @@ builder.Services.AddHostedService<GameLoop>();
 if (wifi) builder.WebHost.UseUrls("http://*:3000");
 
 var app = builder.Build();
-// A browser that stops answering, for example because its computer sleeps, loses its place.
-app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(15), KeepAliveTimeout = TimeSpan.FromSeconds(20) });
+// A browser that stops answering, for example because its network broke, loses its place to a computer ship within about 12 seconds.
+app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(4), KeepAliveTimeout = TimeSpan.FromSeconds(8) });
 app.UseSecurityHeaders();
 app.UseLogins(logins);
 app.UseDefaultFiles();
@@ -46,6 +46,21 @@ app.MapGet("/games", (HttpContext context, Lobby lobby) =>
 {
     context.Response.Headers.CacheControl = "no-store";
     return Results.Json(lobby.List(VisitorOf(context)), Json.Options);
+});
+
+// Who is in a game, to choose a team before joining. The code is as secret here as when joining.
+app.MapGet("/games/{code}", (string code, HttpContext context, Lobby lobby, VisitorLimits limits) =>
+{
+    context.Response.Headers.CacheControl = "no-store";
+    var visitor = VisitorOf(context);
+    IResult Refuse(string refusal) => Results.Json(new { refusal }, Json.Options, statusCode: StatusCodes.Status404NotFound);
+    if (!limits.MayTryCode(visitor)) return Refuse("guessing");
+    if (lobby.Find(code) is not { } game)
+    {
+        limits.GuessedWrong(visitor);
+        return Refuse("gone");
+    }
+    return game.HasRemoved(visitor) ? Refuse("removed") : Results.Json(game.Detail(), Json.Options);
 });
 
 app.MapGet("/highscores", (HttpContext context, HighScores scores) =>
@@ -83,6 +98,9 @@ async Task Welcome(HttpContext context, Visitor visitor, Lobby lobby, VisitorLim
     using var socket = await context.WebSockets.AcceptWebSocketAsync(new WebSocketAcceptContext { DangerousEnableCompression = visitor != Visitor.Here });
     int? Number(string key) => int.TryParse(context.Request.Query[key], out var number) ? number : null;
     var name = Lobby.CleanName(context.Request.Query["name"]);
+    var tab = context.Request.Query["tab"].ToString() is { Length: >= 16 and <= 64 } secret ? secret : null;
+    // Somebody who has just picked a team doesn't want to end up in the other one.
+    var fresh = Number("fresh") == 1;
     string? refusal = null;
     (RunningGame Game, Player Player)? place = null;
     if (RudeNames.IsRude(name)) refusal = "name";
@@ -95,13 +113,13 @@ async Task Welcome(HttpContext context, Visitor visitor, Lobby lobby, VisitorLim
             refusal = "gone";
         }
         else if (game.HasRemoved(visitor)) refusal = "removed";
-        else if (game.Join(Number("team"), name, visitor, context.Request.Query["host"]) is not { } player) refusal = "full";
+        else if (game.Join(Number("team"), name, visitor, context.Request.Query["host"], tab, fresh) is not { } player) refusal = fresh ? "team" : "full";
         else place = (game, player);
     }
     else
     {
         var options = GameOptions.From(Number("size"), Number("teamSize"), Number("computers"), Number("listed"));
-        place = Number("find") == 1 ? lobby.FindOrCreate(options, name, visitor) : lobby.Create(options, name, visitor);
+        place = Number("find") == 1 ? lobby.FindOrCreate(options, name, visitor, tab) : lobby.Create(options, name, visitor, tab);
         if (place is null) refusal = "busy";
     }
 

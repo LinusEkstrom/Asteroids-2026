@@ -12,6 +12,10 @@ export interface Welcome { type: 'welcome'; id: number; width: number; height: n
 /** A line in the list of games, from /games. host is the nickname of the first player, and can be empty.
  * computers goes from 0, easy, to 2, hard, or is null without computer ships. startsIn is in seconds, or null when it has started. */
 export interface GameSummary { code: string; host: string; size: number; computers: number | null; players: number; maxPlayers: number; startsIn: number | null }
+/** A ship of a game that you may join. */
+export interface ShipSummary { id: number; name: string; color: number; side: number; hero: number; computer: boolean }
+/** A game and who is in it, from /games/ and its code. */
+export interface GameDetails { about: GameSummary; ships: ShipSummary[] }
 /** One of the best scores, from /highscores. game, match and ship tell where it was reached. */
 export interface HighScore { name: string; color: number; score: number; kills: number; size: number; difficulty: number | null; when: string; game: string; match: number; ship: number }
 /** What an account remembers. The parts that nobody has chosen yet are null or missing. */

@@ -7,6 +7,12 @@ namespace Asteroids.Server;
 /// Computers is null without computer ships, and StartsIn is in seconds, or null when the game has started.</summary>
 public sealed record GameSummary(string Code, string Host, WorldSize Size, Difficulty? Computers, int Players, int MaxPlayers, int? StartsIn);
 
+/// <summary>A ship in the list of those who are in a game already.</summary>
+public sealed record ShipSummary(int Id, string Name, int Color, int Side, Hero Hero, bool Computer);
+
+/// <summary>What someone sees before choosing a hero and a team in a game.</summary>
+public sealed record GameDetails(GameSummary About, IReadOnlyList<ShipSummary> Ships);
+
 /// <param name="Address">Where others on the network reach the server, or null when only this computer can.</param>
 public sealed record ServerAddress(string? Address);
 
@@ -27,7 +33,7 @@ public sealed class Lobby(MatchRules rules, ServerAddress server, HighScores sco
     private readonly VisitorLimits _limits = limits ?? new();
 
     /// <summary>Starts a game with its first player, or returns null when there are too many games, or too many by this visitor.</summary>
-    public (RunningGame Game, Player Player)? Create(GameOptions options, string name, Visitor? by = null)
+    public (RunningGame Game, Player Player)? Create(GameOptions options, string name, Visitor? by = null, string? tab = null)
     {
         by ??= Visitor.Here;
         lock (_lock)
@@ -42,20 +48,20 @@ public sealed class Lobby(MatchRules rules, ServerAddress server, HighScores sco
 
             var game = new RunningGame(code, options, rules, server.Address, scores, by);
             _games.Add(game);
-            return (game, game.Join(0, name, by, game.HostKey)!);
+            return (game, game.Join(0, name, by, game.HostKey, tab)!);
         }
     }
 
     /// <summary>Joins the game that waits with the most players, or makes a new one when none waits. Whoever does this wants others to come, so the new one is listed.</summary>
-    public (RunningGame Game, Player Player)? FindOrCreate(GameOptions options, string name, Visitor? by = null)
+    public (RunningGame Game, Player Player)? FindOrCreate(GameOptions options, string name, Visitor? by = null, string? tab = null)
     {
         by ??= Visitor.Here;
         lock (_lock)
         {
             var waiting = _games.Where(g => IsShownTo(g, by) && !g.HasRemoved(by)).Select(g => (Game: g, About: g.Summarize())).Where(g => g.About is { StartsIn: not null, Players: > 0 }).OrderByDescending(g => g.About.Players);
             foreach (var (game, _) in waiting)
-                if (game.Join(null, name, by) is { } player) return (game, player);
-            return Create(options with { Listed = true }, name, by);
+                if (game.Join(null, name, by, tab: tab) is { } player) return (game, player);
+            return Create(options with { Listed = true }, name, by, tab);
         }
     }
 

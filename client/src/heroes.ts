@@ -205,7 +205,7 @@ export function savedHero(): number | null {
   return saved !== null && HEROES[Number(saved)] ? Number(saved) : null;
 }
 
-function saveHero(hero: number): void {
+export function saveHero(hero: number): void {
   sessionStorage.setItem(HERO_KEY, String(hero));
   localStorage.setItem(HERO_KEY, String(hero));
   remember({ hero });
