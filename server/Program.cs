@@ -123,7 +123,11 @@ async Task Welcome(HttpContext context, Visitor visitor, Lobby lobby, VisitorLim
         if (place is null) refusal = "busy";
     }
 
-    if (place is var (joined, me)) await PlayerConnection.RunAsync(socket, joined, me, visitor.AtHome ? null : idleLimit, stopping);
+    if (place is var (joined, me))
+    {
+        me.Account = LoginRequests.AccountIdOf(context, logins);
+        await PlayerConnection.RunAsync(socket, joined, me, visitor.AtHome ? null : idleLimit, stopping);
+    }
     else
     {
         using var soon = CancellationTokenSource.CreateLinkedTokenSource(stopping);

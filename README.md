@@ -108,7 +108,7 @@ The page may only load things from its own server, and other websites can't show
 
 ### Logging in with Google or Facebook
 
-Nobody has to log in. Those who do get their name, color, help, hero, sound and choices for new games back on any computer or phone. A login is only offered when the server has its two settings, and over https or on your own computer:
+Nobody has to log in. Those who do get their name, color, help, hero, sound and choices for new games back on any computer or phone, and statistics of their matches, which only they can see. A login is only offered when the server has its two settings, and over https or on your own computer:
 
 | Setting | Where it comes from |
 | --- | --- |
@@ -119,7 +119,7 @@ Both also want to know where they may send people back: `https://NAME.fly.dev/lo
 
 On Fly.io, add the settings under **Secrets**, like the owner password below. Never write a secret in a file in this folder, because everyone can read those on GitHub.
 
-`accounts.json`, beside the high scores, has a random id, the user number at Google or Facebook and the settings of each player. Real names and mail addresses aren't saved. The folder `keys` there locks the cookies, so without it everyone has to log in again. Google and Facebook accounts of the same person count as two. The code is in `server/Logins.cs`, `server/Accounts.cs` and `client/src/account.ts`.
+`accounts.json`, beside the high scores, has a random id, the user number at Google or Facebook and the settings and statistics of each player. A match counts once it has begun, also for those who leave early. Statistics start with the first match after logging in, and are deleted with the account. Real names and mail addresses aren't saved. The folder `keys` there locks the cookies, so without it everyone has to log in again. Google and Facebook accounts of the same person count as two. The code is in `server/Logins.cs`, `server/Accounts.cs`, `server/PlayerStatistics.cs`, `client/src/account.ts` and `client/src/statistics.ts`.
 
 ### Running it on Fly.io
 
@@ -176,7 +176,7 @@ It is not a monster, so Wilma can't whistle at it or charm it. Another one arriv
 
 A match starts with 15 seconds in your base and 30 coins for something small. Then you win by destroying the other team's base. Shots take its shield first, which is the outer ring, and then its health. Bases can't be damaged for the first 2 minutes. Each base has a gun that fires by itself at opponents inside the dotted circle, and at anyone who damages the base from farther away. It also breaks rocks that come close, and what they drop is for whoever picks it up. Rocks that get through damage the base, bigger ones more. Better guns, which hit harder and aim better, are sold in the shop, one step at a time. How well they aim follows easy, moderate and hard under "Game", but a ship that stands still is hit most of the time. More shield and repairs for your own base are sold in the shop. Both take 30 seconds, and wait while the base is under attack. A damaged base burns, more below 75, 50 and 25% health, and while it is repaired there is a small worker at each fire who puts it out. They are sold until 12 minutes have passed, and after 15 minutes the base in the best shape wins. A new match starts by itself after the results, unless you press **Go to lobby** there, which takes you back to the start screen. The others play on, and a computer takes over your ship.
 
-The ten best scores of players on each difficulty are listed on the start screen, and those on the same difficulty after each match. A game without computer ships counts as easy. If the first player changes the computer ships during a match, the easiest setting counts. The scores are saved in `Asteroids/highscores.json` in your local application data folder (`%LOCALAPPDATA%` on Windows), so they survive restarts and updates. Delete the file to clear the lists, or set `"HighScores"` in `server/appsettings.json` to another path.
+The ten best scores of players on each difficulty are listed on the start screen, and those on the same difficulty after each match. A game without computer ships counts as easy. If the first player changes the computer ships during a match, the easiest setting counts. The logo of Google or Facebook beside a name shows that the player had logged in. Names without one were only typed in. The scores are saved in `Asteroids/highscores.json` in your local application data folder (`%LOCALAPPDATA%` on Windows), so they survive restarts and updates. Delete the file to clear the lists, or set `"HighScores"` in `server/appsettings.json` to another path.
 
 ### Delete one high score
 

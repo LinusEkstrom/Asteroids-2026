@@ -62,6 +62,7 @@ public sealed class LoginTests : IAsyncLifetime
         var app = Build(builder =>
         {
             builder.Services.AddSingleton(new VisitorLimits());
+            builder.Services.AddSingleton(new HighScores(ScoresFile));
             builder.Services.AddLogins(logins, _folder, behindProxy);
             if (logins.Google is not null) builder.Services.PostConfigure<GoogleOptions>(GoogleDefaults.AuthenticationScheme, o => (o.TokenEndpoint, o.UserInformationEndpoint) = (_provider + "/token", _provider + "/google"));
             if (logins.Facebook is not null) builder.Services.PostConfigure<FacebookOptions>(FacebookDefaults.AuthenticationScheme, o => (o.TokenEndpoint, o.UserInformationEndpoint) = (_provider + "/token", _provider + "/facebook"));
@@ -71,6 +72,8 @@ public sealed class LoginTests : IAsyncLifetime
         await app.StartAsync();
         return app.Urls.Single().Replace("127.0.0.1", "localhost");
     }
+
+    private string ScoresFile => Path.Combine(_folder, "highscores.json");
 
     private static HttpClient Browser(string address, CookieContainer? cookies = null)
     {
@@ -218,6 +221,28 @@ public sealed class LoginTests : IAsyncLifetime
         await LogInAsync(browser);
         Assert.Equal(new PlayerSettings(), (await AccountAsync(browser)).Settings);
         Assert.Null((await AccountAsync(phone)).Provider);
+    }
+
+    [Fact]
+    public async Task Statistics_and_the_mark_beside_a_score_go_with_the_account()
+    {
+        var first = await StartAsync();
+        using var browser = Browser(first);
+        Assert.Null((await AccountAsync(browser)).Statistics);
+        await LogInAsync(browser);
+        Assert.Equal(0, (await AccountAsync(browser)).Statistics!.Matches);
+        var id = _apps[^1].Services.GetRequiredService<Accounts>().LogIn("google", _user).Id;
+        _apps[^1].Services.GetRequiredService<Accounts>().Count(id, new(MatchOutcome.Won, 500, 2, 1, 80, 60, Difficulty.Hard, (Hero)1));
+        _apps[^1].Services.GetRequiredService<HighScores>().Add(new("Ann", 0, 500, 2, WorldSize.Small, Difficulty.Hard, DateTime.UtcNow, "BCDF", 1, 1, "google", id));
+
+        using var other = Browser(await StartAsync()); // After a restart.
+        await LogInAsync(other);
+        Assert.Equal((1, 1, 500L), (await AccountAsync(other)).Statistics is { } s ? (s.Matches, s.Won, s.Score) : default);
+        Assert.Equal(HttpStatusCode.OK, await PostAsync(other, "/account/delete"));
+        Assert.DoesNotContain(id, await File.ReadAllTextAsync(ScoresFile));
+        Assert.Null(Assert.Single(_apps[^1].Services.GetRequiredService<HighScores>().List()).Provider);
+        await LogInAsync(other);
+        Assert.Equal(0, (await AccountAsync(other)).Statistics!.Matches);
     }
 
     [Fact]

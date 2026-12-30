@@ -1,3 +1,4 @@
+import { PROVIDERS } from './account.ts';
 import type { HighScore } from './protocol.ts';
 import { DIFFICULTIES } from './settings.ts';
 import { COLORS } from './ships.ts';
@@ -73,6 +74,22 @@ export function showScoreLists(all: HighScore[], level: number, pick: (level: nu
   root.replaceChildren(title, levels, scores.length > 0 ? tableOf(scores, null, remove) : empty);
 }
 
+/** The logo beside the name of somebody who had logged in. It is the one on the button for logging in. */
+function loginMark(provider: string): SVGElement | null {
+  const logo = PROVIDERS[provider] && document.querySelector<SVGElement>(`#login-${provider} svg`);
+  if (!logo) return null;
+  const mark = logo.cloneNode(true) as SVGElement;
+  const text = `Logged in with ${PROVIDERS[provider]}`;
+  mark.setAttribute('class', `login-mark ${provider}`);
+  mark.setAttribute('role', 'img');
+  mark.removeAttribute('aria-hidden');
+  mark.setAttribute('aria-label', text);
+  const title = document.createElementNS('http://www.w3.org/2000/svg', 'title');
+  title.textContent = text;
+  mark.prepend(title);
+  return mark;
+}
+
 function tableOf(scores: HighScore[], place: number | null, remove: ((score: HighScore) => void) | null = null): HTMLTableElement {
   const table = document.createElement('table');
   table.append(...scores.map((score, i) => {
@@ -87,6 +104,8 @@ function tableOf(scores: HighScore[], place: number | null, remove: ((score: Hig
       cell.textContent = text;
       return cell;
     }));
+    const mark = score.provider && loginMark(score.provider);
+    if (mark) row.children[1]!.append(mark);
     if (remove) {
       const button = document.createElement('button');
       button.type = 'button';

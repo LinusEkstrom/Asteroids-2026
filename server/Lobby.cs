@@ -17,7 +17,7 @@ public sealed record GameDetails(GameSummary About, IReadOnlyList<ShipSummary> S
 public sealed record ServerAddress(string? Address);
 
 /// <summary>All games on this server.</summary>
-public sealed class Lobby(MatchRules rules, ServerAddress server, HighScores scores, VisitorLimits? limits = null)
+public sealed class Lobby(MatchRules rules, ServerAddress server, HighScores scores, VisitorLimits? limits = null, Accounts? accounts = null)
 {
     public const int MaxGames = 10;
     public const int MaxNameLength = 16;
@@ -46,7 +46,7 @@ public sealed class Lobby(MatchRules rules, ServerAddress server, HighScores sco
             do code = new string(System.Security.Cryptography.RandomNumberGenerator.GetItems<char>(Letters, CodeLength));
             while (_games.Exists(g => g.Code == code));
 
-            var game = new RunningGame(code, options, rules, server.Address, scores, by);
+            var game = new RunningGame(code, options, rules, server.Address, scores, by, accounts);
             _games.Add(game);
             return (game, game.Join(0, name, by, game.HostKey, tab)!);
         }

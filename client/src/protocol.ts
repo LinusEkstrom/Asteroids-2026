@@ -17,11 +17,13 @@ export interface ShipSummary { id: number; name: string; color: number; side: nu
 /** A game and who is in it, from /games/ and its code. */
 export interface GameDetails { about: GameSummary; ships: ShipSummary[] }
 /** One of the best scores, from /highscores. game, match and ship tell where it was reached. difficulty goes from 0, easy, and is null in some old scores. */
-export interface HighScore { name: string; color: number; score: number; kills: number; size: number; difficulty: number | null; when: string; game: string; match: number; ship: number }
+export interface HighScore { name: string; color: number; score: number; kills: number; size: number; difficulty: number | null; when: string; game: string; match: number; ship: number; /** "google" or "facebook" for a player who had logged in, and null or missing for one who only typed a name. */ provider?: string | null }
 /** What an account remembers. The parts that nobody has chosen yet are null or missing. */
 export interface AccountSettings { name?: string | null; color?: number | null; /** As in Settings. */ help?: number | null; hero?: number | null; newGame?: { size: number; teamSize: number; computers: number; listed: number } | null; sound?: { music: number; effects: number; track: number } | null }
 /** From /account. logins has "google" and "facebook" when this server offers them, and provider is the one you are logged in with, or null. */
-export interface AccountAnswer { logins: string[]; provider: string | null; settings: AccountSettings | null }
+export interface AccountAnswer { logins: string[]; provider: string | null; settings: AccountSettings | null; /** Null when you haven't logged in. */ statistics: Statistics | null }
+/** All matches together. Those left before the end are only in matches. best has the best score for each difficulty, and heroes the number of matches with each hero. */
+export interface Statistics { matches: number; won: number; lost: number; drawn: number; score: number; kills: number; deaths: number; damage: number; seconds: number; best: number[] | null; heroes: number[] | null }
 /** The home base of one side. */
 export interface BaseState { side: number; x: number; y: number; radius: number }
 /** startsIn is how many seconds the waiting room is still open, or null when the game has started, and host the ship of the first player, who can start it, change the computer ships and remove others.

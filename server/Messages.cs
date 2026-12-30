@@ -86,6 +86,7 @@ public sealed record StrikeState(double Angle, double Length, double Age);
 /// "hero" the wanted hero, "skill" uses its skill, or the big one when the item is 1, "use" a saved pickup, with its kind as the item, "ready" skips the rest of the results,
 /// "start" ends the waiting, and "computers" sets how good computer ships are, or turns them off when there is no difficulty.
 /// "remove" takes the player with that ship out of the game. Only the first player can send those three.
+/// "logout" plays on without the account.
 /// "ping" is answered with the same number.</summary>
 public sealed record ClientMessage(string? Type, bool Left, bool Right, bool Thrust, bool Brake, bool Fire, int? Color, int? Weapon, int? Item, int? Team, int? Difficulty, int? Hero, string? Name, int? Ship, double? Aim, double? Push, int? Help);
 

@@ -36,8 +36,8 @@ public sealed record Logins(LoginKeys? Google, LoginKeys? Facebook, IReadOnlyLis
     }
 }
 
-/// <summary>What the page needs to know. Provider and Settings are null for somebody who hasn't logged in.</summary>
-public sealed record AccountAnswer(IReadOnlyList<string> Logins, string? Provider, PlayerSettings? Settings);
+/// <summary>What the page needs to know. Provider, Settings and Statistics are null for somebody who hasn't logged in.</summary>
+public sealed record AccountAnswer(IReadOnlyList<string> Logins, string? Provider, PlayerSettings? Settings, PlayerStatistics? Statistics);
 
 /// <summary>ASP.NET Core does the logging in, and a cookie that the page can't read remembers it.</summary>
 public static class LoginRequests
@@ -151,7 +151,7 @@ public static class LoginRequests
         {
             context.Response.Headers.CacheControl = "no-store";
             var account = logins.Any ? AccountOf(context, context.User) : null;
-            return Results.Json(new AccountAnswer(OfferedTo(context), account?.Provider, account?.Settings), Json.Options);
+            return Results.Json(new AccountAnswer(OfferedTo(context), account?.Provider, account?.Settings, account is null ? null : account.Statistics ?? new()), Json.Options);
         });
         if (!logins.Any) return;
 
@@ -173,9 +173,10 @@ public static class LoginRequests
 
         app.MapPost("/account/logout", (HttpContext context) => Changing(context, _ => Results.SignOut()));
 
-        app.MapPost("/account/delete", (HttpContext context, Accounts accounts) => Changing(context, account =>
+        app.MapPost("/account/delete", (HttpContext context, Accounts accounts, HighScores scores) => Changing(context, account =>
         {
             accounts.Delete(account.Id);
+            scores.Forget(account.Id);
             return Results.SignOut();
         }));
     }
@@ -184,6 +185,9 @@ public static class LoginRequests
     private static IResult Changing(HttpContext context, Func<Account, IResult> change) =>
         !Visitor.IsOnOurPage(context.Request) ? Results.StatusCode(StatusCodes.Status400BadRequest)
         : AccountOf(context, context.User) is { } account ? change(account) : Results.StatusCode(StatusCodes.Status401Unauthorized);
+
+    /// <summary>Whose browser this is, or null for somebody who hasn't logged in.</summary>
+    public static string? AccountIdOf(HttpContext context, Logins logins) => logins.Any ? AccountOf(context, context.User)?.Id : null;
 
     private static Account? AccountOf(HttpContext context, ClaimsPrincipal? user) =>
         context.RequestServices.GetRequiredService<Accounts>().Find(user?.FindFirstValue(AccountId));

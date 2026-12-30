@@ -1,9 +1,9 @@
-import type { AccountAnswer, AccountSettings } from './protocol.ts';
+import type { AccountAnswer, AccountSettings, Statistics } from './protocol.ts';
 
 /** Where the browser keeps what an account also remembers. Each tab has its own name, hero and settings on top of that. */
 export const KEYS = { name: 'asteroids.name', settings: 'asteroids.settings', hero: 'asteroids.hero', newGame: 'asteroids.newGame', sound: 'asteroids.sound' } as const;
 
-const PROVIDERS: Record<string, string> = { google: 'Google', facebook: 'Facebook' };
+export const PROVIDERS: Record<string, string> = { google: 'Google', facebook: 'Facebook' };
 /** Moving a slider makes many changes, so they are sent together. */
 const SEND_AFTER_MS = 800;
 /** The game can be played without an account, so don't wait long for it. */
@@ -11,6 +11,7 @@ const PATIENCE_MS = 4000;
 
 let logins: string[] = [];
 let provider: string | null = null;
+let statistics: Statistics | null = null;
 let waiting: AccountSettings = {};
 let timer = 0;
 
@@ -80,10 +81,8 @@ export async function loadAccount(): Promise<string> {
   // Facebook also leaves something after a #.
   if (result) history.replaceState(null, '', location.pathname + search);
   try {
-    const response = await fetch('/account', { signal: AbortSignal.timeout(PATIENCE_MS) });
-    if (response.ok) {
-      const answer = await response.json() as AccountAnswer;
-      ({ logins, provider } = answer);
+    const answer = await fetchAccount();
+    if (answer) {
       if (answer.settings) {
         const justLoggedIn = result === 'done';
         const missing = justLoggedIn ? missingFrom(answer.settings, readBrowser(localStorage, sessionStorage)) : {};
@@ -94,6 +93,14 @@ export async function loadAccount(): Promise<string> {
   } catch { /* Then play without it. */ }
   addEventListener('pagehide', sendNow);
   return result === 'failed' || result === 'done' && !provider ? 'Logging in didn’t work. Try again, or play without an account.' : '';
+}
+
+async function fetchAccount(): Promise<AccountAnswer | null> {
+  const response = await fetch('/account', { signal: AbortSignal.timeout(PATIENCE_MS) });
+  if (!response.ok) return null;
+  const answer = await response.json() as AccountAnswer;
+  ({ logins, provider, statistics } = answer);
+  return answer;
 }
 
 /** Saves a change to the account too, if there is one. */
@@ -120,8 +127,10 @@ async function post(path: string, body: object = {}): Promise<boolean> {
   }
 }
 
-/** The buttons that open the account window, on the start screen and under "Game", and the window itself. */
-export function addAccount(): void {
+/** The buttons that open the account window, on the start screen and under "Game", and the window itself.
+ * @param show Fills in the statistics, or takes them away when nobody is logged in.
+ * @param loggedOut Gets called when the game should go on without the account. */
+export function addAccount(show: (statistics: Statistics | null) => void, loggedOut: () => void): void {
   const dialog = document.querySelector<HTMLDialogElement>('#account')!;
   const problem = document.querySelector<HTMLElement>('#account-problem')!;
   const remove = document.querySelector<HTMLButtonElement>('#account-delete')!;
@@ -131,13 +140,14 @@ export function addAccount(): void {
   const update = () => {
     openers.forEach((button) => {
       button.hidden = !provider && logins.length === 0;
-      button.textContent = provider ? `Logged in with ${PROVIDERS[provider]}` : 'Log in to keep your settings';
+      button.textContent = provider ? `Logged in with ${PROVIDERS[provider]}: see your statistics` : 'Log in to keep your settings and statistics';
     });
     document.querySelector('#account-title')!.textContent = provider ? `Logged in with ${PROVIDERS[provider]}` : 'Log in';
     document.querySelector<HTMLElement>('#account-out')!.hidden = provider !== null;
     document.querySelector<HTMLElement>('#account-in')!.hidden = provider === null;
     for (const name of Object.keys(PROVIDERS)) document.querySelector<HTMLElement>(`#login-${name}`)!.hidden = !logins.includes(name);
     document.querySelector<HTMLElement>('#account-leaves')!.hidden = !document.body.classList.contains('playing');
+    show(statistics);
     problem.textContent = '';
     sure = false;
     remove.textContent = 'Delete my account';
@@ -147,6 +157,8 @@ export function addAccount(): void {
     waiting = {};
     if (await post(path)) {
       provider = null;
+      statistics = null;
+      loggedOut();
       dialog.close();
       update();
     } else problem.textContent = 'It didn’t work. Try again.';
@@ -157,6 +169,8 @@ export function addAccount(): void {
       button.blur();
       update();
       dialog.showModal();
+      // Matches may have ended since the page was opened.
+      if (provider) void fetchAccount().then(update, () => {});
     };
   });
   for (const name of Object.keys(PROVIDERS)) {
