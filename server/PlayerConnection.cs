@@ -115,8 +115,11 @@ public static class PlayerConnection
             Volatile.Write(ref activity.Last, Stopwatch.GetTimestamp());
             if (message?.Type == "input")
                 game.SetInput(player, ShipInput.From(message.Left, message.Right, message.Thrust, message.Brake, message.Fire, message.Aim, message.Push));
-            else if (message is { Type: "settings", Color: { } color })
-                game.SetColor(player, color);
+            else if (message?.Type == "settings")
+            {
+                if (message.Color is { } color) game.SetColor(player, color);
+                if (message.Help is { } help) game.SetHelp(player, (HelpLevel)help);
+            }
             else if (message is { Type: "name", Name: { } name })
             {
                 var clean = Lobby.CleanName(name);
