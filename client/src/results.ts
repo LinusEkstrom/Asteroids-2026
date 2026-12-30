@@ -28,6 +28,7 @@ export class Results {
 
   constructor(ready: () => void) {
     this.button.onclick = () => { this.button.blur(); ready(); };
+    document.querySelector<HTMLButtonElement>('#results-lobby')!.onclick = () => { location.href = location.pathname; };
   }
 
   update(match: MatchState, ships: ShipState[], own: ShipState, wave: number, code: string, computers: number | null): void {
