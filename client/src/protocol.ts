@@ -22,7 +22,7 @@ export interface HighScore { name: string; color: number; score: number; kills: 
 export interface BaseState { side: number; x: number; y: number; radius: number }
 /** startsIn is how many seconds the waiting room is still open, or null when the game has started, and host the ship of the first player, who can start it, change the computer ships and remove others.
  * computers goes from 0, easy, to 2, hard, or is null when free places stay empty. */
-export interface RoomState { startsIn: number | null; host: number; teamSize: number; computers: number | null }
+export interface RoomState { startsIn: number | null; host: number; teamSize: number; computers: number | null; /** The most help that the difficulty allows, counted as help in ShipState. */ mostHelp: number }
 export interface State { type: 'state'; tick: number; wave: number; /** In seconds. */ nextWaveIn: number; match: MatchState; /** The neutral space station, or null when there is none. */ station: StationState | null; /** In the order of teams. */ bases: BaseCondition[]; room: RoomState; ships: ShipState[]; shots: ShotState[]; beams: BeamState[]; rocks: RockState[]; pickups: PickupState[]; /** The last ones, each for a moment. */ crashes: CrashState[]; /** Black holes. */ holes: HoleState[]; monsters: MonsterState[] }
 /** Body is x and y for each part, with the head first. */
 export interface MonsterState { id: number; kind: number; x: number; y: number; angle: number; health: number; maxHealth: number; age: number; body: number[]; /** Seconds, for the Star Kraken and the Gravity Gulper. */ wakesIn: number; /** x, y and age of each burning spot. */ trail: number[]; strikes: { angle: number; length: number; age: number }[]; /** The team that it helps while it is charmed, or null. */ side: number | null; /** In seconds. */ charmedFor: number; frozen: boolean; /** From 1 to 5. */ level: number; /** It was just too strong for a skill. */ resisted: boolean; /** The radius of its head. */ size: number; /** How far away it pulls things in, or 0. */ reach: number }
@@ -103,6 +103,8 @@ export interface ShipState {
   slow: boolean;
   /** How it moves, in pixels per second, and the most it can right now. dashFor is in seconds. */
   vx: number; vy: number; topSpeed: number; dashFor: number;
+  /** How much help the player gets with picking things up, from 0, none, to 2. The difficulty can allow less than the player wants. */
+  help: number;
 }
 /** Answers { type: 'ping', item: id }. */
 export interface Pong { type: 'pong'; id: number }
@@ -111,5 +113,5 @@ export interface NameRefused { type: 'nameRefused' }
 export interface Input { left: boolean; right: boolean; thrust: boolean; brake: boolean; fire: boolean;
   /** Where a joystick points, in radians, and how far out it is while it thrusts, from 0 to 1. Left out for keys. */
   aim?: number | null; push?: number }
-/** Sent as { type: 'settings' }. null leaves the choice to the server, which also refuses a color that is taken. */
-export interface Settings { color: number | null }
+/** Sent as { type: 'settings' }. null leaves the choice to the server, which also refuses a color that is taken. help goes from 0, none, to 2, a lot. */
+export interface Settings { color: number | null; help: number }

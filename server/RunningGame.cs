@@ -176,6 +176,13 @@ public sealed class RunningGame
         lock (_lock) _world.TrySetColor(player.Ship, color);
     }
 
+    /// <summary>Everyone chooses their own, at any time.</summary>
+    public void SetHelp(Player player, HelpLevel help)
+    {
+        lock (_lock)
+            if (Enum.IsDefined(help)) player.Ship.Help = help;
+    }
+
     public void SetHero(Player player, Hero hero)
     {
         lock (_lock) _world.SetHero(player.Ship, hero);
@@ -278,7 +285,7 @@ public sealed class RunningGame
             }
             if (++_ticks % TicksPerState != 0) return;
 
-            var state = Json.Write(Describe(_ticks, _world, new(IsWaiting ? Math.Round(_untilStart, 1) : null, _players[0].Ship.Id, _world.TeamSize, _world.FillsPlaces ? _world.Difficulty : null)));
+            var state = Json.Write(Describe(_ticks, _world, new(IsWaiting ? Math.Round(_untilStart, 1) : null, _players[0].Ship.Id, _world.TeamSize, _world.FillsPlaces ? _world.Difficulty : null, Pickup.MostHelp(_world.Difficulty))));
             foreach (var player in _players) player.Outbox.Writer.TryWrite(state);
         }
     }
@@ -299,7 +306,7 @@ public sealed class RunningGame
             s.Side, s.InBase, s.CanShop, s.Owned, world.IsComputer(s),
             Math.Round(s.DamageDone), s.Kills, s.Deaths, s.CanBuyStarters, s.Ready, s.SavedHealth, s.SavedShield, s.Hero, Math.Round(s.SkillReadyIn, 1), s.DashFor > 0, s.CanPickHero,
             s.Experience, s.HeroLevel, Math.Round(s.BigReadyIn, 1), s.GhostFor > 0, s.UmbrellaFor > 0, Math.Round(s.Repairing, 1), s.SlowFor > 0,
-            Math.Round(s.VelocityX, 1), Math.Round(s.VelocityY, 1), Math.Round(s.TopSpeed), Math.Round(s.DashFor, 3)))],
+            Math.Round(s.VelocityX, 1), Math.Round(s.VelocityY, 1), Math.Round(s.TopSpeed), Math.Round(s.DashFor, 3), world.HelpFor(s)))],
         [.. world.Shots.Select(s => new ShotState(s.Kind, s.Color, Math.Round(s.X, 2), Math.Round(s.Y, 2),
             Math.Round(s.VelocityX, 1), Math.Round(s.VelocityY, 1), Math.Round(s.Age, 3)))],
         [.. world.Beams.Select(b => new BeamState(b.Color, Math.Round(b.X, 2), Math.Round(b.Y, 2), Math.Round(b.Angle, 4), b.Length, Math.Round(b.Age, 3)))],
