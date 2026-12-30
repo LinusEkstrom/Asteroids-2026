@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Asteroids</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M16 3 26 28 16 23 6 28Z' fill='none' stroke='%237fdbff' stroke-width='3'/></svg>" />
-    <script type="module" crossorigin src="/assets/index-vlR_bI1H.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-CcQny70t.css">
+    <script type="module" crossorigin src="/assets/index-B6NeSOvC.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-CPQ4GYln.css">
   </head>
   <body>
     <canvas id="game"></canvas>
@@ -105,6 +105,18 @@
         <button id="start-button" type="submit">Make the game</button>
       </form>
       <div id="start-scores" class="scores"></div>
+      <dialog id="delete-score" aria-labelledby="delete-question">
+        <form>
+          <h2 id="delete-question"></h2>
+          <div id="delete-password" hidden>
+            <label for="owner-password">Owner password</label>
+            <input id="owner-password" type="password" autocomplete="current-password" />
+          </div>
+          <p id="delete-problem" role="status"></p>
+          <button id="delete-yes" type="submit">Delete</button>
+          <button id="delete-no" type="button">Cancel</button>
+        </form>
+      </dialog>
     </main>
     <p id="help">Turn with ← → or A D. Thrust with ↑ or W. Brake with ↓ or S. Fire with space. Weapons 1 to 5. Use saved health Q, shield E. Skills R and F. Shop B. Panel P. Sound M.</p>
   </body>

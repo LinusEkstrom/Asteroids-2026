@@ -1,6 +1,6 @@
 import type { GameSummary } from './protocol.ts';
 import { DIFFICULTIES, savedName, saveName } from './settings.ts';
-import { fetchScores, showScores } from './scores.ts';
+import { showStartScores } from './owner.ts';
 import { Space } from './space.ts';
 import { viewFor } from './view.ts';
 
@@ -95,7 +95,7 @@ export class StartScreen {
     this.resting = false;
     clearTimeout(this.timer);
     void this.refresh();
-    void fetchScores().then((scores) => showScores('#start-scores', scores));
+    void showStartScores();
   }
 
   /** Stars that drift by behind the start screen. */

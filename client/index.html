@@ -104,6 +104,18 @@
         <button id="start-button" type="submit">Make the game</button>
       </form>
       <div id="start-scores" class="scores"></div>
+      <dialog id="delete-score" aria-labelledby="delete-question">
+        <form>
+          <h2 id="delete-question"></h2>
+          <div id="delete-password" hidden>
+            <label for="owner-password">Owner password</label>
+            <input id="owner-password" type="password" autocomplete="current-password" />
+          </div>
+          <p id="delete-problem" role="status"></p>
+          <button id="delete-yes" type="submit">Delete</button>
+          <button id="delete-no" type="button">Cancel</button>
+        </form>
+      </dialog>
     </main>
     <p id="help">Turn with ← → or A D. Thrust with ↑ or W. Brake with ↓ or S. Fire with space. Weapons 1 to 5. Use saved health Q, shield E. Skills R and F. Shop B. Panel P. Sound M.</p>
     <script type="module" src="/src/main.ts"></script>

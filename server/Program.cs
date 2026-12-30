@@ -17,6 +17,9 @@ builder.Services.AddSingleton(new ServerAddress(wifi && LocalNetwork.Addresses()
 builder.Services.AddSingleton(services => new HighScores(builder.Configuration["HighScores"] ?? HighScores.DefaultFile, services.GetRequiredService<ILogger<HighScores>>()));
 builder.Services.AddSingleton<Lobby>();
 builder.Services.AddSingleton(new VisitorLimits());
+// "OwnerPassword" lets the owner delete high scores from another computer. Keep it out of files that others can read.
+var ownerPassword = builder.Configuration["OwnerPassword"];
+builder.Services.AddSingleton(services => new Owner(ownerPassword, services.GetRequiredService<VisitorLimits>()));
 builder.Services.AddHostedService<GameLoop>();
 
 if (wifi) builder.WebHost.UseUrls("http://*:3000");
@@ -45,6 +48,8 @@ app.MapGet("/highscores", (HttpContext context, HighScores scores) =>
     context.Response.Headers.CacheControl = "no-store";
     return Results.Json(scores.List(), Json.Options);
 });
+
+app.MapDeleteScore(VisitorOf);
 
 // "?game=" joins a game, "?find=1" any game that waits for players, and otherwise a new one is made.
 app.Map("/ws", async (HttpContext context, Lobby lobby, VisitorLimits limits, IHostApplicationLifetime lifetime) =>
@@ -107,6 +112,8 @@ async Task Welcome(HttpContext context, Visitor visitor, Lobby lobby, VisitorLim
 
 app.Lifetime.ApplicationStarted.Register(() =>
 {
+    if (!string.IsNullOrWhiteSpace(ownerPassword) && !app.Services.GetRequiredService<Owner>().HasPassword)
+        app.Logger.LogWarning("OwnerPassword is shorter than {Shortest} characters, so it isn't used.", Owner.ShortestPassword);
     app.Logger.LogInformation("Asteroids is running. Open {Url} on this computer. Press Ctrl+C to stop.", wifi ? "http://localhost:3000" : string.Join(", ", app.Urls));
     if (!wifi) return;
 

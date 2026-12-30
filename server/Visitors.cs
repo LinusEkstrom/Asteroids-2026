@@ -61,6 +61,8 @@ public sealed class VisitorLimits(TimeProvider? time = null)
     public const int GamesAtOnce = 2;
     /// <summary>For each address, links in a minute that lead nowhere.</summary>
     public const int WrongCodes = 10;
+    /// <summary>For each address, wrong passwords in a minute.</summary>
+    public const int WrongPasswords = 5;
 
     private static readonly TimeSpan Window = TimeSpan.FromMinutes(1);
     private readonly TimeProvider _time = time ?? TimeProvider.System;
@@ -103,6 +105,14 @@ public sealed class VisitorLimits(TimeProvider? time = null)
     public bool MayTryCode(Visitor visitor)
     {
         lock (_lock) return visitor.AtHome || Recent((visitor.Key, "code")) < WrongCodes;
+    }
+
+    /// <summary>Counts a wrong password. At home too, because not everyone there is the owner.</summary>
+    public void WrongPassword(Visitor visitor) => Count(visitor, "password", WrongPasswords);
+
+    public bool MayTryPassword(Visitor visitor)
+    {
+        lock (_lock) return Recent((visitor.Key, "password")) < WrongPasswords;
     }
 
     private bool Count(Visitor visitor, string what, int most)
