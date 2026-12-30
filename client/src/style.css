@@ -108,8 +108,9 @@ input:is([type='text'], [type='password']) { box-sizing: border-box; width: 100%
 input:is([type='text'], [type='password']):focus { outline: 2px solid #6ff0c0; outline-offset: 0; }
 #invite { display: flex; gap: 8px; }
 #invite button, #leave { padding: 8px 12px; background: rgba(255, 255, 255, 0.08); border: 0; border-radius: 8px; }
-#link-note, #teams-note { display: block; margin-top: 6px; font-size: 12px; line-height: 1.4; color: #9fb0cc; }
-#link-note[hidden], #teams-note[hidden] { display: none; }
+#link-note, #teams-note, #name-note { display: block; margin-top: 6px; font-size: 12px; line-height: 1.4; color: #9fb0cc; }
+#link-note[hidden], #teams-note[hidden], #name-note[hidden] { display: none; }
+#name-note { color: #ffb3a7; }
 #leave { width: 100%; margin-top: 14px; }
 #panel-players span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #panel-players i { flex: none; }

@@ -81,7 +81,8 @@ async Task Welcome(HttpContext context, Visitor visitor, Lobby lobby, VisitorLim
     var name = Lobby.CleanName(context.Request.Query["name"]);
     string? refusal = null;
     (RunningGame Game, Player Player)? place = null;
-    if (context.Request.Query["game"].ToString() is { Length: > 0 } code)
+    if (RudeNames.IsRude(name)) refusal = "name";
+    else if (context.Request.Query["game"].ToString() is { Length: > 0 } code)
     {
         if (!limits.MayTryCode(visitor)) refusal = "guessing";
         else if (lobby.Find(code) is not { } game)
