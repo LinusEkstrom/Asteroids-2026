@@ -103,7 +103,7 @@ export class StartScreen {
     this.resting = false;
     clearTimeout(this.timer);
     void this.refresh();
-    void showStartScores();
+    void showStartScores(Math.max(0, this.choice.computers - 1)); // None counts as easy.
   }
 
   /** Stars that drift by behind the start screen. */

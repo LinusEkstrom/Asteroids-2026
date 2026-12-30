@@ -16,7 +16,7 @@ import { whyNot } from '../src/panel.ts';
 import { ITEMS, priceOf, refusal } from '../src/shop.ts';
 import { news } from '../src/panel.ts';
 import { isOwnerPage, problemFor } from '../src/owner.ts';
-import { placeOf } from '../src/scores.ts';
+import { firstLevel, placeOf, scoresOn } from '../src/scores.ts';
 import { describeGame, readChoice } from '../src/start.ts';
 import { nameOf } from '../src/ships.ts';
 import { clock, noteFor } from '../src/render.ts';
@@ -319,6 +319,14 @@ test('the run that just ended finds its place among the high scores', () => {
   const scores = [{ ...score, match: 2 }, { ...score, ship: 1 }, score];
   assert.equal(placeOf({ game: 'BCDF', match: 1, ship: 3 }, scores), 3);
   assert.equal(placeOf({ game: 'BCDF', match: 3, ship: 3 }, scores), null);
+});
+
+test('each difficulty has its own scores, and those without computer ships count as easy', () => {
+  const scores = [[0, 90], [2, 80], [null, 70]].map(([difficulty, score]) => ({ difficulty, score })) as unknown as Parameters<typeof scoresOn>[1];
+  assert.deepEqual([0, 1, 2].map((level) => scoresOn(level, scores).map((s) => s.score)), [[90, 70], [], [80]]);
+  assert.equal(firstLevel(2, scores), 2);
+  assert.equal(firstLevel(1, scores), 0); // Empty, so one with scores.
+  assert.equal(firstLevel(1, []), 1);
 });
 
 test('a skill that does nothing now says why', () => {
