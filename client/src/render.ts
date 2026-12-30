@@ -1,4 +1,5 @@
 import { drawBase, drawGunRange, drawHomePointer, drawShipWorkers } from './base.ts';
+import { drawDrone } from './drones.ts';
 import { drawBeam, drawHole, drawShot, drawUmbrella, Explosions } from './effects.ts';
 import type { Scene } from './interpolation.ts';
 import { barsFor, drawBars, drawCharmed, drawDizzy, drawMark, drawMonsterLevel, drawOwnBars, drawTooStrong, relationTo } from './marks.ts';
@@ -65,7 +66,7 @@ export class Renderer {
     this.space = new Space(world);
   }
 
-  draw({ ships, shots, beams, rocks, pickups, monsters, guns, station }: Scene, ownId: number, now: number, { match, bases, crashes, holes }: Pick<State, 'match' | 'bases' | 'crashes' | 'holes'>): void {
+  draw({ ships, shots, beams, rocks, pickups, monsters, guns, station, drones }: Scene, ownId: number, now: number, { match, bases, crashes, holes }: Pick<State, 'match' | 'bases' | 'crashes' | 'holes'>): void {
     const own = ships.find((s) => s.id === ownId);
     if (!own) return;
     const { ctx, canvas, world } = this;
@@ -176,6 +177,14 @@ export class Renderer {
       ctx.translate(...place(stinger.x, stinger.y));
       drawStinger(ctx, stinger, station!.angry, this.wasJustHit(`stinger ${stinger.id}`, stinger.health, now), now);
       if (stinger.health < stinger.maxHealth) drawBars(ctx, { shield: 0, health: stinger.health / stinger.maxHealth }, 8, 30);
+      ctx.restore();
+    }
+    this.explosions.watchDrones(drones, now);
+    for (const drone of drones) {
+      ctx.save();
+      ctx.translate(...place(drone.x, drone.y));
+      drawDrone(ctx, drone, this.wasJustHit(`drone ${drone.id}`, drone.health, now), now);
+      if (drone.health < drone.maxHealth) drawBars(ctx, { shield: 0, health: drone.health / drone.maxHealth }, 8, 30);
       ctx.restore();
     }
     for (const beam of beams) {

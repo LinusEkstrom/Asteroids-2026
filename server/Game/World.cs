@@ -86,7 +86,11 @@ public sealed partial class World(double width, double height, Random? random = 
         _shots.Clear();
         _beams.Clear();
         _holes.Clear();
-        foreach (var home in Bases) home.Vulnerable = false;
+        foreach (var home in Bases)
+        {
+            home.Vulnerable = false;
+            if (home.Health <= 0) home.Drones.Reset(); // They go with their base.
+        }
         foreach (var ship in _ships) ship.Ready = false;
     }
 
@@ -391,7 +395,7 @@ public sealed partial class World(double width, double height, Random? random = 
         if (!rock.Alive) return;
         ITarget? hit = _ships.Find(s => s.Side != thrower.Side && s.Solid && Room(s, rock.X, rock.Y) < rock.Radius);
         hit ??= _monsters.Where(m => m.Alive).SelectMany(m => m.Parts).FirstOrDefault(p => p.Team != thrower.Side && Room(p, rock.X, rock.Y) < rock.Radius);
-        hit ??= StationTargets.FirstOrDefault(t => Room(t, rock.X, rock.Y) < rock.Radius);
+        hit ??= StationTargets.Concat(Drones.Where(d => d.Solid && d.Team != thrower.Side)).FirstOrDefault(t => Room(t, rock.X, rock.Y) < rock.Radius);
         if (hit is null) return;
         Crashed(hit, rock, HeroClass.ThrowSpeed);
         hit.TakeDamage(rock.ThrownDamage, thrower);
@@ -547,7 +551,7 @@ public sealed partial class World(double width, double height, Random? random = 
                 ship.StepUpgrade(seconds);
                 ship.StepShield(seconds);
                 if (!ship.InBase) ship.CanBuyStarters = ship.CanPickHero = false;
-                if (wasProtected && ship.Solid && Targets().Any(t => t != ship && t.Solid && Room(t, ship.X, ship.Y) < ship.Radius))
+                if (wasProtected && ship.Solid && Targets().Any(t => t != ship && t is not Drone && t.Solid && Room(t, ship.X, ship.Y) < ship.Radius))
                     ship.ExtendProtection(seconds);
             }
             else
@@ -595,7 +599,11 @@ public sealed partial class World(double width, double height, Random? random = 
         }
 
         if (rules is not null && Phase == MatchPhase.Playing)
-            foreach (var home in Bases) FireGun(home, seconds);
+            foreach (var home in Bases)
+            {
+                FireGun(home, seconds);
+                StepDrones(home, seconds);
+            }
 
         MovePickups(seconds);
         foreach (var ship in _ships.Where(s => s.JustDestroyed))
@@ -954,7 +962,7 @@ public sealed partial class World(double width, double height, Random? random = 
         return best;
     }
 
-    private ITarget[] Targets() => [.. _ships, .. _rocks, .. _monsters.SelectMany(m => m.Parts), .. StationTargets];
+    private ITarget[] Targets() => [.. _ships, .. _rocks, .. _monsters.SelectMany(m => m.Parts), .. StationTargets, .. Drones];
 
     internal double Room(ITarget target, double x, double y)
     {

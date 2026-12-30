@@ -1,5 +1,5 @@
 import { percent } from './base.ts';
-import type { State, StationState, StingerState } from './protocol.ts';
+import type { State, StationState, FighterState } from './protocol.ts';
 
 export const STATION_NAME = 'Hermit Station';
 /** The color of the station, its Stingers and what they fire. */
@@ -186,7 +186,7 @@ function drawStationBars(ctx: CanvasRenderingContext2D, { shield, maxShield, hea
 }
 
 /** Draws a Stinger at (0, 0) of ctx, turned the way it flies: a small dart with two hooked wings. */
-export function drawStinger(ctx: CanvasRenderingContext2D, stinger: StingerState, angry: boolean, hit: boolean, now: number): void {
+export function drawStinger(ctx: CanvasRenderingContext2D, stinger: FighterState, angry: boolean, hit: boolean, now: number): void {
   const color = angry ? ANGRY_COLOR : STATION_COLOR;
   ctx.save();
   ctx.rotate(stinger.angle);

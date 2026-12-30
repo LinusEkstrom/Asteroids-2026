@@ -1,4 +1,5 @@
 import { KEYS, remember, soundOf } from './account.ts';
+import { dronesOf } from './drones.ts';
 import type { MonsterState, ShipState, State, StationState } from './protocol.ts';
 import { delta } from './wrap.ts';
 
@@ -72,6 +73,9 @@ export function listen(before: State, now: State, ownId: number, world: { width:
     if (left && down(left) > down(monster)) heard.push({ name: 'boom', rate: 0.85, ...at(left) });
   }
   heard.push(...listenToStation(before.station, now.station).map((h) => ({ ...h, ...at(now.station ?? before.station!) })));
+  const [flew, fly] = [dronesOf(before.bases), dronesOf(now.bases)];
+  for (const drone of fly) if (!flew.some((d) => d.id === drone.id)) heard.push({ name: 'computerJoins', rate: 1.6, volume: 0.6, ...at(drone) });
+  for (const drone of flew) if (!fly.some((d) => d.id === drone.id)) heard.push({ name: 'shipExplode', rate: 1.6, volume: 0.6, ...at(drone) });
   if (now.wave > before.wave) heard.push({ name: 'wave' });
 
   // The harder the crash, the louder and deeper it sounds.

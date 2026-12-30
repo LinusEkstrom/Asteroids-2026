@@ -28,6 +28,7 @@ const ICONS = {
   shield: ['#58c8ff', '<path d="M24 4l17 6v12c0 11-7 18-17 22C14 40 7 33 7 22V10z" fill="currentColor" stroke="none"/>'],
   baseRepair: ['#5fe08a', '<path d="M6 24L24 8l18 16v17H6z" fill="currentColor" stroke="none"/><path d="M24 22v14M17 29h14" stroke="#101a2c" stroke-width="4.500"/>'],
   baseShield: ['#58c8ff', '<circle cx="24" cy="24" r="19" stroke-width="5"/><path d="M13 26l11-10 11 10v8H13z" fill="currentColor" stroke="none"/>'],
+  drones: ['#6ff0c0', '<path d="M12 12l24 24M36 12L12 36"/><circle cx="24" cy="24" r="7" fill="currentColor"/><g stroke-width="3"><circle cx="11" cy="11" r="7"/><circle cx="37" cy="11" r="7"/><circle cx="11" cy="37" r="7"/><circle cx="37" cy="37" r="7"/></g>'],
   gun: ['#ffb45e', '<circle cx="17" cy="31" r="11" fill="currentColor" stroke="none"/><path d="M20 28L41 7" stroke-width="7"/>'],
 } as const;
 export type IconName = keyof typeof ICONS;

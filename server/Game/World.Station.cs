@@ -19,7 +19,7 @@ public sealed partial class World
         if (rules is not null && Station is null && _phaseTime >= (_nextStation ?? rules.Station - Station.Arrives)) AddStation();
         if (Station is not { } station) return;
 
-        foreach (var stinger in station.Stingers.Where(s => !s.Alive)) Reward(stinger, random);
+        foreach (var stinger in station.Stingers.Where(s => !s.Alive)) Reward(stinger);
         station.Step(this, seconds, random);
         if (!station.Alive)
         {
@@ -48,21 +48,7 @@ public sealed partial class World
     }
 
     /// <summary>A shot from the station or a Stinger. It hits whatever is in its way.</summary>
-    internal void FireNeutral(double x, double y, double angle, double damage)
-    {
-        var speed = ShotClass.Of(ShotKind.Basic).Speed;
-        _shots.Add(new Shot(null, Station.NoTeam, Station.Color, WrapMath.Wrap(x, Width), WrapMath.Wrap(y, Height),
-            Math.Cos(angle) * speed, Math.Sin(angle) * speed, ShotKind.Basic, damage));
-    }
-
-    private void Reward(Stinger stinger, Random random)
-    {
-        if (stinger.KilledBy is not { } killer) return;
-        killer.Score += Stinger.Score;
-        Teach(killer, Stinger.Experience);
-        var angle = random.NextDouble() * 2 * Math.PI;
-        _pickups.Add(new Pickup(_nextPickupId++, PickupKind.Coin, Stinger.Coins, stinger.X, stinger.Y, Math.Cos(angle) * 25, Math.Sin(angle) * 25));
-    }
+    internal void FireNeutral(double x, double y, double angle, double damage) => FireSmall(Station.NoTeam, Station.Color, x, y, angle, damage);
 
     /// <summary>All who helped learn from it, and what flies out is for whoever picks it up.</summary>
     private void Reward(Station station, Random random)

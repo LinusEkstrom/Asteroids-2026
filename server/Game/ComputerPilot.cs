@@ -164,7 +164,10 @@ public sealed class ComputerPilot(Ship ship, Random random)
         if (!threatened && target is not MonsterPart && StationTarget(world, skill) is { } hostile) target = hostile;
 
         var enemyBase = world.Bases[1 - Ship.Side];
-        if (target is not (MonsterPart or Station or Stinger) && Raids(world) && !threatened) target = enemyBase;
+        // Drones that are this close would only follow it around.
+        if (!threatened && target is not (MonsterPart or Station or Stinger)
+            && enemyBase.Drones.Flying.Where(d => d.Alive && Distance(world, d.X, d.Y) < DroneSight).MinBy(d => Distance(world, d.X, d.Y)) is { } drone) target = drone;
+        if (target is not (MonsterPart or Station or Fighter) && Raids(world) && !threatened) target = enemyBase;
 
         if (Dodge(world, target) is { } dodge) return dodge;
         if (!Ship.InBase && DodgeStrike(world, skill) is { } aside) return aside;
@@ -200,6 +203,7 @@ public sealed class ComputerPilot(Ship ship, Random random)
     private bool Raids(World world) => _raids && world.Bases[1 - Ship.Side].Vulnerable;
 
     private const double StingerSight = 300;
+    private const double DroneSight = 300;
     private const double StationSight = 700;
     private const double KrakenSight = 800;
     private const double GulperSight = 1000;
@@ -248,14 +252,7 @@ public sealed class ComputerPilot(Ship ship, Random random)
         // Aim where the target will be. Shots keep the speed of the ship that fires them, so only the difference counts.
         var weapon = WeaponClass.Of(Ship.Weapon);
         var flight = weapon.Shot is { } shot ? distance / ShotClass.Of(shot).Speed : 0;
-        var (velocityX, velocityY) = target switch
-        {
-            Ship s => (s.VelocityX, s.VelocityY),
-            Rock r => (r.VelocityX, r.VelocityY),
-            MonsterPart p => (p.Monster.VelocityX, p.Monster.VelocityY),
-            Stinger s => (s.VelocityX, s.VelocityY),
-            _ => (0.0, 0.0),
-        };
+        var (velocityX, velocityY) = World.VelocityOf(target);
         var relativeX = velocityX - Ship.VelocityX;
         var relativeY = velocityY - Ship.VelocityY;
         var off = TurnTo(Math.Atan2(dy + relativeY * flight, dx + relativeX * flight) + _aimError);
@@ -372,6 +369,8 @@ public sealed class ComputerPilot(Ship ship, Random random)
         if (!skill.Weapons) return;
         if (WantsToHealBase(world, skill)) world.Buy(Ship, ShopItem.BaseHealing);
         if (random.NextDouble() < 0.5) world.Buy(Ship, ShopItem.BaseGun);
+        // The defender thinks more of the base.
+        if (random.NextDouble() < (world.Bases[Ship.Side].Drones.Installed || Ship.Hero == Hero.Bulk ? 0.6 : 0.3)) world.Buy(Ship, ShopItem.Drones);
         foreach (var item in new[] { ShopItem.ShipUpgrade, ShopItem.Shield, ShopItem.Heavy, ShopItem.HomingMissile })
             Shop.TryBuy(Ship, item);
     }

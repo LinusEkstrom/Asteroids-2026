@@ -1,4 +1,5 @@
-import type { BeamState, MonsterState, PickupState, RockState, ShipState, ShotState, State, StationState } from './protocol.ts';
+import { type Drone, dronesOf } from './drones.ts';
+import type { BeamState, FighterState, MonsterState, PickupState, RockState, ShipState, ShotState, State, StationState } from './protocol.ts';
 import { delta, wrap } from './wrap.ts';
 
 /** How far behind the server we draw, so that there is normally a newer state to move towards. */
@@ -9,7 +10,7 @@ const PAUSED_MS = 250;
 const SHOTS_CATCH_UP = 0.5;
 
 /** Everything that moves, at one moment. */
-export interface Scene { ships: ShipState[]; shots: ShotState[]; beams: BeamState[]; rocks: RockState[]; pickups: PickupState[]; monsters: MonsterState[]; /** Where the gun of each base points, in the order of teams. */ guns: number[]; station: StationState | null }
+export interface Scene { ships: ShipState[]; shots: ShotState[]; beams: BeamState[]; rocks: RockState[]; pickups: PickupState[]; monsters: MonsterState[]; /** Where the gun of each base points, in the order of teams. */ guns: number[]; station: StationState | null; drones: Drone[] }
 
 /** Turns 20 state messages a second into smooth movement. */
 export class StateBuffer {
@@ -31,7 +32,7 @@ export class StateBuffer {
       ? offset
       : this.clockOffset + (offset - this.clockOffset) * 0.02;
     const { ships, shots, beams, rocks, pickups, monsters, station } = state;
-    this.states.push({ time, ships, shots, beams, rocks, pickups, monsters, station, guns: state.bases.map((b) => b.gun.angle) });
+    this.states.push({ time, ships, shots, beams, rocks, pickups, monsters, station, guns: state.bases.map((b) => b.gun.angle), drones: dronesOf(state.bases) });
     if (this.states.length > 20) this.states.shift();
   }
 
@@ -65,7 +66,7 @@ export class StateBuffer {
   at(now: number): Scene {
     const time = this.timeAt(now);
     const next = this.states.findIndex((s) => s.time > time);
-    if (next === -1) return this.states.at(-1) ?? { ships: [], shots: [], beams: [], rocks: [], pickups: [], monsters: [], guns: [], station: null };
+    if (next === -1) return this.states.at(-1) ?? { ships: [], shots: [], beams: [], rocks: [], pickups: [], monsters: [], guns: [], station: null, drones: [] };
     const to = this.states[next]!;
     const from = this.states[next - 1];
     if (!from) return to;
@@ -106,16 +107,18 @@ export class StateBuffer {
       };
     });
     const spin = (a: number | undefined, b: number) => (a === undefined ? b : a + delta(a, b, 2 * Math.PI) * t);
+    const fly = <T extends FighterState>(last: T[] | undefined, next: T[]): T[] => next.map((b) => {
+      const a = last?.find((f) => f.id === b.id);
+      return a ? { ...b, x: wrap(a.x + delta(a.x, b.x, width) * t, width), y: wrap(a.y + delta(a.y, b.y, height) * t, height), angle: spin(a.angle, b.angle) } : b;
+    });
     const station = to.station && {
       ...to.station,
       guns: to.station.guns.map((angle, i) => spin(from.station?.guns[i], angle)),
-      stingers: to.station.stingers.map((b) => {
-        const a = from.station?.stingers.find((s) => s.id === b.id);
-        return a ? { ...b, x: wrap(a.x + delta(a.x, b.x, width) * t, width), y: wrap(a.y + delta(a.y, b.y, height) * t, height), angle: spin(a.angle, b.angle) } : b;
-      }),
+      stingers: fly(from.station?.stingers, to.station.stingers),
     };
     return {
       station,
+      drones: fly(from.drones, to.drones),
       // Shots are drawn a little late, so their guns must be too.
       guns: to.guns.map((angle, i) => (from.guns[i] ?? angle) + delta(from.guns[i] ?? angle, angle, 2 * Math.PI) * t),
       monsters, ships, shots: rewind(to.shots), rocks: rewind(to.rocks), pickups: rewind(to.pickups),

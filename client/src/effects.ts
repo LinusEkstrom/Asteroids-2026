@@ -1,9 +1,10 @@
-import type { BeamState, CrashState, RockState, ShipState, ShotState, StationState, StingerState, MonsterState } from './protocol.ts';
+import type { BeamState, CrashState, RockState, ShipState, ShotState, StationState, FighterState, MonsterState } from './protocol.ts';
 import { levelGain } from './heroes.ts';
 import { wearOf } from './ships.ts';
 import { ROCK_RADIUS } from './rocks.ts';
 import { COLORS } from './ships.ts';
 import { STATION_COLOR } from './station.ts';
+import type { Drone } from './drones.ts';
 import { TEAMS } from './teams.ts';
 
 /** What a base fires has the color of its team. Those numbers come after the colors of ships, and then comes the neutral station. */
@@ -533,10 +534,17 @@ export class Explosions {
 
   /** The neutral station and its Stingers burst when they are destroyed. The Stingers go with the station. */
   watchStation(station: StationState | null, now: number): void {
-    const lost: StingerState[] = this.station?.stingers.filter((a) => !station?.stingers.some((b) => b.id === a.id)) ?? [];
+    const lost: FighterState[] = this.station?.stingers.filter((a) => !station?.stingers.some((b) => b.id === a.id)) ?? [];
     for (const { x, y } of lost) this.start(x, y, now, { count: 20, size: 0.6, glow: 1, colors: ['#ffffff', STATION_COLOR, '#ff8a3c', '#8f7a5c'] });
     if (this.station && !station) this.destroyBase(this.station.x, this.station.y, now, STATION_COLOR);
     this.station = station;
+  }
+
+  private drones: Drone[] = [];
+
+  watchDrones(drones: Drone[], now: number): void {
+    for (const { id, x, y, side } of this.drones) if (!drones.some((d) => d.id === id)) this.start(x, y, now, { count: 20, size: 0.6, glow: 1, colors: ['#ffffff', TEAMS[side]!.color, '#ff8a3c', '#aab7cf'] });
+    this.drones = drones;
   }
 
   /** A home base blows up, in several bursts. */

@@ -18,14 +18,18 @@ public sealed record BaseState(int Side, double X, double Y, double Radius);
 /// Winner is a team, or null after a draw. OnlySide is the team that everyone is in, if the other one is empty.</summary>
 public sealed record MatchState(int Number, MatchPhase Phase, double Left, double BaseSafeFor, bool BaseSales, int? Winner, int? OnlySide);
 
-public sealed record BaseCondition(double Health, double MaxHealth, double Shield, double MaxShield, double Healing, double ShieldComing, bool UnderAttack, bool WorkPaused, GunState Gun, double WeakFor);
+public sealed record BaseCondition(double Health, double MaxHealth, double Shield, double MaxShield, double Healing, double ShieldComing, bool UnderAttack, bool WorkPaused, GunState Gun, double WeakFor, DronesState Drones);
+
+/// <summary>Installed tells whether the team has bought the system. Waiting is how many are still to be launched, the next one in NextIn seconds. Price is for each new drone, once it is installed.</summary>
+public sealed record DronesState(bool Installed, int Waiting, double NextIn, int Most, int Price, IEnumerable<FighterState> Flying);
 
 /// <summary>Level goes from 1, and NextPrice is null for the best gun.</summary>
 public sealed record GunState(int Level, double Angle, double Range, int? NextPrice);
 
 /// <summary>The neutral space station. ArrivesIn is in seconds, and Guns has where each of them points.</summary>
-public sealed record StationState(double X, double Y, double Shield, double MaxShield, double Health, double MaxHealth, double ArrivesIn, bool Angry, IEnumerable<double> Guns, IEnumerable<StingerState> Stingers);
-public sealed record StingerState(int Id, double X, double Y, double Angle, double Health, double MaxHealth);
+public sealed record StationState(double X, double Y, double Shield, double MaxShield, double Health, double MaxHealth, double ArrivesIn, bool Angry, IEnumerable<double> Guns, IEnumerable<FighterState> Stingers);
+/// <summary>A Stinger of the station, or a drone of a base.</summary>
+public sealed record FighterState(int Id, double X, double Y, double Angle, double Health, double MaxHealth);
 
 /// <summary>StartsIn is how many seconds the waiting room is still open, or null when the game has started. Host is the ship of the player who can start it.
 /// Computers is how good the computer ships in the empty places are, or null when they stay empty. MostHelp is the most help that the difficulty allows.</summary>

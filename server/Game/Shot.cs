@@ -58,6 +58,8 @@ public sealed class Shot(Ship? owner, int side, int color, double x, double y, d
         {
             // Shots pass through teammates and their monsters, and through the ship that fired them.
             if (!target.Solid || target.Team == Side) continue;
+            // What a drone fires passes over its own base too. A base can't tell who it comes from, so it would be damaged.
+            if (Owner is null && target is HomeBase home && home.Side == Side) continue;
             // Check the whole path of this tick, because a fast shot could otherwise jump past its target.
             var along = Collisions.FirstTouch(
                 WrapMath.Delta(X, target.X, worldWidth), WrapMath.Delta(Y, target.Y, worldHeight),
@@ -92,7 +94,7 @@ public sealed class Shot(Ship? owner, int side, int color, double x, double y, d
         }
         bool Sees(ITarget target) => target.Solid && target.Team != Side && Look(target) is var (distance, off) && distance < Sight && Math.Abs(off) < Cone;
 
-        var choices = targets.Where(t => t is Ship or MonsterPart or Stinger or Rock).ToList();
+        var choices = targets.Where(t => t is Ship or MonsterPart or Fighter or Rock).ToList();
         if (_prey is null || !choices.Contains(_prey) || !Sees(_prey))
             _prey = choices.Where(Sees).OrderBy(t => t is Rock).ThenBy(t => Look(t).Distance).FirstOrDefault();
         if (_prey is null) return;
