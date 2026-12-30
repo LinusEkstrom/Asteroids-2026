@@ -15,7 +15,7 @@ import { gulperNews, isPulled, krakenNews } from '../src/monsters.ts';
 import { wearOf } from '../src/ships.ts';
 import { barsFor, relationTo } from '../src/marks.ts';
 import { whyNot } from '../src/panel.ts';
-import { ITEMS, priceOf, refusal } from '../src/shop.ts';
+import { Arrivals, ITEMS, priceOf, refusal } from '../src/shop.ts';
 import { news, workNotice } from '../src/panel.ts';
 import { isOwnerPage, problemFor } from '../src/owner.ts';
 import { compare, describeStatistics, favorite, playedFor } from '../src/statistics.ts';
@@ -593,4 +593,11 @@ test('a team can be joined while it has a free place or a computer ship', () => 
 
 test('a new game allows any help without computer ships and on easy, some on moderate and none on hard', () => {
   assert.deepEqual([0, 1, 2, 3].map(mostHelpFor), [2, 2, 1, 0]);
+});
+
+test('the shop opens by itself once for each visit to the base, when the ship has slowed down', () => {
+  const arrivals = new Arrivals();
+  const [away, fast, slow] = [[false, false], [true, false], [true, true]].map(([inBase, canShop]) => ({ inBase: inBase!, canShop: canShop! }));
+  assert.deepEqual([away!, fast!, slow!, slow!, fast!, slow!, away!, fast!, away!, slow!].map((own) => arrivals.notice(own)),
+    [false, false, true, false, false, false, false, false, false, true]);
 });

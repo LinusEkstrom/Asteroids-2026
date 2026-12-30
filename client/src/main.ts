@@ -98,14 +98,16 @@ function connect(newGame: Exclude<Choice, string> | null = null, chosen = newGam
         showNotice(own, message);
         panel.update(message.ships, own, message.wave, home);
         settingsPanel.update(message, own);
-        shop.update(own, message.match.baseSales ? home : null);
+        const settingsAreOpen = !document.querySelector<HTMLElement>('#settings')!.hidden;
+        // Not on a phone, where the shop covers most of the game and takes the place of the joystick.
+        shop.update(own, message.match.baseSales ? home : null, message.match.phase === 1 && message.room.startsIn === null && !usesTouch() && !settingsAreOpen);
         touch.update(own, home, shop.isOpen);
         document.body.classList.toggle('results', message.match.phase === 2);
         room.update(message, own, game.world);
         results.update(message.match, message.ships, own, message.wave, game.world.scoreId, message.room.computers);
         heroes.forEach((picker) => picker.show(own.hero));
         // Also for those who join later, so that they can choose a hero too.
-        if ((message.match.phase === 0 || message.match.phase === 1 && !before && own.canPickHero) && message.room.startsIn === null && (isNewMatch || before!.room.startsIn !== null) && document.querySelector<HTMLElement>('#settings')!.hidden) shop.open();
+        if ((message.match.phase === 0 || message.match.phase === 1 && !before && own.canPickHero) && message.room.startsIn === null && (isNewMatch || before!.room.startsIn !== null) && !settingsAreOpen) shop.open();
         else if (message.match.phase === 2) shop.close();
         if (before && !isNewMatch) {
           tellAbout(before.match, message.match);
@@ -340,17 +342,17 @@ listenToKeyboard((changed) => {
 }, (number) => {
   if (!game) return;
   // In the shop the number keys buy, and outside it they choose a weapon.
-  if (shop.isOpen) shop.press(String(number));
+  if (shop.takesKeys) shop.press(String(number));
   else if (number <= 5) selectWeapon(number - 1);
 }, (letter) => {
   if (!game && letter !== 'M') return;
   if (letter === 'P') panel.toggle();
   else if (letter === 'Q' || letter === 'E') {
     // In the shop they buy for the base, and just after it has closed they do nothing, so that no saved one is used by mistake.
-    if (shop.isOpen) shop.press(letter);
+    if (shop.takesKeys) shop.press(letter);
     else if (!shop.hasJustClosed) useSaved(letter === 'Q' ? 'health' : 'shield');
   }
-  else if (letter === 'R' && shop.isOpen) shop.press(letter);
+  else if (letter === 'R' && shop.takesKeys) shop.press(letter);
   else if (letter === 'R' || letter === 'F') useSkill(letter === 'F');
   else if (letter === 'M') {
     sound.change({ muted: !sound.settings.muted });
@@ -359,13 +361,14 @@ listenToKeyboard((changed) => {
   }
   else openShop();
 }, () => {
-  if (!shop.isOpen || usesLetters()) return false;
+  if (!shop.takesKeys || usesLetters()) return false;
   shop.press('W');
   return true;
 });
 
 function openShop(): void {
-  if (room.isOpen) return;
+  // B or a click on the way in is meant to open the shop, not to close it again.
+  if (room.isOpen || shop.hasJustOpenedItself) return;
   if (!shop.toggle()) panel.say('Fly to your base and stop inside it to shop');
   // They share a corner of the screen.
   if (shop.isOpen) settingsPanel.show(false);
