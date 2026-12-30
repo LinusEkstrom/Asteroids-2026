@@ -50,13 +50,13 @@ body:has(#full-screen[hidden]) #settings-button { right: 14px; }
 
 @container (max-width: 800px) { #help { font-size: 12px; } }
 #settings h2 { margin: 12px 0 8px; font-size: 13px; font-weight: 600; color: #9fb0cc; }
-#teams, #difficulty, #tracks { display: flex; gap: 8px; }
-#teams button, #difficulty button, #tracks button, #mute { flex: 1; padding: 8px 0; font-weight: 600; background: rgba(255, 255, 255, 0.05); border: 1px solid transparent; border-radius: 8px; }
-#teams button[aria-pressed='true'], #difficulty button[aria-pressed='true'], #tracks button[aria-pressed='true'], #mute[aria-pressed='true'] { border-color: currentColor; }
+#teams, #difficulty, #help-level, #tracks { display: flex; gap: 8px; }
+#teams button, #difficulty button, #help-level button, #tracks button, #mute { flex: 1; padding: 8px 0; font-weight: 600; background: rgba(255, 255, 255, 0.05); border: 1px solid transparent; border-radius: 8px; }
+#teams button[aria-pressed='true'], #difficulty button[aria-pressed='true'], #help-level button[aria-pressed='true'], #tracks button[aria-pressed='true'], #mute[aria-pressed='true'] { border-color: currentColor; }
 #panel-players li.team { margin-top: 6px; font-weight: 600; }
 #others-list button { width: 100%; margin-bottom: 6px; padding: 8px 0; color: inherit; font-weight: 600; background: rgba(255, 255, 255, 0.05); border: 1px solid transparent; border-radius: 8px; }
 #others-list button:hover { border-color: #ff8f7a; }
-#teams button:disabled, #difficulty button:disabled { opacity: 0.55; cursor: default; }
+#teams button:disabled, #difficulty button:disabled, #help-level button:disabled { opacity: 0.55; cursor: default; }
 #settings { max-height: calc(100cqh - 90px); overflow-y: auto; }
 #sound { display: grid; grid-template-columns: 60px 1fr; align-items: center; gap: 6px 10px; margin-bottom: 10px; }
 #sound input { width: 100%; margin: 0; accent-color: #6ff0c0; }
@@ -98,7 +98,7 @@ input:is([type='text'], [type='password']) { box-sizing: border-box; width: 100%
 input:is([type='text'], [type='password']):focus { outline: 2px solid #6ff0c0; outline-offset: 0; }
 #invite { display: flex; gap: 8px; }
 #invite button, #leave { padding: 8px 12px; background: rgba(255, 255, 255, 0.08); border: 0; border-radius: 8px; }
-#link-note, #teams-note, #name-note { display: block; margin-top: 6px; font-size: 12px; line-height: 1.4; color: #9fb0cc; }
+#link-note, #teams-note, #name-note, #help-note { display: block; margin-top: 6px; font-size: 12px; line-height: 1.4; color: #9fb0cc; }
 #link-note[hidden], #teams-note[hidden], #name-note[hidden] { display: none; }
 #name-note { color: #ffb3a7; }
 #leave { width: 100%; margin-top: 14px; }
@@ -453,7 +453,7 @@ body.touch #shop { right: calc(var(--side) + 122px); max-width: calc(100cqw - 2 
   #shop .heroes p { display: none; }
   #settings h2 { margin: 0; padding: 5px 0 3px; break-after: avoid; }
   #settings-parts > :not(h2) { break-inside: avoid; }
-  #settings :is(#teams, #difficulty, #tracks) button, #mute { padding: 5px 0; }
+  #settings :is(#teams, #difficulty, #help-level, #tracks) button, #mute { padding: 5px 0; }
   #settings input[type='text'] { padding: 5px 10px; }
   #settings { padding: 2px 16px 6px; font-size: 14px; }
   #sound { gap: 2px 10px; margin-bottom: 6px; }

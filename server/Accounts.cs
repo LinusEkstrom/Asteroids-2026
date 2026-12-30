@@ -10,11 +10,11 @@ public sealed record SavedNewGame(int Size, int TeamSize, int Computers, int Lis
 public sealed record SavedSound(double Music, double Effects, int Track);
 
 /// <summary>What the game remembers for a player who logs in. Null means that nothing is saved.</summary>
-public sealed record PlayerSettings(string? Name = null, int? Color = null, int? Hero = null, SavedNewGame? NewGame = null, SavedSound? Sound = null)
+public sealed record PlayerSettings(string? Name = null, int? Color = null, int? Hero = null, SavedNewGame? NewGame = null, SavedSound? Sound = null, int? Help = null)
 {
     /// <summary>These settings with what is new in others.</summary>
     public PlayerSettings With(PlayerSettings change) =>
-        new(change.Name ?? Name, change.Color ?? Color, change.Hero ?? Hero, change.NewGame ?? NewGame, change.Sound ?? Sound);
+        new(change.Name ?? Name, change.Color ?? Color, change.Hero ?? Hero, change.NewGame ?? NewGame, change.Sound ?? Sound, change.Help ?? Help);
 
     /// <summary>Leaves out whatever makes no sense, or can't be used here, such as a rude name.</summary>
     public PlayerSettings Checked()
@@ -26,7 +26,8 @@ public sealed record PlayerSettings(string? Name = null, int? Color = null, int?
             Color is >= 0 and < World.MaxShips ? Color : null,
             Hero >= 0 && Hero < HeroClass.Count ? Hero : null,
             NewGame is { Size: >= 0 and <= 2, TeamSize: >= 1 and <= World.MaxShips / 2, Computers: >= 0 and <= 3, Listed: 0 or 1 } ? NewGame : null,
-            Sound is { Track: >= 0 and < 100 } && IsPart(Sound.Music) && IsPart(Sound.Effects) ? Sound : null);
+            Sound is { Track: >= 0 and < 100 } && IsPart(Sound.Music) && IsPart(Sound.Effects) ? Sound : null,
+            Help is { } help && Enum.IsDefined((HelpLevel)help) ? Help : null);
     }
 }
 

@@ -13,13 +13,13 @@ export function savedTeam(): string | null {
   return sessionStorage.getItem(TEAM_KEY);
 }
 
-/** What you picked earlier in this browser. A color left empty means that the server chooses. */
+/** What you picked earlier in this tab, or else in this browser, so that two windows can be different. A color left empty means that the server chooses. */
 export function savedSettings(): Settings {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}');
-    return { color: saved.color ?? null };
+    const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(STORAGE_KEY) ?? '{}');
+    return { color: saved.color ?? null, help: saved.help ?? 0 };
   } catch {
-    return { color: null };
+    return { color: null, help: 0 };
   }
 }
 
@@ -72,6 +72,14 @@ export function saveTeam(team: number): void {
   sessionStorage.setItem(TEAM_KEY, String(team));
 }
 
+const HELP = ['None', 'Some', 'A lot'];
+/** For the most help that the difficulty allows. */
+const HELP_NOTES = [
+  'Hard games are the same for everyone, without help.',
+  'You pick up coins and power-ups from farther away. Easy games allow more help.',
+  'You pick up coins and power-ups from farther away. Only for you, not for the others.',
+];
+
 export const DIFFICULTIES = ['Easy', 'Moderate', 'Hard'];
 
 export interface SettingsActions {
@@ -106,13 +114,14 @@ function isLocal(url: string): boolean {
   return ['localhost', '127.0.0.1', '[::1]'].includes(new URL(url).hostname);
 }
 
-/** The panel for choosing a color, a team and computer ships. */
+/** The panel for choosing a color, a team, help and computer ships. */
 export class SettingsPanel {
   private readonly toggle = document.querySelector<HTMLButtonElement>('#settings-button')!;
   private readonly panel = document.querySelector<HTMLElement>('#settings')!;
   private readonly colors: HTMLButtonElement[];
   private readonly teams: HTMLButtonElement[];
   private readonly difficulties: HTMLButtonElement[];
+  private readonly help: HTMLButtonElement[];
   private readonly name = document.querySelector<HTMLInputElement>('#name')!;
   private readonly nameNote = document.querySelector<HTMLElement>('#name-note')!;
   private readonly link = document.querySelector<HTMLInputElement>('#link')!;
@@ -135,8 +144,9 @@ export class SettingsPanel {
     };
     const pick = (change: Partial<Settings>) => {
       const settings = { ...savedSettings(), ...change };
+      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
       localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
-      remember({ color: settings.color });
+      remember(change);
       actions.change(settings);
     };
 
@@ -147,6 +157,11 @@ export class SettingsPanel {
     this.colors = COLORS.map((color, i) => {
       const element = button('#colors', () => pick({ color: i }));
       element.style.background = color.value;
+      return element;
+    });
+    this.help = HELP.map((name, i) => {
+      const element = button('#help-level', () => pick({ help: i }));
+      element.textContent = name;
       return element;
     });
     this.teams = TEAMS.map((team, i) => {
@@ -238,7 +253,7 @@ export class SettingsPanel {
   /** Shows which color and team are yours, and what other players have. */
   update({ ships, room, match }: State, own: ShipState): void {
     const isPlaying = match.phase === 1; // The server refuses a change of team then.
-    const state = JSON.stringify([own.color, own.side, ships.map((s) => [s.id, s.name, s.color, s.side, s.computer]), room.teamSize, room.computers, room.host, isPlaying]);
+    const state = JSON.stringify([own.color, own.help, own.side, ships.map((s) => [s.id, s.name, s.color, s.side, s.computer]), room.teamSize, room.computers, room.mostHelp, room.host, isPlaying]);
     if (state === this.shown) return;
     this.shown = state;
 
@@ -250,6 +265,11 @@ export class SettingsPanel {
       button.setAttribute('aria-label', label);
       button.setAttribute('aria-pressed', String(i === own.color));
     });
+    this.help.forEach((button, i) => {
+      button.setAttribute('aria-pressed', String(i === own.help));
+      button.disabled = i > room.mostHelp;
+    });
+    document.querySelector<HTMLElement>('#help-note')!.textContent = HELP_NOTES[room.mostHelp]!;
     this.teams.forEach((button, i) => {
       const players = ships.filter((s) => s.side === i && !s.computer).length;
       button.textContent = `${TEAMS[i]!.name} (${players} of ${room.teamSize})`;

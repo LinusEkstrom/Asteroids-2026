@@ -474,21 +474,21 @@ function store(saved: Record<string, string> = {}) {
 }
 
 test('an account gets what the browser remembers, and keeps what it already has', () => {
-  const local = store({ 'asteroids.name': 'Ann', 'asteroids.settings': '{"color":3}', 'asteroids.sound': '{"music":0.2,"effects":1,"track":1,"muted":true}', 'asteroids.newGame': 'nonsense' });
-  const browser = readBrowser(local, store({ 'asteroids.name': 'Bo', 'asteroids.hero': '0' }));
-  assert.deepEqual(browser, { name: 'Bo', hero: 0, color: 3, newGame: {}, sound: { music: 0.2, effects: 1, track: 1 } });
+  const local = store({ 'asteroids.name': 'Ann', 'asteroids.settings': '{"color":5}', 'asteroids.sound': '{"music":0.2,"effects":1,"track":1,"muted":true}', 'asteroids.newGame': 'nonsense' });
+  const browser = readBrowser(local, store({ 'asteroids.name': 'Bo', 'asteroids.hero': '0', 'asteroids.settings': '{"color":3,"help":2}' }));
+  assert.deepEqual(browser, { name: 'Bo', hero: 0, color: 3, help: 2, newGame: {}, sound: { music: 0.2, effects: 1, track: 1 } });
   assert.deepEqual(missingFrom({ name: 'Cia', color: 0, hero: null, newGame: null, sound: null }, { name: 'Bo', color: 3, hero: 0 }), { hero: 0 });
   assert.deepEqual(readBrowser(store(), store()), {});
 });
 
 test('the settings of an account replace those in the browser, but not whether the sound is off', () => {
   const local = store({ 'asteroids.name': 'Ann', 'asteroids.sound': '{"music":0.2,"muted":true}' });
-  const tab = store({ 'asteroids.name': 'Bo', 'asteroids.hero': '1' });
+  const tab = store({ 'asteroids.name': 'Bo', 'asteroids.hero': '1', 'asteroids.settings': '{"color":6,"help":1}' });
   const account = { name: 'Cia', color: 0, hero: 4, newGame: null, sound: { music: 1, effects: 0.5, track: 0 } };
   writeBrowser(account, local, tab, false);
   assert.equal(readBrowser(local, tab).name, 'Bo'); // Another window keeps its own.
   writeBrowser(account, local, tab, true);
-  assert.deepEqual(readBrowser(local, tab), { name: 'Cia', hero: 4, color: 0, sound: { music: 1, effects: 0.5, track: 0 } });
+  assert.deepEqual(readBrowser(local, tab), { name: 'Cia', hero: 4, color: 0, help: 1, sound: { music: 1, effects: 0.5, track: 0 } });
   assert.equal(JSON.parse(local.getItem('asteroids.sound')!).muted, true);
   assert.equal(local.getItem('asteroids.newGame'), null);
 });

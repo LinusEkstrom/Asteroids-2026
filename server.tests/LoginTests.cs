@@ -260,9 +260,9 @@ public sealed class LoginTests : IAsyncLifetime
     [Fact]
     public void Nonsense_and_rude_names_are_left_out()
     {
-        var good = new PlayerSettings("Ann", 7, 4, new(2, 4, 3, 1), new(0, 1, 0));
+        var good = new PlayerSettings("Ann", 7, 4, new(2, 4, 3, 1), new(0, 1, 0), 2);
         Assert.Equal(good, good.Checked());
-        Assert.Equal(new PlayerSettings(), new PlayerSettings("fuck", World.MaxShips, HeroClass.Count, new(3, 1, 0, 0), new(double.NaN, 1, 0)).Checked());
+        Assert.Equal(new PlayerSettings(), new PlayerSettings("fuck", World.MaxShips, HeroClass.Count, new(3, 1, 0, 0), new(double.NaN, 1, 0), 3).Checked());
         Assert.Equal(new PlayerSettings("A b"), new PlayerSettings(" A \n b ", -1, -1, new(0, 0, 0, 0), new(0, 2, 0)).Checked());
         Assert.Equal(good with { Color = 1 }, good.With(new(Color: 1)));
     }
