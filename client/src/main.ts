@@ -1,6 +1,7 @@
 import { gulperNews, GULPER, isPulled, krakenNews } from './monsters.ts';
 import { HeroPicker, savedHero, whyNoSkill } from './heroes.ts';
 import { StateBuffer } from './interpolation.ts';
+import { JoinScreen } from './join.ts';
 import { listenToKeyboard, usesLetters } from './keyboard.ts';
 import { Panel, SAVED_KINDS, type SavedKind, whyNot } from './panel.ts';
 import { OwnShip } from './own-ship.ts';
@@ -13,7 +14,7 @@ import { Shop } from './shop.ts';
 import { Sound } from './sound.ts';
 import { addFullScreenButton } from './full-screen.ts';
 import { fitScreen } from './screen.ts';
-import { forgetTeam, savedName, savedSettings, savedTeam, saveName, SettingsPanel } from './settings.ts';
+import { forgetTeam, hasJoined, savedName, savedSettings, savedTeam, saveJoined, saveName, saveTeam, SettingsPanel, tabKey } from './settings.ts';
 import { type Choice, StartScreen } from './start.ts';
 import { TouchControls } from './touch.ts';
 import { noticeTouch, usesTouch } from './touch-mode.ts';
@@ -35,9 +36,11 @@ const codeInAddress = () => new URLSearchParams(location.search).get('game');
 const HOST_KEY = 'asteroids.host';
 
 /** Joins the game in the address, makes a new one, or finds one that waits for players.
- * @param chosen Whether the player comes from the start screen, rather than by a link. */
-function connect(newGame: Exclude<Choice, string> | null = null, chosen = newGame !== null): void {
-  const wanted = new URLSearchParams({ name: savedName() });
+ * @param chosen Whether the player comes from the start screen, rather than by a link.
+ * @param fresh Whether the player has just picked a team, so that no other will do. */
+function connect(newGame: Exclude<Choice, string> | null = null, chosen = newGame !== null, fresh = false): void {
+  const wanted = new URLSearchParams({ name: savedName(), tab: tabKey() });
+  if (fresh) wanted.set('fresh', '1');
   if (newGame) for (const [key, value] of Object.entries(newGame)) wanted.set(key, String(value));
   else {
     wanted.set('game', codeInAddress()!);
@@ -60,6 +63,7 @@ function connect(newGame: Exclude<Choice, string> | null = null, chosen = newGam
       // From now on the address is the link to this game, so reloading the page comes back to it.
       if (codeInAddress() !== message.code) history.pushState(null, '', `?game=${message.code}`);
       if (message.hostKey) sessionStorage.setItem(HOST_KEY, `${message.code}:${message.hostKey}`);
+      saveJoined(message.code);
       document.body.classList.add('playing');
       settingsPanel.showGame(message);
       shop.setPrices(message.prices);
@@ -123,7 +127,12 @@ function connect(newGame: Exclude<Choice, string> | null = null, chosen = newGam
     if (event.reason === 'name' && !chosen) {
       // The start screen doesn't show games that need a link, so join without the old name instead of losing the link.
       saveName('');
-      connect();
+      connect(null, false, fresh);
+      return;
+    }
+    if (event.reason === 'team') {
+      status.textContent = '';
+      join.open(codeInAddress()!, 'That team is full now. Pick the other one, or wait for a place.');
       return;
     }
     const refusal = REFUSALS[event.reason];
@@ -134,7 +143,7 @@ function connect(newGame: Exclude<Choice, string> | null = null, chosen = newGam
       return;
     }
     status.textContent = 'Lost the server. Trying again…';
-    setTimeout(() => connect(), 1500);
+    setTimeout(() => connect(null, false, fresh && !wasPlaying), 1500);
   };
 }
 
@@ -146,12 +155,14 @@ const REFUSALS: Record<string, string> = {
   guessing: 'Too many links that lead nowhere. Wait a minute and try again.',
   idle: 'You did nothing for 5 minutes, so you left the game. Reload the page to go back.',
   removed: 'The first player has removed you from that game.',
+  moved: 'You opened this game in another window, and play there now.',
   fast: 'You were disconnected because your browser sent too much.',
   nonsense: 'You were disconnected because your browser sent something strange.',
 };
 
 function showStart(message = ''): void {
   status.textContent = '';
+  saveJoined(null);
   start.show(message);
 }
 
@@ -261,7 +272,26 @@ const start = new StartScreen((choice) => {
   forgetTeam();
   if (typeof choice !== 'string') return connect(choice);
   history.pushState(null, '', `?game=${choice}`);
-  connect(null, true);
+  look(true);
+});
+
+/** Shows who is in the game in the address before joining it, unless it still waits for players. */
+function look(chosen: boolean): void {
+  cameByLink = !chosen;
+  status.textContent = '';
+  join.open(codeInAddress()!);
+}
+let cameByLink = false;
+const join = new JoinScreen({
+  wait: () => connect(null, !cameByLink),
+  join: (team) => {
+    saveTeam(team);
+    connect(null, !cameByLink, true);
+  },
+  leave: (refusal) => {
+    history.replaceState(null, '', location.pathname);
+    showStart(refusal === null ? '' : REFUSALS[refusal]);
+  },
 });
 const settingsPanel = new SettingsPanel({
   change: sendSettings,
@@ -341,7 +371,7 @@ addFullScreenButton();
 
 function frame(now: number): void {
   fitScreen();
-  if (start.isOpen) start.draw(canvas, now);
+  if (start.isOpen || join.isOpen) start.draw(canvas, now);
   if (game?.state) game.renderer.draw(game.ownShip.at(now), game.id, now, game.state);
   requestAnimationFrame(frame);
 }
@@ -349,6 +379,10 @@ function frame(now: number): void {
 // The back button leaves the game, and forward returns to it.
 addEventListener('popstate', () => location.reload());
 
-if (codeInAddress()) connect();
+// A page that closes says goodbye, so that a computer takes over the ship at once.
+addEventListener('pagehide', () => socket?.close());
+
+if (codeInAddress() && hasJoined(codeInAddress()!)) connect();
+else if (codeInAddress()) look(false);
 else showStart();
 requestAnimationFrame(frame);

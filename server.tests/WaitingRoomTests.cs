@@ -191,4 +191,54 @@ public class WaitingRoomTests
         var (second, _) = _lobby.FindOrCreate(Two, "Cleo")!.Value;
         Assert.NotSame(first, second);
     }
+
+    [Fact]
+    public void Before_joining_you_see_who_is_in_each_team()
+    {
+        var (game, _) = _lobby.Create(Two, "Ann")!.Value;
+        Run(10.1);
+        var (about, ships) = game.Detail();
+        Assert.Null(about.StartsIn);
+        Assert.Equal(["Ann", "", "", ""], ships.OrderBy(s => s.Computer).Select(s => s.Name));
+        Assert.Equal(2, ships.Count(s => s.Side == 1 && s.Computer));
+    }
+
+    [Fact]
+    public void Whoever_has_just_picked_a_team_never_ends_up_in_the_other_one()
+    {
+        var (game, _) = _lobby.Create(Two, "Ann")!.Value;
+        Run(10.1);
+        Assert.Equal(0, game.Join(0, "Bo", fresh: true)!.Ship.Side);
+        Assert.Null(game.Join(0, "Cleo", fresh: true));
+        Assert.Equal(1, game.Join(1, "Cleo", fresh: true)!.Ship.Side);
+        Assert.Equal(1, game.Join(0, "Dan")!.Ship.Side); // Anyone else gets a place wherever there is one.
+    }
+
+    [Fact]
+    public async Task A_tab_that_comes_back_before_its_old_connection_has_ended_gets_the_same_ship()
+    {
+        var (game, ann) = _lobby.Create(Two, "Ann", tab: "tab of Ann")!.Value;
+        var bo = game.Join(null, "Bo", tab: "tab of Bo")!;
+        Run(10.1);
+        bo.Ship.Score = 70;
+        var back = game.Join(null, "Bo", tab: "tab of Bo")!;
+        Assert.Same(bo.Ship, back.Ship);
+        Assert.Equal("moved", await bo.Removed.Task);
+        game.Leave(bo); // The old connection ends at last, and that changes nothing.
+        Run(0.1);
+        Assert.Equal(("Ann +1 / Bo +1", 70), (Teams(ann), back.Ship.Score));
+    }
+
+    [Fact]
+    public void A_tab_that_picks_the_other_team_leaves_its_old_ship_to_a_computer()
+    {
+        var (game, ann) = _lobby.Create(Two, "Ann")!.Value;
+        var bo = game.Join(1, "Bo", tab: "tab of Bo")!;
+        Run(10.1);
+        bo.Ship.Coins = 300;
+        game.Join(0, "Bo", tab: "tab of Bo", fresh: true);
+        Run(0.1);
+        Assert.Equal("Ann Bo +0 / +2", Teams(ann));
+        Assert.Equal((1, 300), (bo.Ship.Side, bo.Ship.Coins));
+    }
 }

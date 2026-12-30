@@ -34,6 +34,32 @@ export function saveName(name: string): void {
   localStorage.setItem(NAME_KEY, name);
 }
 
+const TAB_KEY = 'asteroids.tab';
+
+/** A secret that names this tab, so that the server knows when it comes back after its connection broke. */
+export function tabKey(): string {
+  let key = sessionStorage.getItem(TAB_KEY);
+  if (!key) {
+    // randomUUID doesn't work on pages from another computer without https.
+    key = [...crypto.getRandomValues(new Uint8Array(16))].map((n) => n.toString(16).padStart(2, '0')).join('');
+    sessionStorage.setItem(TAB_KEY, key);
+  }
+  return key;
+}
+
+const JOINED_KEY = 'asteroids.joined';
+
+/** Whether this tab is in the game already, so that reloading the page goes straight back. */
+export function hasJoined(code: string): boolean {
+  return sessionStorage.getItem(JOINED_KEY) === code.toUpperCase();
+}
+
+/** @param code Null after leaving. */
+export function saveJoined(code: string | null): void {
+  if (code) sessionStorage.setItem(JOINED_KEY, code);
+  else sessionStorage.removeItem(JOINED_KEY);
+}
+
 /** Lets the server choose the team again, for another game. */
 export function forgetTeam(): void {
   sessionStorage.removeItem(TEAM_KEY);
