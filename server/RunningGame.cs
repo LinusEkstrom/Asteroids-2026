@@ -319,7 +319,7 @@ public sealed class RunningGame
 
     private static StateMessage Describe(long tick, World world, RoomState room) => new(tick, world.Wave, Math.Round(world.NextWaveIn, 1),
         new MatchState(world.MatchNumber, world.Phase, Math.Round(world.PhaseLeft, 1), Math.Round(world.BaseSafeFor, 1), world.BaseSales, world.Winner, world.OnlySide), Describe(world.Station),
-        [.. world.Bases.Select(b => new BaseCondition(Math.Round(b.Health, 1), HomeBase.MaxHealth, Math.Round(b.Shield, 1), HomeBase.FirstShield, HomeBase.MaxShield, Math.Round(b.Healing), Math.Round(b.ShieldComing), b.UnderAttack, b.WorkPaused,
+        [.. world.Bases.Select(b => new BaseCondition(Math.Round(b.Health, 1), HomeBase.MaxHealth, Math.Round(b.Shield, 1), HomeBase.MaxShield, Math.Round(b.Healing), Math.Round(b.ShieldComing), b.UnderAttack, b.WorkPaused,
             new GunState(b.Gun.Level, Math.Round(b.Gun.Angle, 3), b.Gun.Class.Range, b.Gun.NextPrice), Math.Round(b.WeakFor, 1)))],
         room,
         [.. world.Ships.Select(s => new ShipState(s.Id, s.Name, s.Color, s.Level, Math.Round(s.X, 2), Math.Round(s.Y, 2), Math.Round(s.Angle, 4),
