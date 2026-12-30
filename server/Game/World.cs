@@ -3,7 +3,7 @@ namespace Asteroids.Server.Game;
 /// <summary>The game rules. Knows nothing about networking and is not thread-safe; GameHost does the locking.</summary>
 /// <param name="random">Decides where rocks appear. Leave it out for a predictable world without rocks.</param>
 /// <param name="rules">Leave it out to play without matches, where the game never ends and bases can't be damaged.</param>
-public sealed class World(double width, double height, Random? random = null, MatchRules? rules = null)
+public sealed partial class World(double width, double height, Random? random = null, MatchRules? rules = null)
 {
     public const int MaxShips = 8;
     public const double WaveDelay = 3.0; // seconds until the next wave when all rocks are gone
@@ -73,8 +73,9 @@ public sealed class World(double width, double height, Random? random = null, Ma
         _pickups.Clear();
         _holes.Clear();
         _monsters.Clear();
+        ForgetStation();
         (Wave, _untilWave) = (0, WaveDelay);
-        (_untilRay, _krakens) = (0, 0);
+        (_untilRay, _krakens, _gulperCame) = (0, 0, false);
         foreach (var home in Bases) home.Reset();
         foreach (var ship in _ships) ship.Reset(rules.StartCoins);
         foreach (var ship in _ships) PlaceInBase(ship);
@@ -391,6 +392,7 @@ public sealed class World(double width, double height, Random? random = null, Ma
         if (!rock.Alive) return;
         ITarget? hit = _ships.Find(s => s.Side != thrower.Side && s.Solid && Room(s, rock.X, rock.Y) < rock.Radius);
         hit ??= _monsters.Where(m => m.Alive).SelectMany(m => m.Parts).FirstOrDefault(p => p.Team != thrower.Side && Room(p, rock.X, rock.Y) < rock.Radius);
+        hit ??= StationTargets.FirstOrDefault(t => Room(t, rock.X, rock.Y) < rock.Radius);
         if (hit is null) return;
         Crashed(hit, rock, HeroClass.ThrowSpeed);
         hit.TakeDamage(rock.ThrownDamage, thrower);
@@ -580,7 +582,11 @@ public sealed class World(double width, double height, Random? random = null, Ma
             else foreach (var ship in _ships) Crashed(ship, rock, Collisions.Bounce(ship, rock, Width, Height));
         }
 
-        if (random is not null && Phase == MatchPhase.Playing && Players > 0) MoveMonsters(random, seconds);
+        if (random is not null && Phase == MatchPhase.Playing && Players > 0)
+        {
+            MoveMonsters(random, seconds);
+            StepStation(random, seconds);
+        }
         MoveShots(seconds);
         foreach (var ship in _ships)
         {
@@ -741,6 +747,7 @@ public sealed class World(double width, double height, Random? random = null, Ma
             _rocks.Clear();
             _pickups.Clear();
             _monsters.Clear();
+            ForgetStation();
             Wave = 0;
             _untilWave = WaveDelay;
             return;
@@ -815,6 +822,7 @@ public sealed class World(double width, double height, Random? random = null, Ma
             MonsterKind.Moth => new GlowMoth(_nextMonsterId++, WrapMath.Wrap(x, Width), y, random.NextDouble() * 2 * Math.PI, Difficulty),
             MonsterKind.Ray => new CoinRay(_nextMonsterId++, x, y, random.NextDouble() * 2 * Math.PI, Difficulty),
             MonsterKind.Kraken => new StarKraken(_nextMonsterId++, x, y, Difficulty),
+            MonsterKind.Gulper => new GravityGulper(_nextMonsterId++, x, y, Difficulty),
             _ => new Worm(_nextMonsterId++, x, y, random.NextDouble() * 2 * Math.PI, Difficulty),
         };
         _monsters.Add(monster);
@@ -838,6 +846,13 @@ public sealed class World(double width, double height, Random? random = null, Ma
             AddMonster(MonsterKind.Ray, x, y, random);
         }
 
+        if (!_gulperCame && _phaseTime >= rules.Gulper - GravityGulper.Sleeps)
+        {
+            _gulperCame = true;
+            // In the corner of the world, equally far from both bases and never where the Star Kraken is.
+            AddMonster(MonsterKind.Gulper, 0, 0, random);
+        }
+
         var due = _krakens switch { 0 => rules.Kraken, 1 => rules.KrakenAgain, _ => double.MaxValue } - StarKraken.Sleeps;
         if (_phaseTime < due) return;
         _krakens++;
@@ -848,6 +863,7 @@ public sealed class World(double width, double height, Random? random = null, Ma
     }
     private double _untilRay;
     private int _krakens;
+    private bool _gulperCame;
 
     /// <summary>The whole team is rewarded for the Star Kraken, and hits the other base twice as hard for a while.</summary>
     private void RewardTeam(int side)
@@ -869,7 +885,7 @@ public sealed class World(double width, double height, Random? random = null, Ma
                 Teach(killer, reward.Experience);
                 if (monster is StarKraken) RewardTeam(killer.Side);
             }
-            if (monster is StarKraken)
+            if (monster is StarKraken or GravityGulper)
             {
                 Burst(monster, reward);
                 continue;
@@ -889,10 +905,11 @@ public sealed class World(double width, double height, Random? random = null, Ma
         // Two rings that spread out: power-ups inside, and coins around them.
         void Burst(Monster from, MonsterReward reward)
         {
-            var loot = Pickup.Loot(reward.Loot, random).ToList();
+            var loot = Pickup.Loot(reward.Loot, random).Concat(from is GravityGulper gulper ? gulper.Kept : []).ToList();
             for (var i = 0; i < loot.Count; i++) Fling(loot[i].Kind, loot[i].Value, from, 2 * Math.PI * i / loot.Count, 60);
-            var coins = reward.Coins / 10;
-            for (var i = 0; i < coins; i++) Fling(PickupKind.Coin, 10, from, 2 * Math.PI * (i + 0.5) / coins, 130);
+            var worth = reward.Coins > 250 ? 25 : 10; // Not too many, when it has swallowed a lot.
+            var coins = reward.Coins / worth;
+            for (var i = 0; i < coins; i++) Fling(PickupKind.Coin, worth, from, 2 * Math.PI * (i + 0.5) / coins, 130);
         }
 
         void Fling(PickupKind kind, int value, Monster from, double angle, double away) =>
@@ -929,7 +946,7 @@ public sealed class World(double width, double height, Random? random = null, Ma
         return best;
     }
 
-    private ITarget[] Targets() => [.. _ships, .. _rocks, .. _monsters.SelectMany(m => m.Parts)];
+    private ITarget[] Targets() => [.. _ships, .. _rocks, .. _monsters.SelectMany(m => m.Parts), .. StationTargets];
 
     internal double Room(ITarget target, double x, double y)
     {

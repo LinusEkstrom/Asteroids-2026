@@ -1,4 +1,4 @@
-import type { MonsterState, ShipState, State } from './protocol.ts';
+import type { MonsterState, ShipState, State, StationState } from './protocol.ts';
 import { delta } from './wrap.ts';
 
 /** One file for each thing that is heard, with a gain that evens out how loud they are. CREDITS.md says where they come from. */
@@ -61,12 +61,15 @@ export function listen(before: State, now: State, ownId: number, world: { width:
   for (const monster of now.monsters) if (!before.monsters.some((m) => m.id === monster.id)) heard.push(monster.kind === 1 ? { name: 'computerJoins', rate: 1.8, ...at(monster) } : monster.kind === 2 ? { name: 'coin', rate: 0.5, ...at(monster) } : { name: 'clusterBomb', rate: 0.6, ...at(monster) });
   for (const monster of before.monsters) {
     const left = now.monsters.find((m) => m.id === monster.id);
-    if (!left) heard.push({ name: monster.kind === 3 ? 'baseExplode' : 'shipExplode', rate: monster.kind === 1 ? 1.8 : 0.75, volume: monster.kind === 1 ? 0.5 : 1, ...at(monster) });
+    if (!left) heard.push({ name: monster.kind >= 3 ? 'baseExplode' : 'shipExplode', rate: monster.kind === 1 ? 1.8 : 0.75, volume: monster.kind === 1 ? 0.5 : 1, ...at(monster) });
     else if (left.health < monster.health) heard.push({ name: 'hit', rate: 0.7, ...at(left) });
+    // The Gravity Gulper swallows something.
+    if (left && left.kind === 4 && left.size > monster.size) heard.push({ name: 'shieldDown', rate: 0.45, ...at(left) });
     // An arm of the Star Kraken that strikes.
     const down = (m: MonsterState) => m.strikes.filter((s) => s.age >= 0.9).length;
     if (left && down(left) > down(monster)) heard.push({ name: 'clusterBomb', rate: 0.85, ...at(left) });
   }
+  heard.push(...listenToStation(before.station, now.station).map((h) => ({ ...h, ...at(now.station ?? before.station!) })));
   if (now.wave > before.wave) heard.push({ name: 'wave' });
 
   // The harder the crash, the louder and deeper it sounds.
@@ -86,6 +89,17 @@ export function listen(before: State, now: State, ownId: number, world: { width:
     else if (ship !== own && last.level === ship.level && ship.health < last.health && !crashed(ship)) heard.push({ name: 'hit', rate: 1.3, ...at(ship) });
   }
   if (ownBefore) heard.push(...listenToOwn(ownBefore, own).filter((h) => h.name !== 'hit' || !crashed(own)));
+  return heard;
+}
+
+function listenToStation(before: StationState | null, now: StationState | null): Heard[] {
+  if (!now) return before ? [{ name: 'baseExplode' }] : [];
+  if (!before) return [{ name: 'clusterBomb', rate: 0.6 }];
+  const heard: Heard[] = [];
+  if (before.stingers.some((a) => !now.stingers.some((b) => b.id === a.id))) heard.push({ name: 'shipExplode', rate: 1.6, volume: 0.6 });
+  if (now.stingers.length > before.stingers.length) heard.push({ name: 'computerJoins', rate: 1.4 });
+  if (now.shield < before.shield) heard.push(now.shield === 0 ? { name: 'shieldDown', rate: 0.6 } : { name: 'shieldHit', rate: 0.7 });
+  else if (now.health < before.health) heard.push({ name: 'hit', rate: 0.6 });
   return heard;
 }
 

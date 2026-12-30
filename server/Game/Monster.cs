@@ -1,6 +1,6 @@
 namespace Asteroids.Server.Game;
 
-public enum MonsterKind { Worm, Moth, Ray, Kraken }
+public enum MonsterKind { Worm, Moth, Ray, Kraken, Gulper }
 
 /// <summary>What everyone can earn by destroying a monster.</summary>
 public sealed record MonsterReward(int Experience, int Score, int Coins, params IReadOnlyList<DropLevel> Loot);
@@ -48,6 +48,8 @@ public abstract class Monster(int id, double x, double y, double health)
     public virtual IReadOnlyList<Strike> Strikes => [];
     /// <summary>Seconds until it wakes up. Nothing can hurt it before that.</summary>
     public virtual double WakesIn => 0;
+    /// <summary>How far away it pulls things in, or 0.</summary>
+    public virtual double PullReach => 0;
     protected virtual bool RemembersAttacker => false;
     private Ship? _lastAttacker;
 
@@ -101,6 +103,13 @@ public abstract class Monster(int id, double x, double y, double health)
         if ((FrozenFor = Math.Max(0, FrozenFor - seconds)) > 0) return;
         // With a friend it does its best, whatever the difficulty is.
         Move(world, MonsterSkill.Of(Friend is null ? world.Difficulty : Difficulty.Hard), seconds, random);
+    }
+
+    /// <summary>Something else moves it, with all its parts.</summary>
+    public void Drag(World world, double x, double y)
+    {
+        (X, Y) = (WrapMath.Wrap(X + x, world.Width), WrapMath.Wrap(Y + y, world.Height));
+        foreach (var part in Parts) (part.X, part.Y) = (WrapMath.Wrap(part.X + x, world.Width), WrapMath.Wrap(part.Y + y, world.Height));
     }
 
     protected void Heal(double amount) => Health = Math.Min(MaxHealth, Health + amount);
@@ -186,7 +195,7 @@ public sealed class MonsterPart(Monster monster, double radius) : ITarget
     public Monster Monster { get; } = monster;
     public double X { get; set; } = monster.X;
     public double Y { get; set; } = monster.Y;
-    public double Radius { get; } = radius;
+    public double Radius { get; set; } = radius;
     public bool Solid => Monster is { Alive: true, WakesIn: <= 0 };
     public int? Team => Monster.Friend?.Side;
     public void TakeDamage(double amount, Ship? by = null) => Monster.TakeDamage(amount, by);

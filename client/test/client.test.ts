@@ -7,7 +7,7 @@ import { StateBuffer } from '../src/interpolation.ts';
 import { fly, type Flight } from '../src/flight.ts';
 import { OwnShip } from '../src/own-ship.ts';
 import { damageOf } from '../src/base.ts';
-import { krakenNews } from '../src/monsters.ts';
+import { gulperNews, isPulled, krakenNews } from '../src/monsters.ts';
 import { wearOf } from '../src/ships.ts';
 import { barsFor, relationTo } from '../src/marks.ts';
 import { whyNot } from '../src/panel.ts';
@@ -18,8 +18,9 @@ import { placeOf } from '../src/scores.ts';
 import { describeGame, readChoice } from '../src/start.ts';
 import { nameOf } from '../src/ships.ts';
 import { clock, noteFor } from '../src/render.ts';
-import type { ShipState, State } from '../src/protocol.ts';
+import type { MonsterState, ShipState, State } from '../src/protocol.ts';
 import { placesOf } from '../src/room.ts';
+import { stationNews } from '../src/station.ts';
 import { outcome } from '../src/results.ts';
 import { listen } from '../src/sound.ts';
 import { stickAt } from '../src/touch.ts';
@@ -375,9 +376,47 @@ test('the kraken is announced, and both teams hear who beat it', () => {
   assert.match(krakenNews(state([kraken(0)]), state([], [0, 90]), 1)!, /^The other team/);
 });
 
+test('the gulper is announced, and its end only when it was beaten in the match', () => {
+  const state = (monsters: object[], phase = 1) => ({ monsters, match: { phase } }) as unknown as State;
+  const gulper = (wakesIn: number) => ({ kind: 4, wakesIn });
+  assert.match(gulperNews(state([]), state([gulper(30)]))!, /wakes in 30/);
+  assert.match(gulperNews(state([gulper(0.05)]), state([gulper(0)]))!, /awake/);
+  assert.match(gulperNews(state([gulper(0)]), state([]))!, /beaten/);
+  assert.equal(gulperNews(state([gulper(0)]), state([], 2)), null);
+});
+
+test('a ship is warned inside the pull, also across the edge of the world, but not in its base', () => {
+  const world = { width: 3200, height: 1800 };
+  const gulper = { kind: 4, x: 0, y: 0, wakesIn: 0, reach: 480, frozen: false } as MonsterState;
+  const ship = { x: 3000, y: 1700, health: 100, inBase: false, ghost: false, protectedFor: 0 };
+  assert.equal(isPulled(ship, [gulper], world), true);
+  assert.equal(isPulled({ ...ship, x: 2700 }, [gulper], world), false);
+  assert.equal(isPulled({ ...ship, inBase: true }, [gulper], world), false);
+  assert.equal(isPulled(ship, [{ ...gulper, wakesIn: 3 }], world), false);
+});
+
 test('a base burns more below 75, 50 and 25 percent, and not when it has healed', () => {
   const fires = (health: number) => damageOf({ health, maxHealth: 3000 }).fires;
   assert.deepEqual([3000, 2250, 2249, 1500, 1499, 750, 749, 1].map(fires), [0, 0, 1, 1, 3, 3, 6, 6]);
+});
+
+test('the station is announced, and its end only when it was destroyed in the match', () => {
+  const state = (station: object | null, phase = 1) => ({ station, match: { phase } }) as unknown as State;
+  assert.match(stationNews(state(null), state({ arrivesIn: 30, shield: 900 }))!, /arrives in 30/);
+  assert.match(stationNews(state({ arrivesIn: 0.05, shield: 900 }), state({ arrivesIn: 0, shield: 900 }))!, /is here/);
+  assert.match(stationNews(state({ arrivesIn: 0, shield: 5 }), state({ arrivesIn: 0, shield: 0 }))!, /shield .* is down/);
+  assert.equal(stationNews(state({ arrivesIn: 0, shield: 0 }), state({ arrivesIn: 0, shield: 60 })), null);
+  assert.match(stationNews(state({ arrivesIn: 0, shield: 0 }), state(null))!, /destroyed/);
+  assert.equal(stationNews(state({ arrivesIn: 0, shield: 0 }), state(null, 0)), null);
+});
+
+test('Stingers glide between two states, also across the edge of the world', () => {
+  const buffer = new StateBuffer({ width: 3200, height: 1800, tickRate: 60 });
+  const state = (tick: number, x: number) => ({ tick, bases: [], ships: [], shots: [], beams: [], rocks: [], pickups: [], monsters: [], station: { x: 1600, y: 0, guns: [0], stingers: [{ id: 1, x, y: 1790, angle: 0 }] } }) as unknown as State;
+  buffer.add(state(60, 3190), 1000);
+  buffer.add(state(63, 10), 1050);
+  const drawn = buffer.at(1100).station!.stingers[0]!;
+  close(drawn.x, 0);
 });
 
 test('only the address with ?owner shows the buttons that delete scores', () => {

@@ -121,7 +121,7 @@ public sealed class HomeBase(int side, double x, double y) : ITarget
     public double KeepOut(Ship ship, double worldWidth, double worldHeight)
     {
         if (!ship.Alive || ship.Side == Side) return 0;
-        if (PushOut(ship.X, ship.Y, ship.VelocityX, ship.VelocityY, ship.Radius, worldWidth, worldHeight) is not { } moved) return 0;
+        if (PushOut(this, Size, ship.X, ship.Y, ship.VelocityX, ship.VelocityY, ship.Radius, worldWidth, worldHeight) is not { } moved) return 0;
         (ship.X, ship.Y, ship.VelocityX, ship.VelocityY, var speed) = moved;
         return speed;
     }
@@ -137,23 +137,23 @@ public sealed class HomeBase(int side, double x, double y) : ITarget
     /// <summary>Returns how fast the rock hit the base, or 0.</summary>
     public double KeepOut(Rock rock, double worldWidth, double worldHeight)
     {
-        if (PushOut(rock.X, rock.Y, rock.VelocityX, rock.VelocityY, rock.Radius, worldWidth, worldHeight) is not { } moved) return 0;
+        if (PushOut(this, Size, rock.X, rock.Y, rock.VelocityX, rock.VelocityY, rock.Radius, worldWidth, worldHeight) is not { } moved) return 0;
         (rock.X, rock.Y, rock.VelocityX, rock.VelocityY, var speed) = moved;
         return speed;
     }
 
-    /// <summary>Where something should be instead, how it moves on and how fast it hit, or null if it isn't touching the base.</summary>
-    private (double X, double Y, double VelocityX, double VelocityY, double Speed)? PushOut(
-        double x, double y, double velocityX, double velocityY, double radius, double worldWidth, double worldHeight)
+    /// <summary>Where something should be instead, how it moves on and how fast it hit, or null if it isn't touching the base or station in the middle.</summary>
+    internal static (double X, double Y, double VelocityX, double VelocityY, double Speed)? PushOut(
+        ITarget middle, double size, double x, double y, double velocityX, double velocityY, double radius, double worldWidth, double worldHeight)
     {
-        var (dx, dy) = (WrapMath.Delta(X, x, worldWidth), WrapMath.Delta(Y, y, worldHeight));
+        var (dx, dy) = (WrapMath.Delta(middle.X, x, worldWidth), WrapMath.Delta(middle.Y, y, worldHeight));
         var distance = Math.Sqrt(dx * dx + dy * dy);
-        if (distance >= Size + radius) return null;
+        if (distance >= size + radius) return null;
 
         var (nx, ny) = distance > 0 ? (dx / distance, dy / distance) : (1.0, 0.0);
         var inwards = -(velocityX * nx + velocityY * ny);
         var push = inwards > 0 ? inwards * (1 + Bounciness) : 0;
-        return (WrapMath.Wrap(X + nx * (Size + radius), worldWidth), WrapMath.Wrap(Y + ny * (Size + radius), worldHeight),
+        return (WrapMath.Wrap(middle.X + nx * (size + radius), worldWidth), WrapMath.Wrap(middle.Y + ny * (size + radius), worldHeight),
             velocityX + push * nx, velocityY + push * ny, Math.Max(0, inwards));
     }
 }

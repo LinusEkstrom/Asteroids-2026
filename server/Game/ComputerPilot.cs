@@ -136,6 +136,7 @@ public sealed class ComputerPilot(Ship ship, Random random)
 
     private ShipInput Decide(World world, PilotSkill skill)
     {
+        if (!Ship.InBase && FleePull(world) is { } flee) return flee;
         // Waits until it is in good shape, but not for the last bit. Leaving gives back the rest of the coins.
         if (Ship.Repairing > 0 && Ship.InBase && Ship.Health < Ship.MaxHealth * GoodShape) return new ShipInput(false, false, false, Brake: true);
         if (WantsToShop(world, skill))
@@ -148,26 +149,28 @@ public sealed class ComputerPilot(Ship ship, Random random)
         var opponent = world.Ships.Where(s => s.Side != Ship.Side && s.Alive && !s.InBase).MinBy(s => Distance(world, s.X, s.Y));
         // A defender looks for rocks near its own base, where it is good at them.
         var guards = Ship.Hero == Hero.Bulk ? world.Bases[Ship.Side] : null;
-        var rock = world.Rocks.Where(r => r.Alive).MinBy(r => Distance(world, r.X, r.Y) + (guards is null ? 0 : world.Room(r, guards.X, guards.Y)));
+        var rock = world.Rocks.Where(r => r.Alive && !IsPulled(world, r.X, r.Y)).MinBy(r => Distance(world, r.X, r.Y) + (guards is null ? 0 : world.Room(r, guards.X, guards.Y)));
         var opponentAway = opponent is null ? double.MaxValue : Distance(world, opponent.X, opponent.Y);
         var threatened = opponentAway < Threat;
         ITarget? target = threatened || opponentAway < skill.Sight && _wantsShip || rock is null ? opponent : rock;
 
         // A monster this close can't be ignored, and is worth hunting.
-        // Easy ones are no match for the Star Kraken alone, so they only help when somebody has hurt it badly.
-        var monster = world.Monsters.Where(m => m is { Alive: true, WakesIn: <= 0 } && m.Friend?.Side != Ship.Side && (m is not StarKraken || skill.Weapons || m.Health < m.MaxHealth * 0.7)).MinBy(m => Distance(world, m.X, m.Y));
-        if (!threatened && monster is not null && Distance(world, monster.X, monster.Y) < (monster is StarKraken ? KrakenSight : Ship.Hero == Hero.Wilma ? HunterSight : Threat))
+        // Easy ones are no match for the Star Kraken or the Gravity Gulper alone, so they only help when somebody has hurt it badly.
+        var monster = world.Monsters.Where(m => m is { Alive: true, WakesIn: <= 0 } && m.Friend?.Side != Ship.Side && (m is not (StarKraken or GravityGulper) || skill.Weapons || m.Health < m.MaxHealth * 0.7)).MinBy(m => Distance(world, m.X, m.Y));
+        if (!threatened && monster is not null && Distance(world, monster.X, monster.Y) < (monster is StarKraken ? KrakenSight : monster is GravityGulper ? GulperSight : Ship.Hero == Hero.Wilma ? HunterSight : Threat))
             target = monster.Parts.MinBy(p => Distance(world, p.X, p.Y));
 
+        if (!threatened && target is not MonsterPart && StationTarget(world, skill) is { } hostile) target = hostile;
+
         var enemyBase = world.Bases[1 - Ship.Side];
-        if (target is not MonsterPart && _raids && enemyBase.Vulnerable && !threatened) target = enemyBase;
+        if (target is not (MonsterPart or Station or Stinger) && Raids(world) && !threatened) target = enemyBase;
 
         if (Dodge(world, target) is { } dodge) return dodge;
         if (!Ship.InBase && DodgeStrike(world, skill) is { } aside) return aside;
 
         // The better it is, the longer the way that is worth it.
         double Sight(Pickup p) => threatened ? 150 : 420 + 200 * (int)p.Level;
-        var pickup = world.Pickups.Where(p => p.Age < Pickup.Lifetime - 3 && p.IsUsefulTo(Ship) && Distance(world, p.X, p.Y) < Sight(p)).MinBy(p => Distance(world, p.X, p.Y) / Sight(p));
+        var pickup = world.Pickups.Where(p => p.Age < Pickup.Lifetime - 3 && p.IsUsefulTo(Ship) && Distance(world, p.X, p.Y) < Sight(p) && !IsPulled(world, p.X, p.Y)).MinBy(p => Distance(world, p.X, p.Y) / Sight(p));
         if (pickup is not null)
             return FlyTowards(world, pickup.X, pickup.Y, Math.Min(skill.Speed, 60 + Distance(world, pickup.X, pickup.Y)));
 
@@ -183,9 +186,38 @@ public sealed class ComputerPilot(Ship ship, Random random)
         return target is null ? new ShipInput(false, false, false, Brake: true) : Attack(world, skill, target);
     }
 
+    /// <summary>A Stinger that is after it, or the station itself when it is near and the ship is in good shape. Easy ones, and those on their way to the other base, leave the station alone.</summary>
+    private ITarget? StationTarget(World world, PilotSkill skill)
+    {
+        if (world.Station is not { Solid: true } station) return null;
+        if (station.IsAngryAt(Ship) && station.Stingers.Where(s => Distance(world, s.X, s.Y) < StingerSight).MinBy(s => Distance(world, s.X, s.Y)) is { } stinger) return stinger;
+        if (!skill.Weapons || Raids(world) || Ship.Health < Ship.MaxHealth * GoodShape || Distance(world, station.X, station.Y) > StationSight) return null;
+        // It is too strong for one alone, until its shield is gone.
+        return station.Shield <= 0 || world.Ships.Any(s => s != Ship && s.Side == Ship.Side && s.Solid && world.Room(s, station.X, station.Y) < StationSight) ? station : null;
+    }
+
+    private bool Raids(World world) => _raids && world.Bases[1 - Ship.Side].Vulnerable;
+
+    private const double StingerSight = 300;
+    private const double StationSight = 700;
     private const double KrakenSight = 800;
+    private const double GulperSight = 1000;
+    private const double OutsidePull = 110;       // Room to stop in, when it hunts the Gravity Gulper.
     private const double GoodShape = 0.75;
     private const double HunterSight = 900;
+
+    private static IEnumerable<Monster> Pulling(World world) => world.Monsters.Where(m => m is { Alive: true, WakesIn: <= 0, PullReach: > 0 });
+
+    private static bool IsPulled(World world, double x, double y) => Pulling(world).Any(m => world.Room(m.Parts[0], x, y) + m.Parts[0].Radius < m.PullReach);
+
+    /// <summary>Straight away from the Gravity Gulper with full thrust, when it pulls.</summary>
+    private ShipInput? FleePull(World world)
+    {
+        if (Pulling(world).FirstOrDefault(m => Distance(world, m.X, m.Y) < m.PullReach + 20) is not { } monster) return null;
+        var (dx, dy) = Towards(world, monster.X, monster.Y);
+        var off = TurnTo(Math.Atan2(-dy, -dx));
+        return new ShipInput(off < -0.04, off > 0.04, Thrust: Math.Abs(off) < 1.0, Brake: Math.Abs(off) >= 1.0);
+    }
 
     /// <summary>Moves aside when an arm of the Star Kraken is about to strike. Easy ones notice late.</summary>
     private ShipInput? DodgeStrike(World world, PilotSkill skill)
@@ -220,15 +252,18 @@ public sealed class ComputerPilot(Ship ship, Random random)
             Ship s => (s.VelocityX, s.VelocityY),
             Rock r => (r.VelocityX, r.VelocityY),
             MonsterPart p => (p.Monster.VelocityX, p.Monster.VelocityY),
+            Stinger s => (s.VelocityX, s.VelocityY),
             _ => (0.0, 0.0),
         };
         var relativeX = velocityX - Ship.VelocityX;
         var relativeY = velocityY - Ship.VelocityY;
         var off = TurnTo(Math.Atan2(dy + relativeY * flight, dx + relativeX * flight) + _aimError);
 
-        var reach = weapon.Shot is null ? weapon.BeamLength : 620;
+        // Its size counts too, because everyone shoots at it from as far away as possible.
+        var gulper = (target as MonsterPart)?.Monster as GravityGulper;
+        var reach = (weapon.Shot is null ? weapon.BeamLength : gulper is null ? 620 : 700) + (gulper is null ? 0 : target.Radius);
         var closing = distance > 0 ? -(relativeX * dx + relativeY * dy) / distance : 0;
-        var close = distance < (target is MonsterPart { Monster: StarKraken } ? StarKraken.Reach : KeepDistance) + (target is HomeBase ? HomeBase.Size : target.Radius);
+        var close = distance < (gulper is not null ? gulper.PullReach + OutsidePull - target.Radius : target is MonsterPart { Monster: StarKraken } ? StarKraken.Reach : KeepDistance) + (target is HomeBase ? HomeBase.Size : target.Radius);
         return new ShipInput(off < -0.04, off > 0.04,
             Thrust: Math.Abs(off) < 0.4 && (Ship.InBase || !close && closing < skill.Speed),
             Brake: !Ship.InBase && close && closing > 20,
@@ -286,6 +321,8 @@ public sealed class ComputerPilot(Ship ship, Random random)
             if (other != Ship && other.Solid && (other != target || Distance(world, other.X, other.Y) < TooClose)) Check(other.X, other.Y, other.VelocityX, other.VelocityY, other.Radius);
         foreach (var home in world.Bases)
             if (home.Side != Ship.Side && (home != target || Distance(world, home.X, home.Y) < HomeBase.Size + 100)) Check(home.X, home.Y, 0, 0, HomeBase.Size);
+
+        if (world.Station is { Solid: true } station && (station != target || Distance(world, station.X, station.Y) < station.Radius + 100)) Check(station.X, station.Y, 0, 0, station.Radius);
 
         if (away is not { } direction) return null;
         var off = TurnTo(Math.Atan2(direction.Y, direction.X));

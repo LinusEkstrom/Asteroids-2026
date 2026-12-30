@@ -1,6 +1,7 @@
 import { fly, type Flight } from './flight.ts';
 import type { Scene, StateBuffer } from './interpolation.ts';
 import type { Input, ShipState, State } from './protocol.ts';
+import { HULL, SHIELD_RADIUS } from './station.ts';
 import { delta, wrap } from './wrap.ts';
 
 const TICK = 1 / 60; // seconds
@@ -115,7 +116,10 @@ export class OwnShip {
     const sent = (moment: number) => now + (moment - time);
     let ship: Flight = { ...own, solid: own.protectedFor <= 0 && !own.ghost };
     let input = NOTHING;
-    const around = { ...this.world, rocks: state.rocks, opening: state.match.phase === 0 };
+    const { station } = state;
+    // Ships bounce off the neutral station just like off the base of another team.
+    const bases = station && station.arrivesIn <= 0 ? [...this.world.bases, { side: -1, x: station.x, y: station.y, radius: station.shield > 0 ? SHIELD_RADIUS : HULL }] : this.world.bases;
+    const around = { ...this.world, bases, rocks: state.rocks, opening: state.match.phase === 0 };
     const total = Math.min(time - from, 2 * MOST_MS) / 1000;
     for (let done = 0; done < total; done += TICK) {
       const step = Math.min(TICK, total - done);
