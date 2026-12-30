@@ -27,11 +27,10 @@ public static class Shop
         if (!ship.CanShop || !Enum.IsDefined(item)) return false;
 
         if (item == ShopItem.ShipUpgrade && (ship.UpgradePrice is null || ship.Upgrading > 0)) return false;
-        if (item == ShopItem.Shield && ship.Shield >= Ship.MaxShield) return false;
+        if (item is ShopItem.Shield or ShopItem.StarterShield && ship.Shield + ship.ShieldComing >= Ship.MaxShield - 1e-9) return false;
         if (item == ShopItem.Repair && (ship.Health >= ship.MaxHealth || ship.Repairing > 0)) return false;
 
         if (item is ShopItem.StarterHeavy or ShopItem.StarterLaser or ShopItem.StarterShield && !ship.CanBuyStarters) return false;
-        if (item == ShopItem.StarterShield && ship.Shield >= Ship.MaxShield) return false;
         if (item == ShopItem.BaseShield && home is not { HasRoomForShield: true }) return false;
         if (item == ShopItem.BaseHealing && home is not { Healing: <= 0, Health: < HomeBase.MaxHealth }) return false;
 
@@ -53,14 +52,14 @@ public static class Shop
             case ShopItem.ShortLaser: ship.AddAmmunition(Weapon.ShortLaser); break;
             case ShopItem.LongLaser: ship.AddAmmunition(Weapon.LongLaser); break;
             case ShopItem.ClusterBomb: ship.AddAmmunition(Weapon.ClusterBomb); break;
-            case ShopItem.Shield: ship.AddShield(ShieldSold); break;
+            case ShopItem.Shield: ship.LoadShield(ShieldSold, price); break;
             case ShopItem.Repair: ship.StartRepair(price); break;
             case ShopItem.BaseShield: home!.StartShield(); break;
             case ShopItem.BaseHealing: home!.StartHealing(); break;
             case ShopItem.BaseGun: home!.Gun.Upgrade(); break;
             case ShopItem.StarterHeavy: ship.AddAmmunition(Weapon.Heavy, StarterHeavyShots); break;
             case ShopItem.StarterLaser: ship.AddAmmunition(Weapon.ShortLaser, StarterLaserBeams); break;
-            case ShopItem.StarterShield: ship.AddShield(StarterShield); break;
+            case ShopItem.StarterShield: ship.LoadShield(StarterShield, price); break;
             case ShopItem.ShipUpgrade: ship.StartUpgrade(price); break;
         }
         return true;

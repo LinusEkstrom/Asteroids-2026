@@ -41,7 +41,7 @@ public sealed record StateMessage(long Tick, int Wave, double NextWaveIn, MatchS
 public sealed record ShipState(int Id, string Name, int Color, int Level, double X, double Y, double Angle, bool Thrust, bool Brake,
     double Health, double MaxHealth, double Shield, double RespawnIn, double ProtectedFor,
     int Score, int Coins, Weapon Weapon, IReadOnlyList<int> Ammunition,
-    int Side, bool InBase, bool CanShop, int? UpgradePrice, double Upgrading, bool Computer,
+    int Side, bool InBase, bool CanShop, int? UpgradePrice, double Upgrading, double ShieldComing, bool Computer,
     double Damage, int Kills, int Deaths, bool CanBuyStarters, bool Ready, IReadOnlyList<int> SavedHealth, IReadOnlyList<int> SavedShield,
     Hero Hero, double SkillReadyIn, bool Dashing, bool CanPickHero, int Experience, int HeroLevel, double BigReadyIn, bool Ghost, bool Umbrella, double Repairing, bool Slow,
     double Vx, double Vy, double TopSpeed, double DashFor, HelpLevel Help);

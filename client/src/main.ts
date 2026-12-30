@@ -4,7 +4,7 @@ import { HeroPicker, savedHero, whyNoSkill } from './heroes.ts';
 import { StateBuffer } from './interpolation.ts';
 import { JoinScreen } from './join.ts';
 import { listenToKeyboard, usesLetters } from './keyboard.ts';
-import { Panel, SAVED_KINDS, type SavedKind, whyNot, upgradeNotice } from './panel.ts';
+import { Panel, SAVED_KINDS, type SavedKind, whyNot, workNotice } from './panel.ts';
 import { OwnShip } from './own-ship.ts';
 import type { Input, MatchState, NameRefused, Pong, Settings, ShipState, State, Welcome } from './protocol.ts';
 import { clock, Renderer } from './render.ts';
@@ -207,7 +207,7 @@ function tellAboutMonsters(before: State, now: State): void {
 
 function showNotice(own: ShipState, { match, room, monsters }: State): void {
   if (match.phase === 2 || room.startsIn !== null) notice.textContent = '';
-  else if (own.upgrading > 0 && own.inBase) notice.textContent = upgradeNotice(own);
+  else if (own.inBase && workNotice(own)) notice.textContent = workNotice(own);
   else if (match.phase === 0) notice.textContent = shop.isOpen ? '' : `${usesTouch() ? 'Tap Shop' : 'Press B'} to buy something before the match starts`;
   else if (own.health <= 0) notice.textContent = `Your ship was destroyed. Back in your base in ${Math.max(1, Math.ceil(own.respawnIn))}…`;
   else if (own.canShop) notice.textContent = shop.isOpen ? '' : `Safe in your base. ${usesTouch() ? 'Tap Shop to buy' : 'Press B or click it to shop'}`;

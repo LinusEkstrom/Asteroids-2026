@@ -34,6 +34,7 @@ const MAX_SHIELD = 100;
 const HEALTH_PER_COIN = 4;
 /** As in server/Game/Ship.cs. */
 const REPAIR_PER_SECOND = 10;
+export const SHIELD_PER_SECOND = 10;
 const UPGRADE_SECONDS = 5;
 
 /** Coins that something costs now. You pay for the health that a repair gives back, or for as much as you can afford. */
@@ -57,7 +58,7 @@ export function refusal(item: number, own: ShipState, price: number, home: BaseC
   }
   if (name === 'Upgrade ship' && own.upgrading > 0) return `Ready in ${Math.ceil(own.upgrading)} s`;
   if (name === 'Upgrade ship' && own.upgradePrice === null) return 'Best ship';
-  if ((name === 'Shield' || name === 'Small shield') && own.shield >= MAX_SHIELD) return 'Full';
+  if ((name === 'Shield' || name === 'Small shield') && own.shield + own.shieldComing >= MAX_SHIELD) return own.shieldComing > 0 ? `Ready in ${Math.ceil(own.shieldComing / SHIELD_PER_SECOND)} s` : 'Full';
   if (name === 'Repair' && own.repairing > 0) return `Ready in ${Math.ceil(own.repairing / REPAIR_PER_SECOND)} s`;
   if (name === 'Repair' && own.health >= own.maxHealth) return 'Not damaged';
   return own.coins < price ? 'Too few coins' : null;
@@ -169,7 +170,7 @@ export class Shop {
 
   private show(): void {
     const own = this.own!;
-    const content = JSON.stringify([own.coins, own.color, own.hero, own.shield, own.health, own.repairing, own.level, own.upgrading, own.canShop, own.canBuyStarters, own.canPickHero, usesLetters(), this.home && [this.home.shield + this.home.shieldComing >= this.home.maxShield, this.home.health < this.home.maxHealth, this.home.healing > 0, this.home.gun.level]]);
+    const content = JSON.stringify([own.coins, own.color, own.hero, own.shield, own.shieldComing, own.health, own.repairing, own.level, own.upgrading, own.canShop, own.canBuyStarters, own.canPickHero, usesLetters(), this.home && [this.home.shield + this.home.shieldComing >= this.home.maxShield, this.home.health < this.home.maxHealth, this.home.healing > 0, this.home.gun.level]]);
     if (content === this.shown) return;
     this.shown = content;
     this.coins.textContent = own.canShop ? String(own.coins) : 'Slow down to buy';
@@ -205,9 +206,10 @@ export class Shop {
       const { name } = ITEMS[i]!;
       const tooDear = no === 'Too few coins';
       button.disabled = !own.canShop || no !== null;
-      // The bar behind a repair or an upgrade shows how far it has come.
+      // The bar behind a repair, an upgrade or a shield shows how far it has come.
       const done = name === 'Repair' && own.repairing > 0 ? own.health / (own.health + own.repairing)
-        : name === 'Upgrade ship' && own.upgrading > 0 ? 1 - own.upgrading / UPGRADE_SECONDS : null;
+        : name === 'Upgrade ship' && own.upgrading > 0 ? 1 - own.upgrading / UPGRADE_SECONDS
+        : name === 'Shield' && own.shieldComing > 0 ? own.shield / (own.shield + own.shieldComing) : null;
       button.classList.toggle('working', done !== null);
       button.style.setProperty('--done', `${100 * (done ?? 0)}%`);
       button.classList.toggle('flying', name === 'Upgrade ship' && own.upgradePrice === null);
