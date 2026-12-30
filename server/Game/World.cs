@@ -27,7 +27,6 @@ public sealed partial class World(double width, double height, Random? random = 
 
     public double Width { get; } = width;
     public double Height { get; } = height;
-    public long Tick { get; private set; }
     public IReadOnlyList<Ship> Ships => _ships;
     public IReadOnlyList<Shot> Shots => _shots;
     public IReadOnlyList<Beam> Beams => _beams;
@@ -520,7 +519,6 @@ public sealed partial class World(double width, double height, Random? random = 
 
     public void Step(double seconds)
     {
-        Tick++;
         ForgetCrashes(seconds);
         if (rules is not null && Players > 0) StepMatch(rules, seconds);
         if (Phase == MatchPhase.Results)

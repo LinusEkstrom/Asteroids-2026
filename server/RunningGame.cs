@@ -42,6 +42,7 @@ public sealed class RunningGame
     private readonly GameOptions _options;
     private double _emptyFor;
     private double _untilStart;
+    /// <summary>The clock that pages go by. It also runs in the waiting room, where the world stands still, or movement would stutter when the match starts.</summary>
     private long _ticks;
 
     /// <param name="code">Names the game in links.</param>
@@ -64,6 +65,8 @@ public sealed class RunningGame
     public string HostKey { get; } = Guid.NewGuid().ToString("N");
     /// <summary>Names the game in the high scores. Everyone can see those, and the code would let them in.</summary>
     public string ScoreId { get; } = Guid.NewGuid().ToString("N")[..8];
+    /// <summary>For tests.</summary>
+    internal IReadOnlyList<HomeBase> Bases => _world.Bases;
     private readonly HashSet<string> _removed = [];
 
     /// <summary>Whether the first player has removed someone with this address.</summary>
@@ -85,7 +88,7 @@ public sealed class RunningGame
             var player = new Player(ship, visitor ?? Visitor.Here);
             var isHost = hostKey == HostKey;
             player.Outbox.Writer.TryWrite(Json.Write(new WelcomeMessage(ship.Id, _world.Width, _world.Height, TickRate,
-                [.. _world.Bases.Select(b => new BaseState(b.Side, b.X, b.Y, b.Radius))], Shop.Prices, Code, _options.Size, _address, ScoreId, isHost ? HostKey : null)));
+                [.. _world.Bases.Select(b => new BaseState(b.Side, b.X, b.Y, HomeBase.Size))], Shop.Prices, Code, _options.Size, _address, ScoreId, isHost ? HostKey : null)));
             _players.Insert(isHost ? 0 : _players.Count, player);
             _emptyFor = 0;
             if (_players.Count == Places) _untilStart = 0; // Nobody else can come.
@@ -235,7 +238,7 @@ public sealed class RunningGame
             }
             if (++_ticks % TicksPerState != 0) return;
 
-            var state = Json.Write(Describe(_world, new(IsWaiting ? Math.Round(_untilStart, 1) : null, _players[0].Ship.Id, _world.TeamSize, _world.FillsPlaces ? _world.Difficulty : null)));
+            var state = Json.Write(Describe(_ticks, _world, new(IsWaiting ? Math.Round(_untilStart, 1) : null, _players[0].Ship.Id, _world.TeamSize, _world.FillsPlaces ? _world.Difficulty : null)));
             foreach (var player in _players) player.Outbox.Writer.TryWrite(state);
         }
     }
@@ -244,7 +247,7 @@ public sealed class RunningGame
         Math.Round(station.Shield, 1), station.MaxShield, Math.Round(station.Health, 1), station.MaxHealth, Math.Round(station.ArrivesIn, 1), station.Angry, station.GunAngles.Select(a => Math.Round(a, 3)),
         station.Stingers.Select(s => new StingerState(s.Id, Math.Round(s.X, 1), Math.Round(s.Y, 1), Math.Round(s.Angle, 3), Math.Round(s.Health, 1), Stinger.FullHealth)));
 
-    private static StateMessage Describe(World world, RoomState room) => new(world.Tick, world.Wave, Math.Round(world.NextWaveIn, 1),
+    private static StateMessage Describe(long tick, World world, RoomState room) => new(tick, world.Wave, Math.Round(world.NextWaveIn, 1),
         new MatchState(world.MatchNumber, world.Phase, Math.Round(world.PhaseLeft, 1), Math.Round(world.BaseSafeFor, 1), world.BaseSales, world.Winner, world.OnlySide), Describe(world.Station),
         [.. world.Bases.Select(b => new BaseCondition(Math.Round(b.Health, 1), HomeBase.MaxHealth, Math.Round(b.Shield, 1), HomeBase.FirstShield, HomeBase.MaxShield, Math.Round(b.Healing), Math.Round(b.ShieldComing), b.UnderAttack, b.WorkPaused,
             new GunState(b.Gun.Level, Math.Round(b.Gun.Angle, 3), b.Gun.Class.Range, b.Gun.NextPrice), Math.Round(b.WeakFor, 1)))],

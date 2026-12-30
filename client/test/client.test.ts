@@ -104,6 +104,15 @@ test('our own ship answers the keys as fast from far away as at home', () => {
   }
 });
 
+test('movement is smooth again right after the server has paused', () => {
+  const buffer = new StateBuffer({ width: 3200, height: 1800, tickRate: 60 });
+  const state = (tick: number) => ({ tick, bases: [], ships: [{ id: 1, health: 100, side: 0, x: tick, y: 0, angle: 0 }], shots: [], beams: [], pickups: [], monsters: [], rocks: [] }) as unknown as State;
+  for (let i = 0; i < 20; i++) buffer.add(state(60 + i * 3), 1000 + i * 50);
+  // The server stood still for two seconds.
+  for (let i = 20; i < 24; i++) buffer.add(state(60 + i * 3), 3000 + i * 50);
+  close(buffer.at(4160).ships[0]!.x - buffer.at(4150).ships[0]!.x, 0.6);
+});
+
 test('the gun of a base is drawn as late as its shots, and turns the short way', () => {
   const buffer = new StateBuffer({ width: 3200, height: 1800, tickRate: 60 });
   const state = (tick: number, angle: number) => ({ tick, bases: [{ gun: { angle } }], ships: [], shots: [], beams: [], pickups: [], monsters: [], rocks: [] }) as unknown as State;
