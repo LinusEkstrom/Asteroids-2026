@@ -1,31 +1,32 @@
-# For running the game on Fly.io. See "Running it on Fly.io" in README.md.
-# Choose a name for "app" when you create it: the address becomes https://NAME.fly.dev
+# fly.toml app configuration file generated for asteroids2026 on 2026-12-30T09:15:37Z
+#
+# See https://docs.fly.io/reference/configuration for information about how to use this file.
+#
 
-primary_region = "fra"
+app = 'asteroids2026'
+primary_region = 'fra'
 
+[build]
 [env]
-  # Fly's proxy puts the address of the visitor here. Without it, everyone would count as one visitor.
-  VisitorHeader = "Fly-Client-IP"
+  VisitorHeader = 'Fly-Client-IP'
+
+[[mounts]]
+  source = 'asteroids_data'
+  destination = '/data'
+  initial_size = '1gb'
 
 [http_service]
   internal_port = 3000
   force_https = true
-  # Sleeps when nobody is connected, and wakes up when somebody opens the page.
-  auto_stop_machines = "stop"
+  auto_stop_machines = 'stop'
   auto_start_machines = true
   min_machines_running = 0
 
   [http_service.concurrency]
-    type = "connections"
-    soft_limit = 120
+    type = 'connections'
     hard_limit = 200
-
-# Keeps the high scores. It also keeps Fly at one machine: games are in memory, so two machines would hide them from each other.
-[mounts]
-  source = "asteroids_data"
-  destination = "/data"
-  initial_size = "1gb"
+    soft_limit = 120
 
 [[vm]]
-  size = "shared-cpu-1x"
-  memory = "512mb"
+  size = 'shared-cpu-1x'
+  memory = '512mb'
