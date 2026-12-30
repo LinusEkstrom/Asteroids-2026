@@ -1,7 +1,7 @@
 namespace Asteroids.Server.Game;
 
 /// <summary>What a home base sells.</summary>
-public enum ShopItem { Heavy, ShortLaser, LongLaser, ClusterBomb, Repair, Shield, Fighter, Cruiser, BaseHealing, BaseShield, StarterHeavy, StarterLaser, StarterShield, BaseGun }
+public enum ShopItem { Heavy, ShortLaser, LongLaser, ClusterBomb, Repair, Shield, ShipUpgrade, BaseHealing, BaseShield, StarterHeavy, StarterLaser, StarterShield, BaseGun }
 
 public static class Shop
 {
@@ -13,8 +13,8 @@ public static class Shop
     /// <summary>What one coin repairs. It takes a while, and what isn't used is paid back.</summary>
     public const double HealthPerCoin = 4;
 
-    /// <summary>In coins, in the order of ShopItem. A repair costs at least this, and more the worse the damage. A gun costs more for each step, see GunClass.</summary>
-    public static readonly IReadOnlyList<int> Prices = [30, 50, 100, 80, 1, 40, 150, 400, 75, 60, 10, 10, 15, 100];
+    /// <summary>In coins, in the order of ShopItem. A repair costs at least this, and more the worse the damage. A gun costs more for each step, see GunClass, and so does a ship, see ShipClass.</summary>
+    public static readonly IReadOnlyList<int> Prices = [30, 50, 100, 80, 1, 40, 150, 75, 60, 10, 10, 15, 100];
 
     public const int StarterHeavyShots = 10;
     public const int StarterLaserBeams = 3;
@@ -26,8 +26,7 @@ public static class Shop
     {
         if (!ship.CanShop || !Enum.IsDefined(item)) return false;
 
-        // A ship that you own is yours to change back to for free. The Scout is everyone's first ship.
-        if (item is ShopItem.Fighter or ShopItem.Cruiser && ship.Owns(LevelOf(item))) return false;
+        if (item == ShopItem.ShipUpgrade && (ship.UpgradePrice is null || ship.Upgrading > 0)) return false;
         if (item == ShopItem.Shield && ship.Shield >= Ship.MaxShield) return false;
         if (item == ShopItem.Repair && (ship.Health >= ship.MaxHealth || ship.Repairing > 0)) return false;
 
@@ -38,7 +37,12 @@ public static class Shop
 
         if (item == ShopItem.BaseGun && home?.Gun.NextPrice is null) return false;
 
-        var price = item == ShopItem.BaseGun ? home!.Gun.NextPrice!.Value : Prices[(int)item];
+        var price = item switch
+        {
+            ShopItem.BaseGun => home!.Gun.NextPrice!.Value,
+            ShopItem.ShipUpgrade => ship.UpgradePrice!.Value,
+            _ => Prices[(int)item],
+        };
         if (ship.Coins < price) return false;
         // Too few coins for a full repair still repair something.
         if (item == ShopItem.Repair) price = Math.Min(ship.Coins, (int)Math.Ceiling((ship.MaxHealth - ship.Health) / HealthPerCoin));
@@ -57,22 +61,8 @@ public static class Shop
             case ShopItem.StarterHeavy: ship.AddAmmunition(Weapon.Heavy, StarterHeavyShots); break;
             case ShopItem.StarterLaser: ship.AddAmmunition(Weapon.ShortLaser, StarterLaserBeams); break;
             case ShopItem.StarterShield: ship.AddShield(StarterShield); break;
-            case ShopItem.Fighter or ShopItem.Cruiser:
-                ship.AddShip(LevelOf(item));
-                ship.SetLevel(LevelOf(item));
-                ship.Repair(); // A new ship has nothing wrong with it.
-                break;
+            case ShopItem.ShipUpgrade: ship.StartUpgrade(price); break;
         }
         return true;
     }
-
-    /// <summary>Changes to a ship that the player already owns.</summary>
-    public static bool TrySwitch(Ship ship, int level)
-    {
-        if (!ship.CanShop || !ship.Owns(level)) return false;
-        ship.SetLevel(level);
-        return true;
-    }
-
-    private static int LevelOf(ShopItem item) => item == ShopItem.Fighter ? 1 : 2;
 }

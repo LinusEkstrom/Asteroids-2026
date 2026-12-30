@@ -1,7 +1,7 @@
 import { BIG_SKILL_LEVEL, HEROES, LEVEL_NEEDS, pauseOf, portrait } from './heroes.ts';
 import { percent } from './base.ts';
 import type { BaseCondition, ShipState } from './protocol.ts';
-import { COLORS, nameOf } from './ships.ts';
+import { COLORS, DESIGNS, nameOf } from './ships.ts';
 import { markIcon, relationTo } from './marks.ts';
 import { GUNS } from './shop.ts';
 import { TEAMS } from './teams.ts';
@@ -30,6 +30,11 @@ export function whyNot(kind: SavedKind, own: ShipState): string | null {
 const SAVED = 'asteroids.panel';
 const NEWS_MS = 2500;
 
+/** Shown while the ship is upgraded, with the seconds left. */
+export function upgradeNotice({ upgrading }: Pick<ShipState, 'upgrading'>): string | null {
+  return upgrading > 0 ? `Upgrading ship… ${Math.ceil(upgrading)}` : null;
+}
+
 /** What to tell a player who just collected something, or null. */
 export function news(before: ShipState, now: ShipState): string | null {
   if (before.health <= 0 || now.health <= 0) return null;
@@ -43,6 +48,8 @@ export function news(before: ShipState, now: ShipState): string | null {
   }
   if (now.shield > before.shield) return `+${Math.round(now.shield - before.shield)} shield`;
   const coins = now.coins - before.coins;
+  if (now.level > before.level) return `Your ship is now a ${DESIGNS[now.level]!.name}`;
+  if (before.upgrading > 0 && now.upgrading === 0 && !now.inBase) return `Left before the upgrade was done. ${coins} coins back`;
   if (before.repairing > 0 && now.repairing === 0) return now.inBase ? 'Repairs are done' : `Left before the repair was done. ${coins} ${coins === 1 ? 'coin' : 'coins'} back`;
   if (coins > 0) return coins === 1 ? '+1 coin' : `+${coins} coins`;
   if (before.repairing === 0 && now.repairing === 0 && now.maxHealth === before.maxHealth && now.health > before.health) return `+${Math.round(now.health - before.health)} health`;

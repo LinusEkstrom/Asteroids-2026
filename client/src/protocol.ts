@@ -77,8 +77,10 @@ export interface ShipState {
   side: number;
   /** Safe in its own base, and slow enough there to buy things. */
   inBase: boolean; canShop: boolean;
-  /** Levels of the ships it can change to in the base. */
-  owned: number[];
+  /** Coins for the next kind of ship, or null when this is the best one. */
+  upgradePrice: number | null;
+  /** Seconds until the upgrade is done, while it stays in the base. */
+  upgrading: number;
   computer: boolean;
   /** To the other team and its base in this match. */
   damage: number; kills: number; deaths: number;

@@ -161,20 +161,61 @@ public class HomeBaseTests
     }
 
     [Fact]
-    public void A_bought_ship_is_kept_after_being_destroyed_and_changing_between_your_ships_is_free()
+    public void Ships_are_upgraded_one_step_at_a_time_and_kept_after_being_destroyed()
     {
         _home.Coins = 400;
-        Assert.False(Shop.TrySwitch(_home, 2));
-        Assert.True(Shop.TryBuy(_home, ShopItem.Cruiser));
+        Assert.True(Shop.TryBuy(_home, ShopItem.ShipUpgrade));
+        Assert.False(Shop.TryBuy(_home, ShopItem.ShipUpgrade)); // One at a time.
+        Run(4.9);
+        Assert.Equal((0, 250), (_home.Level, _home.Coins));
+        Run(0.2);
+        Assert.Equal((1, 150, 0), (_home.Level, _home.Health, _home.Upgrading));
+
+        Assert.True(Shop.TryBuy(_home, ShopItem.ShipUpgrade));
+        Run(5.1);
         Assert.Equal((2, 200, 0), (_home.Level, _home.Health, _home.Coins));
-        Assert.True(Shop.TrySwitch(_home, 0));
-        Assert.True(Shop.TrySwitch(_home, 2));
-        Assert.False(Shop.TrySwitch(_home, 1));
+        _home.Coins = 1000;
+        Assert.False(Shop.TryBuy(_home, ShopItem.ShipUpgrade)); // Nothing is better.
 
         _home.TakeDamage(1000);
         Run(4);
         Assert.True(_home.Alive);
         Assert.Equal(2, _home.Level);
+    }
+
+    [Fact]
+    public void An_upgrade_and_a_repair_go_on_at_the_same_time()
+    {
+        _home.Coins = 170;
+        _home.TakeDamage(80);
+        Assert.True(Shop.TryBuy(_home, ShopItem.Repair));
+        Assert.True(Shop.TryBuy(_home, ShopItem.ShipUpgrade));
+        Run(5.1);
+        Assert.Equal(1, _home.Level);
+        Assert.Equal(121, _home.Health, 1); // 20 left, 51 repaired and 50 new.
+        Run(3);
+        Assert.Equal((150, 0, 0), (_home.Health, _home.Repairing, _home.Coins));
+    }
+
+    [Fact]
+    public void An_upgrade_does_not_repair_and_leaving_early_gives_the_coins_back()
+    {
+        _home.Coins = 150;
+        _home.TakeDamage(80);
+        Assert.True(Shop.TryBuy(_home, ShopItem.ShipUpgrade));
+        Run(3);
+        var (x, y) = (_home.X, _home.Y);
+        (_home.X, _home.Y) = (1600, 100);
+        Run(0.1);
+        Assert.Equal((0, 150, 0), (_home.Level, _home.Coins, _home.Upgrading));
+
+        (_home.X, _home.Y, _home.VelocityX, _home.VelocityY) = (x, y, 0, 0);
+        Run(0.1);
+        Assert.True(Shop.TryBuy(_home, ShopItem.ShipUpgrade)); // Starts over.
+        Run(4.9);
+        Assert.Equal(0, _home.Level);
+        Run(0.2);
+        Assert.Equal((1, 70), (_home.Level, Math.Round(_home.Health, 6))); // Still 80 missing.
     }
 
     [Fact]

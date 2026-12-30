@@ -150,7 +150,6 @@ public class HeroTests
         var ship = world.AddShip(1)!;
         world.SetHero(ship, Hero.Flint);
         (ship.Name, ship.Coins, ship.Score, ship.X) = ("Bo", 321, 900, 1000);
-        ship.AddShip(2);
         ship.SetLevel(2);
         ship.AddAmmunition(Weapon.LongLaser);
         ship.TakeDamage(50);
