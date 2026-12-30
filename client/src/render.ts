@@ -4,7 +4,7 @@ import type { Scene } from './interpolation.ts';
 import { barsFor, drawBars, drawCharmed, drawDizzy, drawMark, drawMonsterLevel, drawOwnBars, drawTooStrong, relationTo } from './marks.ts';
 import { drawPickup } from './pickups.ts';
 import type { BaseState, MatchState, ShipState, State, MonsterState } from './protocol.ts';
-import { drawEmber, drawKraken, drawMoth, drawRay, drawWorm, KRAKEN, MOTH, RAY, REACH, WORM } from './monsters.ts';
+import { drawEmber, drawGulper, drawKraken, drawMoth, drawPull, drawRay, drawWorm, GULPER, KRAKEN, MOTH, RAY, REACH, WORM } from './monsters.ts';
 import { drawRock, drawThrown, ROCK_RADIUS } from './rocks.ts';
 import { COLORS, drawShip, drawShipFires, wearOf } from './ships.ts';
 import { Space } from './space.ts';
@@ -120,6 +120,14 @@ export class Renderer {
       ctx.save();
       ctx.translate(...place(hole.x, hole.y));
       drawHole(ctx, hole.age, now);
+      ctx.restore();
+    }
+    for (const monster of monsters) if (monster.reach > 0 && monster.wakesIn <= 0 && !monster.frozen) {
+      const [x, y] = place(monster.x, monster.y);
+      if (Math.abs(x) > view.width / 2 + monster.reach || Math.abs(y) > view.height / 2 + monster.reach) continue;
+      ctx.save();
+      ctx.translate(x, y);
+      drawPull(ctx, monster, now);
       ctx.restore();
     }
     this.explosions.watchRocks(rocks, now);
@@ -243,9 +251,11 @@ export class Renderer {
 
   private drawMonster(monster: MonsterState, x: number, y: number, now: number, own: ShipState, counts: boolean): void {
     const { ctx, view, world } = this;
-    const reach = monster.kind === KRAKEN ? 700 : 40 * (monster.body.length / 2);
+    const boss = monster.kind === KRAKEN || monster.kind === GULPER;
+    const below = monster.kind === GULPER ? (REACH[GULPER]! * monster.size) / 52 : REACH[monster.kind]!;
+    const reach = monster.kind === KRAKEN ? 700 : monster.kind === GULPER ? 150 : 40 * (monster.body.length / 2);
     if (Math.abs(x) > view.width / 2 + reach || Math.abs(y) > view.height / 2 + reach) {
-      if (monster.kind === KRAKEN) this.drawKrakenPointer(x, y, now);
+      if (boss) this.drawBossPointer(monster.kind, x, y, now);
       return;
     }
     const hit = this.wasJustHit(`monster ${monster.id}`, monster.health, now);
@@ -257,23 +267,48 @@ export class Renderer {
       drawWorm(ctx, { ...monster, body, hit }, now);
     } else if (monster.kind === MOTH) drawMoth(ctx, { ...monster, hit }, monster.id, now);
     else if (monster.kind === RAY) drawRay(ctx, { ...monster, hit }, now);
+    else if (monster.kind === GULPER) drawGulper(ctx, { ...monster, hit }, now);
     else drawKraken(ctx, { ...monster, hit }, now);
     if (monster.side !== null) drawCharmed(ctx, relationTo(monster.side, own.side), monster.side, monster.charmedFor, REACH[monster.kind]! + (monster.kind === RAY ? 14 : 0), monster.kind === MOTH, now, counts);
-    if (monster.frozen) drawDizzy(ctx, REACH[monster.kind]! + 6, now);
-    if (monster.resisted) drawTooStrong(ctx, REACH[monster.kind]!);
+    if (monster.frozen) drawDizzy(ctx, below + 6, now);
+    if (monster.resisted) drawTooStrong(ctx, below);
     // Wilma wants to know it before she tries, and others when they fight it.
-    if (monster.wakesIn <= 0 && (own.hero === WILMA || monster.health < monster.maxHealth)) drawMonsterLevel(ctx, monster.level, REACH[monster.kind]!);
-    if (monster.health < monster.maxHealth) drawBars(ctx, { shield: 0, health: monster.health / monster.maxHealth }, REACH[monster.kind]!, monster.kind === KRAKEN ? 130 : 46);
+    if (monster.wakesIn <= 0 && (own.hero === WILMA || monster.health < monster.maxHealth)) drawMonsterLevel(ctx, monster.level, below);
+    if (monster.health < monster.maxHealth) drawBars(ctx, { shield: 0, health: monster.health / monster.maxHealth }, below, boss ? 130 : 46);
     ctx.restore();
-    if (monster.kind === KRAKEN && (Math.abs(x) > view.width / 2 || Math.abs(y) > view.height / 2)) this.drawKrakenPointer(x, y, now);
+    if (boss && (Math.abs(x) > view.width / 2 || Math.abs(y) > view.height / 2)) this.drawBossPointer(monster.kind, x, y, now);
   }
 
-  /** A purple star at the edge of the view, in the direction of the Star Kraken. */
-  private drawKrakenPointer(x: number, y: number, now: number): void {
+  /** At the edge of the view, a purple star in the direction of the Star Kraken, or a red mouth in that of the Gravity Gulper. */
+  private drawBossPointer(kind: number, x: number, y: number, now: number): void {
     const { ctx, view } = this;
     const fit = Math.min((view.width / 2 - 26) / Math.abs(x), (view.height / 2 - 26) / Math.abs(y));
     ctx.save();
     ctx.translate(x * fit, y * fit);
+    if (kind === GULPER) {
+      ctx.fillStyle = '#d8496a';
+      ctx.strokeStyle = '#2b0614';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 15 + Math.sin(now / 200), 0, 2 * Math.PI);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#1a0310';
+      ctx.beginPath();
+      ctx.arc(0, 0, 11, 0, 2 * Math.PI);
+      ctx.fill();
+      ctx.fillStyle = '#fbf1d6';
+      for (let i = 0; i < 7; i++) {
+        const turn = (i / 7) * 2 * Math.PI + now / 1800;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(turn - 0.32) * 11.5, Math.sin(turn - 0.32) * 11.5);
+        ctx.lineTo(Math.cos(turn) * 4.5, Math.sin(turn) * 4.5);
+        ctx.lineTo(Math.cos(turn + 0.32) * 11.5, Math.sin(turn + 0.32) * 11.5);
+        ctx.fill();
+      }
+      ctx.restore();
+      return;
+    }
     ctx.fillStyle = '#c79bff';
     ctx.strokeStyle = '#28104f';
     ctx.lineWidth = 2;
