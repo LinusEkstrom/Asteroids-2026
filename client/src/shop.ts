@@ -5,8 +5,8 @@ import type { BaseCondition, DronesState, ShipState } from './protocol.ts';
 /** In the order of ShopItem in server/Game/Shop.cs. part is set for what isn't always there. */
 export const ITEMS: { name: string; amount: string; /** The next ship has its own picture instead. */ icon?: IconName; part?: 'base' | 'starters'; /** Buys it while the shop is open. See keyOf. */ key?: string }[] = [
   { name: 'Heavy shots', amount: '×40', icon: 'heavy' },
-  { name: 'Short laser', amount: '×15', icon: 'short' },
-  { name: 'Long laser', amount: '×10', icon: 'long' },
+  { name: 'Laser', amount: '×10', icon: 'laser' },
+  { name: 'Homing missiles', amount: '×5', icon: 'missile' },
   { name: 'Cluster bomb', amount: '×3', icon: 'cluster' },
   { name: 'Repair', amount: '10 a second', icon: 'repair' },
   { name: 'Shield', amount: '+50', icon: 'shield' },
@@ -14,7 +14,7 @@ export const ITEMS: { name: string; amount: string; /** The next ship has its ow
   { name: 'Repair base', amount: '+20% in 30 s', icon: 'baseRepair', part: 'base', key: 'Q' },
   { name: 'Base shield', amount: '+50% in 30 s', icon: 'baseShield', part: 'base', key: 'W' },
   { name: 'Heavy shots', amount: '×10', icon: 'heavy', part: 'starters' },
-  { name: 'Short laser', amount: '×3', icon: 'short', part: 'starters' },
+  { name: 'Homing missiles', amount: '×3', icon: 'missile', part: 'starters' },
   { name: 'Small shield', amount: '+20', icon: 'shield', part: 'starters' },
   { name: 'Better gun', amount: '', icon: 'gun', part: 'base', key: 'E' },
   { name: 'Drone defense', amount: '5 drones', icon: 'drones', part: 'base', key: 'R' },
@@ -32,11 +32,17 @@ export const GUNS = [
 const FIRST_KEY = 2;
 const keyOf = (item: number): string => ITEMS[item]!.key ?? (ITEMS[item]!.part ? '' : String(item + FIRST_KEY));
 const MAX_SHIELD = 100;
+/** As in server/Game/Weapon.cs. */
+const MOST_MISSILES = 10;
+const MISSILES = 3;
 const HEALTH_PER_COIN = 4;
 /** As in server/Game/Ship.cs. */
 const REPAIR_PER_SECOND = 10;
 export const SHIELD_PER_SECOND = 10;
 const UPGRADE_SECONDS = 5;
+
+/** How many homing missiles there is room for. */
+const roomForMissiles = (own: ShipState): number => MOST_MISSILES - own.ammunition[MISSILES]!;
 
 /** Coins that something costs now. You pay for the health that a repair gives back, or for as much as you can afford. */
 export function priceOf(item: number, own: ShipState, prices: number[], home: BaseCondition | null = null): number {
@@ -44,6 +50,12 @@ export function priceOf(item: number, own: ShipState, prices: number[], home: Ba
   // As many of the missing drones as we can afford, but at least one.
   if (ITEMS[item]!.name === 'Drone defense' && home?.drones.installed) return home.drones.price * newDrones(home.drones, own.coins);
   if (ITEMS[item]!.name === 'Upgrade ship') return own.upgradePrice ?? prices[item]!;
+  if (ITEMS[item]!.name === 'Homing missiles') {
+    // Only for those that fit.
+    const pack = Number(ITEMS[item]!.amount.slice(1));
+    const fit = Math.min(pack, roomForMissiles(own));
+    return fit > 0 ? Math.ceil((prices[item]! * fit) / pack) : prices[item]!;
+  }
   if (ITEMS[item]!.name !== 'Repair') return prices[item]!;
   return Math.max(prices[item]!, Math.min(own.coins, Math.ceil((own.maxHealth - own.health) / HEALTH_PER_COIN)));
 }
@@ -64,6 +76,7 @@ export function refusal(item: number, own: ShipState, price: number, home: BaseC
     if (name === 'Repair base' && home.healing > 0) return 'Repairing';
     if (name === 'Repair base' && home.health >= home.maxHealth) return 'Not damaged';
   }
+  if (name === 'Homing missiles' && roomForMissiles(own) <= 0) return 'Full';
   if (name === 'Upgrade ship' && own.upgrading > 0) return `Ready in ${Math.ceil(own.upgrading)} s`;
   if (name === 'Upgrade ship' && own.upgradePrice === null) return 'Best ship';
   if ((name === 'Shield' || name === 'Small shield') && own.shield + own.shieldComing >= MAX_SHIELD) return own.shieldComing > 0 ? `Ready in ${Math.ceil(own.shieldComing / SHIELD_PER_SECOND)} s` : 'Full';
@@ -178,7 +191,7 @@ export class Shop {
 
   private show(): void {
     const own = this.own!;
-    const content = JSON.stringify([own.coins, own.color, own.hero, own.shield, own.shieldComing, own.health, own.repairing, own.level, own.upgrading, own.canShop, own.canBuyStarters, own.canPickHero, usesLetters(), this.home && [this.home.shield + this.home.shieldComing >= this.home.maxShield, this.home.health < this.home.maxHealth, this.home.healing > 0, this.home.gun.level, this.home.drones.installed, this.home.drones.waiting, this.home.drones.flying.length, Math.ceil(this.home.drones.nextIn)]]);
+    const content = JSON.stringify([own.coins, own.ammunition[MISSILES], own.color, own.hero, own.shield, own.shieldComing, own.health, own.repairing, own.level, own.upgrading, own.canShop, own.canBuyStarters, own.canPickHero, usesLetters(), this.home && [this.home.shield + this.home.shieldComing >= this.home.maxShield, this.home.health < this.home.maxHealth, this.home.healing > 0, this.home.gun.level, this.home.drones.installed, this.home.drones.waiting, this.home.drones.flying.length, Math.ceil(this.home.drones.nextIn)]]);
     if (content === this.shown) return;
     this.shown = content;
     this.coins.textContent = own.canShop ? String(own.coins) : 'Slow down to buy';
