@@ -15,7 +15,7 @@ import { wearOf } from '../src/ships.ts';
 import { barsFor, relationTo } from '../src/marks.ts';
 import { whyNot } from '../src/panel.ts';
 import { ITEMS, priceOf, refusal } from '../src/shop.ts';
-import { news, upgradeNotice } from '../src/panel.ts';
+import { news, workNotice } from '../src/panel.ts';
 import { isOwnerPage, problemFor } from '../src/owner.ts';
 import { describeStatistics, favorite, playedFor } from '../src/statistics.ts';
 import { firstLevel, placeOf, scoresOn } from '../src/scores.ts';
@@ -145,7 +145,7 @@ test('our shots leave the ship that is drawn ahead, and are soon where they real
 
 test('a ship crossing an edge moves the short way between two states', () => {
   const buffer = new StateBuffer({ width: 3200, height: 1800, tickRate: 60 });
-  const ship = { id: 1, name: '', color: 0, level: 0, maxHealth: 100, y: 900, angle: 0, thrust: false, brake: false, health: 100, shield: 0, respawnIn: 0, protectedFor: 0, score: 0, coins: 0, weapon: 0, ammunition: [0, 0, 0, 0, 0], side: 0, inBase: false, canShop: false, upgradePrice: 150, upgrading: 0, computer: false };
+  const ship = { id: 1, name: '', color: 0, level: 0, maxHealth: 100, y: 900, angle: 0, thrust: false, brake: false, health: 100, shield: 0, respawnIn: 0, protectedFor: 0, score: 0, coins: 0, weapon: 0, ammunition: [0, 0, 0, 0, 0], side: 0, inBase: false, canShop: false, upgradePrice: 150, upgrading: 0, shieldComing: 0, computer: false };
   buffer.add({ type: 'state', bases: [], room: { startsIn: null, host: 1, teamSize: 4, computers: null }, tick: 60, ships: [{ ...ship, x: 3190 }], shots: [], beams: [], pickups: [], crashes: [], holes: [], monsters: [], rocks: [], wave: 0 }, 1000);
   buffer.add({ type: 'state', bases: [], room: { startsIn: null, host: 1, teamSize: 4, computers: null }, tick: 63, ships: [{ ...ship, x: 20 }], shots: [], beams: [], pickups: [], crashes: [], holes: [], monsters: [], rocks: [], wave: 0 }, 1050);
   // Drawn 75 ms late: at 1100 ms we are halfway between the two.
@@ -164,26 +164,32 @@ test('a shot is drawn along its path, and not before it was fired', () => {
 });
 
 test('collecting something is announced, but losing it is not', () => {
-  const ship = { id: 1, name: '', color: 0, level: 0, x: 0, y: 0, maxHealth: 100, angle: 0, thrust: false, brake: false, health: 100, shield: 0, respawnIn: 0, protectedFor: 0, score: 0, coins: 3, weapon: 0, ammunition: [0, 0, 0, 0, 0], savedHealth: [], savedShield: [], side: 0, inBase: false, canShop: false, upgradePrice: 150, upgrading: 0, computer: false };
+  const ship = { id: 1, name: '', color: 0, level: 0, x: 0, y: 0, maxHealth: 100, angle: 0, thrust: false, brake: false, health: 100, shield: 0, respawnIn: 0, protectedFor: 0, score: 0, coins: 3, weapon: 0, ammunition: [0, 0, 0, 0, 0], savedHealth: [], savedShield: [], side: 0, inBase: false, canShop: false, upgradePrice: 150, upgrading: 0, shieldComing: 0, computer: false };
   assert.equal(news(ship, ship), null);
   assert.equal(news(ship, { ...ship, coins: 28 }), '+25 coins');
   assert.equal(news(ship, { ...ship, coins: 4 }), '+1 coin');
   assert.equal(news(ship, { ...ship, ammunition: [0, 0, 15, 0, 0] }), 'Short laser. Press 3 to use it');
   assert.equal(news({ ...ship, shield: 50, ammunition: [0, 9, 0, 0, 0] }, { ...ship, coins: 1 }), null);
   assert.equal(news({ ...ship, health: 0 }, ship), null);
-  assert.equal(upgradeNotice(ship), null);
-  assert.equal(upgradeNotice({ upgrading: 3.2 }), 'Upgrading ship… 4');
+  assert.equal(workNotice(ship), null);
+  assert.equal(workNotice({ upgrading: 1, shieldComing: 41 }), 'Upgrading ship… 1\nLoading shield… 5');
+  assert.equal(news({ ...ship, shieldComing: 30 }, { ...ship, shield: 1, shieldComing: 29 }), null);
+  assert.equal(news({ ...ship, shieldComing: 1, shield: 49, inBase: true }, { ...ship, shield: 50, inBase: true }), 'Your shield is loaded');
+  assert.equal(news({ ...ship, shieldComing: 25 }, { ...ship, coins: 23 }), 'Left before the shield was loaded. 20 coins back');
+  assert.equal(workNotice({ upgrading: 3.2, shieldComing: 0 }), 'Upgrading ship… 4');
   assert.equal(news({ ...ship, upgrading: 0.1 }, { ...ship, level: 1 }), 'Your ship is now a Fighter');
   assert.equal(news({ ...ship, upgrading: 2 }, { ...ship, coins: 153 }), 'Left before the upgrade was done. 150 coins back');
 });
 
 test('the shop says why something cannot be bought', () => {
-  const ship = { id: 1, name: '', color: 0, level: 0, x: 0, y: 0, maxHealth: 100, angle: 0, thrust: false, brake: false, health: 100, shield: 0, respawnIn: 0, protectedFor: 0, score: 0, coins: 60, weapon: 0, ammunition: [0, 0, 0, 0, 0], side: 0, inBase: true, canShop: true, upgradePrice: 150, upgrading: 0, computer: false };
+  const ship = { id: 1, name: '', color: 0, level: 0, x: 0, y: 0, maxHealth: 100, angle: 0, thrust: false, brake: false, health: 100, shield: 0, respawnIn: 0, protectedFor: 0, score: 0, coins: 60, weapon: 0, ammunition: [0, 0, 0, 0, 0], side: 0, inBase: true, canShop: true, upgradePrice: 150, upgrading: 0, shieldComing: 0, computer: false };
   assert.equal(refusal(0, ship, 30), null);
   assert.equal(refusal(0, ship, 61), 'Too few coins');
   assert.equal(refusal(4, ship, 25), 'Not damaged');
   assert.equal(refusal(4, { ...ship, health: 40 }, 25), null);
   assert.equal(refusal(5, { ...ship, shield: 100 }, 40), 'Full');
+  assert.equal(refusal(5, { ...ship, shield: 60, shieldComing: 40 }, 40), 'Ready in 4 s');
+  assert.equal(refusal(5, { ...ship, shield: 10, shieldComing: 40 }, 40), null);
   const prices = [30, 50, 100, 80, 1, 40, 150];
   assert.equal(priceOf(4, { ...ship, health: 10, maxHealth: 100, coins: 60 }, prices), 23);
   assert.equal(priceOf(4, { ...ship, health: 10, maxHealth: 100, coins: 10 }, prices), 10);
@@ -219,7 +225,7 @@ test('every window shape is filled and shows equally much of the world', () => {
 
 test('sounds follow from what changed between two states', () => {
   const world = { width: 3200, height: 1800, tickRate: 60 };
-  const own = { id: 1, color: 0, level: 0, x: 100, y: 0, maxHealth: 100, angle: 0, thrust: false, brake: false, health: 100, shield: 0, respawnIn: 0, protectedFor: 0, score: 0, coins: 60, weapon: 0, ammunition: [0, 0, 0, 0, 0], side: 0, inBase: false, canShop: false, upgradePrice: 150, upgrading: 0, computer: false, damage: 0, kills: 0, deaths: 0, canBuyStarters: false, ready: false, savedHealth: [], savedShield: [], hero: 0, skillReadyIn: 0, dashing: false, experience: 0, heroLevel: 1, bigReadyIn: 0, ghost: false, umbrella: false, repairing: 0, canPickHero: false };
+  const own = { id: 1, color: 0, level: 0, x: 100, y: 0, maxHealth: 100, angle: 0, thrust: false, brake: false, health: 100, shield: 0, respawnIn: 0, protectedFor: 0, score: 0, coins: 60, weapon: 0, ammunition: [0, 0, 0, 0, 0], side: 0, inBase: false, canShop: false, upgradePrice: 150, upgrading: 0, shieldComing: 0, computer: false, damage: 0, kills: 0, deaths: 0, canBuyStarters: false, ready: false, savedHealth: [], savedShield: [], hero: 0, skillReadyIn: 0, dashing: false, experience: 0, heroLevel: 1, bigReadyIn: 0, ghost: false, umbrella: false, repairing: 0, canPickHero: false };
   const base = { health: 3000, maxHealth: 3000, shield: 1000, startShield: 1000, maxShield: 2000, healing: 0, shieldComing: 0, underAttack: false, gun: { level: 1, angle: 0, range: 600, nextPrice: 100 } };
   const match = { number: 1, phase: 1, left: 100, baseSafeFor: 0, baseSales: true, winner: null, onlySide: null };
   const state = { type: 'state' as const, tick: 60, wave: 1, nextWaveIn: 60, match, bases: [base, base], room: { startsIn: null, host: 1, teamSize: 4, computers: null }, ships: [own], shots: [], beams: [], rocks: [], pickups: [], crashes: [], holes: [], monsters: [] };
@@ -236,6 +242,8 @@ test('sounds follow from what changed between two states', () => {
   assert.equal(names({}, { ships: [{ ...own, ammunition: [0, 40, 0, 0, 0] }] }), 'powerUp');
   assert.equal(names({ ships: [{ ...own, shield: 10 }] }, { ships: [{ ...own, health: 90 }] }), 'shieldDown,hit');
   assert.equal(names({}, { ships: [{ ...own, health: 0 }] }), 'shipExplode');
+  assert.equal(names({ ships: [{ ...own, shieldComing: 30 }] }, { ships: [{ ...own, shield: 1, shieldComing: 29 }] }), '');
+  assert.equal(names({ ships: [{ ...own, shield: 49, shieldComing: 1 }] }, { ships: [{ ...own, shield: 50 }] }), 'shieldUp');
   assert.equal(names({ ships: [{ ...own, health: 0 }] }, { ships: [{ ...own, inBase: true }] }), '');
   assert.equal(names({}, { ships: [{ ...own, savedHealth: [50] }] }), 'powerUp');
   assert.equal(names({}, { ships: [{ ...own, heroLevel: 2 }] }), 'levelUp');
@@ -267,7 +275,7 @@ test('a match is described from the side of the player', () => {
 });
 
 test('things for the base are refused when they are no use or not for sale', () => {
-  const own = { upgradePrice: 150, upgrading: 0, level: 0, coins: 100, shield: 0, health: 100, maxHealth: 100, canBuyStarters: false } as unknown as Parameters<typeof refusal>[1];
+  const own = { upgradePrice: 150, upgrading: 0, shieldComing: 0, level: 0, coins: 100, shield: 0, health: 100, maxHealth: 100, canBuyStarters: false } as unknown as Parameters<typeof refusal>[1];
   const home = { health: 2000, maxHealth: 3000, shield: 2000, startShield: 1000, maxShield: 2000, healing: 0, shieldComing: 0, underAttack: false, gun: { level: 1, angle: 0, range: 600, nextPrice: 100 } };
   assert.equal(refusal(8, own, 60, home), 'Full');
   assert.equal(refusal(8, own, 60, { ...home, shield: 1400, shieldComing: 500 }), null);

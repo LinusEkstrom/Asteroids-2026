@@ -44,7 +44,7 @@ public class MatchTests
         Assert.True(_world.Buy(_comet, ShopItem.StarterHeavy));
         Assert.True(_world.Buy(_comet, ShopItem.StarterShield));
         Assert.False(_world.Buy(_comet, ShopItem.StarterLaser)); // Only 5 coins left.
-        Assert.Equal((5, 10, 20), (_comet.Coins, _comet.Ammunition[(int)Weapon.Heavy], _comet.Shield));
+        Assert.Equal((5, 10, 20), (_comet.Coins, _comet.Ammunition[(int)Weapon.Heavy], _comet.ShieldComing));
 
         Run(0.2);
         Assert.Equal(MatchPhase.Playing, _world.Phase);
