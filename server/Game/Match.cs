@@ -29,6 +29,9 @@ public sealed record MatchRules
     public double Kraken { get; init; } = 7 * 60;
     public double KrakenAgain { get; init; } = 12 * 60;
 
+    /// <summary>When the Gravity Gulper wakes up. The warning comes 30 seconds before. Early, so that it has time to grow.</summary>
+    public double Gulper { get; init; } = 5 * 60;
+
     public double Results { get; init; } = 20;
 
     /// <summary>What a rock does to a base that it hits: this many times what it does to a ship.</summary>

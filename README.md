@@ -42,7 +42,7 @@ Monsters have a level from 1 to 5, and Wilma's hero level decides for how long h
 | 2: coin ray | 2 | 2.5 | 3 / 25 | 3.5 / 30 | 4 / 35 | 4.5 / 40 |
 | 3: rock worm | 1 | 1.5 | 2 / 20 | 2.5 / 25 | 3 / 30 | 3.5 / 35 |
 | 4: rock worm that has eaten four rocks | 0.3 | 0.5 | 1 / 8 | 1.5 / 12 | 2 / 16 | 2.5 / 20 |
-| 5: Star Kraken | no | no | 0.3 / no | 0.5 / no | 1 / no | 1.5 / no |
+| 5: Star Kraken and Gravity Gulper | no | no | 0.3 / no | 0.5 / no | 1 / no | 1.5 / no |
 
 A new monster only needs a `Level`; the table is `Taming` in `server/Game/Hero.cs`.
 
@@ -60,8 +60,13 @@ Monsters belong to no team, and anyone can hunt them. Whoever hits one last gets
 | **Glow moths** | Five in a large rock with a green glow, from minute 1 | Chase engine flames and bite for 10. Stop thrusting, and they forget you | 20 points, 10 experience and 5 coins each |
 | **Coin ray** | Glides around from minute 4, one at a time | Swallows coins nobody picked up. Flees when it is hit, and leaves a trail that burns | 150 points, 80 experience, a good power-up, 25 coins and all it has swallowed |
 | **Star Kraken** | Between the bases at minute 7, and again at minute 12 if it was beaten. A purple star points to it | Strikes for 40 with arms that reach 400, or 660 at a ship that hurts it. A red lane shows where, so move aside. Heals if left alone for 10 s | 500 points, 300 experience, two rare and three good power-ups, 100 coins, 50 more coins for each in the team, and double damage to the other base for 90 s |
+| **Gravity Gulper** | In the corner of the world, far from both bases, once at minute 5. A red mouth points to it | Pulls in ships, rocks, pickups and other monsters from 480 away, or up to 620 when it has eaten. Whatever reaches its teeth is gone. Shoot it from outside the dashed circle | 500 points, 300 experience, two rare and three good power-ups, 100 coins, 10 more for each meal, and the coins and power-ups it has swallowed |
 
-If everyone is on the same team, the Star Kraken goes for your base. The numbers are in `Monster.cs`, `GlowMoth.cs`, `CoinRay.cs` and `StarKraken.cs` in `server/Game`, and the times in `Match.cs`.
+![The Gravity Gulper pulls in a ship and three rocks](docs/gravity-gulper.jpg)
+
+The Gravity Gulper gets stronger from everything it eats: a huge rock counts as one meal, smaller ones as less, another monster as one and a ship as two. Each meal gives it 120 more health and a longer and harder pull, up to ten meals. After that, eating only heals it. So break the rocks around it before it gets them. In the outer third of its pull every ship can still get away with full thrust, but close to the mouth none can without a dash. An umbrella doesn't help, but a whistle from a Wilma at level 3 or more stops the pull for a moment.
+
+If everyone is on the same team, the Star Kraken goes for your base. The numbers are in `Monster.cs`, `GlowMoth.cs`, `CoinRay.cs`, `StarKraken.cs` and `GravityGulper.cs` in `server/Game`, and the times in `Match.cs`.
 
 ## Play
 

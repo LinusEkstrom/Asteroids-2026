@@ -1,4 +1,5 @@
-import type { MonsterState, State } from './protocol.ts';
+import type { MonsterState, ShipState, State } from './protocol.ts';
+import { delta } from './wrap.ts';
 
 /** What is needed to draw a monster. The body is relative to its head. */
 export type MonsterLook = Pick<MonsterState, 'angle' | 'age'> & { body: [number, number][]; hit: boolean };
@@ -104,10 +105,10 @@ export function drawWorm(ctx: CanvasRenderingContext2D, { angle, age, body, hit 
 }
 
 /** In the order of the server. */
-export const [WORM, MOTH, RAY, KRAKEN] = [0, 1, 2, 3];
+export const [WORM, MOTH, RAY, KRAKEN, GULPER] = [0, 1, 2, 3, 4];
 
 /** How far below the middle of each kind its health bar fits. */
-export const REACH = [WORM_REACH, 16, 30, 84];
+export const REACH = [WORM_REACH, 16, 30, 84, 78];
 
 /** Draws a glow moth at (0, 0) of ctx, with a light that everyone can see in the dark. */
 export function drawMoth(ctx: CanvasRenderingContext2D, { angle, age, hit }: { angle: number; age: number; hit: boolean }, id: number, now: number): void {
@@ -347,6 +348,157 @@ function drawArm(ctx: CanvasRenderingContext2D, angle: number, length: number, t
     ctx.fill();
   }
   ctx.restore();
+}
+
+/** Draws how far the Gravity Gulper pulls, with streaks that are sucked towards its middle at (0, 0) of ctx. */
+export function drawPull(ctx: CanvasRenderingContext2D, { size, reach }: Pick<MonsterState, 'size' | 'reach'>, now: number): void {
+  ctx.save();
+  const dark = ctx.createRadialGradient(0, 0, size, 0, 0, reach);
+  dark.addColorStop(0, 'rgba(190, 30, 70, 0.34)');
+  dark.addColorStop(0.45, 'rgba(120, 20, 60, 0.14)');
+  dark.addColorStop(1, 'rgba(90, 10, 50, 0.03)');
+  ctx.fillStyle = dark;
+  ctx.beginPath();
+  ctx.arc(0, 0, reach, 0, 2 * Math.PI);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255, 120, 140, 0.6)';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([4, 12]);
+  ctx.lineDashOffset = now / 90;
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 46; i++) {
+    // Each starts somewhere on the edge and falls faster and faster.
+    const fall = (now / 2600 + Math.abs(Math.sin(i * 12.9) * 437.5)) % 1;
+    const at = (part: number) => {
+      const distance = size + (reach - size) * (1 - part ** 2.2);
+      const turn = i * 2.4 + part * 1.1;
+      return [Math.cos(turn) * distance, Math.sin(turn) * distance] as const;
+    };
+    ctx.strokeStyle = `rgba(255, 176, 170, ${0.5 * Math.sin(Math.PI * fall)})`;
+    ctx.lineWidth = 1 + fall * 1.4;
+    ctx.beginPath();
+    ctx.moveTo(...at(fall));
+    ctx.lineTo(...at(Math.max(0, fall - 0.035)));
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** Draws the Gravity Gulper at (0, 0) of ctx: a ball of old rocks around a throat with rings of teeth. Before it wakes up its mouth is shut. */
+export function drawGulper(ctx: CanvasRenderingContext2D, { age, wakesIn, size, hit }: Pick<MonsterState, 'age' | 'wakesIn' | 'size'> & { hit: boolean }, now: number): void {
+  const awake = wakesIn <= 0;
+  const open = awake ? 0.94 + 0.06 * Math.sin(now / 420) : 0.12;
+  ctx.save();
+  if (!awake) ctx.globalAlpha = 0.35 + 0.5 * Math.min(1, age / 30);
+  ctx.scale(size / 52, size / 52);
+  // A crust of rocks that got stuck on their way in.
+  const lump = (i: number) => 1 + 0.5 * Math.sin(i * 7.3);
+  for (let i = 0; i < 17; i++) {
+    const turn = (i / 17) * 2 * Math.PI;
+    const [x, y, radius] = [Math.cos(turn) * 55, Math.sin(turn) * 55, 11 + 4 * lump(i)];
+    const stone = ctx.createRadialGradient(x - radius * 0.4, y - radius * 0.5, 1, x, y, radius);
+    stone.addColorStop(0, hit ? '#d3d8e8' : '#8c93a8');
+    stone.addColorStop(1, hit ? '#6a5468' : '#2b2f42');
+    ctx.fillStyle = stone;
+    ctx.strokeStyle = 'rgba(8, 8, 18, 0.9)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    for (let corner = 0; corner < 8; corner++) {
+      const around = (corner / 8) * 2 * Math.PI + i;
+      const out = radius * (0.86 + 0.14 * Math.sin(corner * 5 + i * 3));
+      ctx.lineTo(x + Math.cos(around) * out, y + Math.sin(around) * out);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+  // Lips, and then the throat, darker the farther in.
+  const lips = ctx.createRadialGradient(0, 0, 34, 0, 0, 56);
+  lips.addColorStop(0, hit ? '#c23a5e' : '#7d1838');
+  lips.addColorStop(0.6, hit ? '#ffa3b4' : '#d8496a');
+  lips.addColorStop(1, hit ? '#a8405c' : '#4a0f28');
+  ctx.fillStyle = lips;
+  ctx.beginPath();
+  for (let i = 0; i < 60; i++) {
+    const turn = (i / 60) * 2 * Math.PI;
+    const out = 53 + 1.8 * Math.sin(turn * 10 + now / 500);
+    ctx.lineTo(Math.cos(turn) * out, Math.sin(turn) * out);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.save();
+  ctx.scale(open, open);
+  const throat = ctx.createRadialGradient(0, 0, 3, 0, 0, 45);
+  throat.addColorStop(0, '#000000');
+  throat.addColorStop(0.35, '#1a0310');
+  throat.addColorStop(1, '#8a1636');
+  ctx.fillStyle = throat;
+  ctx.beginPath();
+  ctx.arc(0, 0, 45, 0, 2 * Math.PI);
+  ctx.fill();
+  // Three rings of teeth that point inwards and turn against each other.
+  for (const [ring, [from, length, count]] of ([[46, 17, 18], [31, 11, 13], [19, 7, 9]] as const).entries()) {
+    const spin = (now / (5200 - ring * 1300)) * (ring % 2 === 0 ? 1 : -1);
+    const bite = length * (0.88 + 0.12 * Math.sin(now / 240 + ring * 1.8));
+    ctx.fillStyle = hit ? '#ffffff' : ['#fbf1d6', '#dcc9a4', '#a68c72'][ring]!;
+    ctx.strokeStyle = 'rgba(48, 6, 20, 0.85)';
+    ctx.lineWidth = 1;
+    for (let i = 0; i < count; i++) {
+      const turn = (i / count) * 2 * Math.PI + spin;
+      const half = (Math.PI / count) * 0.78;
+      const tip = from - bite * (i % 2 === 0 ? 1 : 0.78);
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(turn - half) * from, Math.sin(turn - half) * from);
+      ctx.quadraticCurveTo(Math.cos(turn - half * 0.3) * (from - bite * 0.5), Math.sin(turn - half * 0.3) * (from - bite * 0.5), Math.cos(turn + half * 0.35) * tip, Math.sin(turn + half * 0.35) * tip);
+      ctx.lineTo(Math.cos(turn + half) * from, Math.sin(turn + half) * from);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+  // Small eyes between the stones, that blink one at a time.
+  for (let i = 0; i < 7; i++) {
+    const turn = (i / 7) * 2 * Math.PI + 0.4;
+    const shut = !awake || Math.sin(now / 700 + i * 2.1) > 0.96;
+    ctx.save();
+    ctx.translate(Math.cos(turn) * 60, Math.sin(turn) * 60);
+    ctx.rotate(turn);
+    ctx.fillStyle = '#10121c';
+    ctx.beginPath();
+    ctx.arc(0, 0, 6.5, 0, 2 * Math.PI);
+    ctx.fill();
+    ctx.fillStyle = '#b6ff5c';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, shut ? 0.8 : 4.6, 4.6, 0, 0, 2 * Math.PI);
+    ctx.fill();
+    if (!shut) {
+      ctx.fillStyle = '#10121c';
+      ctx.beginPath();
+      ctx.ellipse(1.2 * Math.sin(now / 900 + i), 1.2 * Math.cos(now / 900 + i), 1.3, 3, 0, 0, 2 * Math.PI);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+/** Whether the Gravity Gulper pulls at a ship. */
+export function isPulled(ship: Pick<ShipState, 'x' | 'y' | 'health' | 'inBase' | 'ghost' | 'protectedFor'>, monsters: MonsterState[], world: { width: number; height: number }): boolean {
+  if (ship.health <= 0 || ship.inBase || ship.ghost || ship.protectedFor > 0) return false;
+  return monsters.some((m) => m.reach > 0 && m.wakesIn <= 0 && !m.frozen && Math.hypot(delta(m.x, ship.x, world.width), delta(m.y, ship.y, world.height)) < m.reach);
+}
+
+/** What to say when something happens with the Gravity Gulper, or null. */
+export function gulperNews(before: Pick<State, 'monsters' | 'match'>, now: Pick<State, 'monsters' | 'match'>): string | null {
+  if (now.match.phase !== 1) return null;
+  const [was, is] = [before, now].map((s) => s.monsters.find((m) => m.kind === GULPER));
+  if (!was && is) return 'The Gravity Gulper wakes in 30 seconds. Follow the red mouth';
+  if (was && was.wakesIn > 0 && is && is.wakesIn <= 0) return 'The Gravity Gulper is awake! Shoot it from far away';
+  if (was && !is) return 'The Gravity Gulper is beaten, and everything it swallowed flies out';
+  return null;
 }
 
 /** What to say when something happens with the Star Kraken, or null. */

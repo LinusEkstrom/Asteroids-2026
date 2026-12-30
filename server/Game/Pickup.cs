@@ -36,6 +36,12 @@ public sealed class Pickup(int id, PickupKind kind, int value, double x, double 
     /// <summary>Makes it fly to a ship for a while.</summary>
     public void PullTo(Ship ship) => (_pulledBy, _pulledFor) = (ship, HeroClass.PullSeconds);
 
+    /// <summary>Changes its speed a little, unless a ship pulls it.</summary>
+    public void Drag(double velocityX, double velocityY)
+    {
+        if (_pulledBy is null) (VelocityX, VelocityY) = (VelocityX + velocityX, VelocityY + velocityY);
+    }
+
     public void Step(double seconds, double worldWidth, double worldHeight)
     {
         if (_pulledBy is { } ship)

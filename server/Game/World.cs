@@ -75,7 +75,7 @@ public sealed partial class World(double width, double height, Random? random = 
         _monsters.Clear();
         ForgetStation();
         (Wave, _untilWave) = (0, WaveDelay);
-        (_untilRay, _krakens) = (0, 0);
+        (_untilRay, _krakens, _gulperCame) = (0, 0, false);
         foreach (var home in Bases) home.Reset();
         foreach (var ship in _ships) ship.Reset(rules.StartCoins);
         foreach (var ship in _ships) PlaceInBase(ship);
@@ -822,6 +822,7 @@ public sealed partial class World(double width, double height, Random? random = 
             MonsterKind.Moth => new GlowMoth(_nextMonsterId++, WrapMath.Wrap(x, Width), y, random.NextDouble() * 2 * Math.PI, Difficulty),
             MonsterKind.Ray => new CoinRay(_nextMonsterId++, x, y, random.NextDouble() * 2 * Math.PI, Difficulty),
             MonsterKind.Kraken => new StarKraken(_nextMonsterId++, x, y, Difficulty),
+            MonsterKind.Gulper => new GravityGulper(_nextMonsterId++, x, y, Difficulty),
             _ => new Worm(_nextMonsterId++, x, y, random.NextDouble() * 2 * Math.PI, Difficulty),
         };
         _monsters.Add(monster);
@@ -845,6 +846,13 @@ public sealed partial class World(double width, double height, Random? random = 
             AddMonster(MonsterKind.Ray, x, y, random);
         }
 
+        if (!_gulperCame && _phaseTime >= rules.Gulper - GravityGulper.Sleeps)
+        {
+            _gulperCame = true;
+            // In the corner of the world, equally far from both bases and never where the Star Kraken is.
+            AddMonster(MonsterKind.Gulper, 0, 0, random);
+        }
+
         var due = _krakens switch { 0 => rules.Kraken, 1 => rules.KrakenAgain, _ => double.MaxValue } - StarKraken.Sleeps;
         if (_phaseTime < due) return;
         _krakens++;
@@ -855,6 +863,7 @@ public sealed partial class World(double width, double height, Random? random = 
     }
     private double _untilRay;
     private int _krakens;
+    private bool _gulperCame;
 
     /// <summary>The whole team is rewarded for the Star Kraken, and hits the other base twice as hard for a while.</summary>
     private void RewardTeam(int side)
@@ -876,7 +885,7 @@ public sealed partial class World(double width, double height, Random? random = 
                 Teach(killer, reward.Experience);
                 if (monster is StarKraken) RewardTeam(killer.Side);
             }
-            if (monster is StarKraken)
+            if (monster is StarKraken or GravityGulper)
             {
                 Burst(monster, reward);
                 continue;
@@ -896,10 +905,11 @@ public sealed partial class World(double width, double height, Random? random = 
         // Two rings that spread out: power-ups inside, and coins around them.
         void Burst(Monster from, MonsterReward reward)
         {
-            var loot = Pickup.Loot(reward.Loot, random).ToList();
+            var loot = Pickup.Loot(reward.Loot, random).Concat(from is GravityGulper gulper ? gulper.Kept : []).ToList();
             for (var i = 0; i < loot.Count; i++) Fling(loot[i].Kind, loot[i].Value, from, 2 * Math.PI * i / loot.Count, 60);
-            var coins = reward.Coins / 10;
-            for (var i = 0; i < coins; i++) Fling(PickupKind.Coin, 10, from, 2 * Math.PI * (i + 0.5) / coins, 130);
+            var worth = reward.Coins > 250 ? 25 : 10; // Not too many, when it has swallowed a lot.
+            var coins = reward.Coins / worth;
+            for (var i = 0; i < coins; i++) Fling(PickupKind.Coin, worth, from, 2 * Math.PI * (i + 0.5) / coins, 130);
         }
 
         void Fling(PickupKind kind, int value, Monster from, double angle, double away) =>
