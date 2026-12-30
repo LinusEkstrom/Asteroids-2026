@@ -1,6 +1,6 @@
 import { drawFlame } from './base.ts';
 import { HEROES } from './heroes.ts';
-import { paint } from './space.ts';
+import { paint } from './paint.ts';
 
 /** The server only knows the position in this list. A game has at most this many ships, so each can have its own. */
 export const COLORS = [

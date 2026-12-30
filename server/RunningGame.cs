@@ -16,6 +16,10 @@ public sealed class Player(Ship ship, Visitor visitor, string? tab = null)
     public int ScoredMatch { get; set; }
     /// <summary>The id of the account that the statistics are for, or null for somebody who hasn't logged in.</summary>
     public string? Account { get; set; }
+    /// <summary>The score that was handed in when this player left, to take back if they return to the same match.</summary>
+    public HighScore? LeftWith { get; set; }
+    /// <summary>What the statistics already have of this match, because the player left it before and came back.</summary>
+    public (int Match, string Account, MatchResult Result)? Counted { get; set; }
 
     // A slow connection skips old states instead of holding up the game for everyone else.
     public Channel<byte[]> Outbox { get; } = Channel.CreateBounded<byte[]>(
@@ -93,24 +97,32 @@ public sealed class RunningGame
         lock (_lock)
         {
             var old = tab is null ? null : _players.Find(p => p.Tab == tab);
-            if (fresh && old is not null)
+            var away = tab is null ? null : _away.Find(a => a.Player.Tab == tab);
+            if (away is not null) _away.Remove(away);
+            if (fresh)
             {
-                Leave(old);
-                old.Removed.TrySetResult("moved");
-                old = null;
+                old?.Removed.TrySetResult("moved"); // First, so that its place isn't kept.
+                if (old is not null) Leave(old);
+                if (away is not null && away.Player.Ship == _paused) StopPause();
+                (old, away) = (null, null);
             }
             if (fresh && team is (0 or 1) && !_world.HasRoom(team.Value)) return null;
-            if ((old?.Ship ?? _world.AddShip(team)) is not { } ship) return null;
+            if (away is not null && !Return(away)) away = null;
+            if ((old?.Ship ?? away?.Player.Ship ?? _world.AddShip(team)) is not { } ship) return null;
+            _away.RemoveAll(a => a.Player.Ship == ship); // Whoever had it before is too late.
+            if (ship != _paused) StopPause();
+            _paused = null;
             ship.Name = name;
             var player = new Player(ship, visitor ?? Visitor.Here, tab);
             if (old is not null)
             {
-                player.ScoredMatch = old.ScoredMatch;
+                (player.ScoredMatch, player.Counted) = (old.ScoredMatch, old.Counted);
                 ship.Input = default;
                 if (IsHost(old)) hostKey = HostKey;
                 _players.Remove(old);
                 old.Removed.TrySetResult("moved");
             }
+            if (away is not null) GoOnScoring(player, away.Player);
             var isHost = hostKey == HostKey;
             player.Outbox.Writer.TryWrite(Json.Write(new WelcomeMessage(ship.Id, _world.Width, _world.Height, TickRate,
                 [.. _world.Bases.Select(b => new BaseState(b.Side, b.X, b.Y, HomeBase.Size))], Shop.Prices, Code, _options.Size, _address, ScoreId, isHost ? HostKey : null)));
@@ -128,8 +140,49 @@ public sealed class RunningGame
             if (!_players.Contains(player)) return; // Its tab came back, and the ship may be somebody else's now.
             HandIn(player, ended: false); // Leaving early counts too.
             _players.Remove(player);
-            _world.RemoveShip(player.Ship);
+            var mayReturn = player.Tab is not null && !player.Removed.Task.IsCompleted;
+            if (mayReturn) _away.Add(new(player, _world.MatchNumber));
+            // With nobody left the game stands still, so it can wait for its last player just as it is.
+            if (mayReturn && _players.Count == 0) _paused = player.Ship;
+            else _world.RemoveShip(player.Ship, mayReturn);
         }
+    }
+
+    /// <summary>A player who has left, perhaps only to reload the page. The browser tab can have its ship back for a while.</summary>
+    private sealed class Away(Player player, int match)
+    {
+        public Player Player { get; } = player;
+        public int Match { get; } = match;
+        public double SecondsLeft { get; set; } = Lobby.KeepEmptySeconds;
+    }
+
+    private readonly List<Away> _away = [];
+    /// <summary>The ship of the last player who left, still in the world, while nobody plays.</summary>
+    private Ship? _paused;
+
+    /// <summary>The game goes on without the player that it waited for, who can still come back.</summary>
+    private void StopPause()
+    {
+        if (_paused is { } ship) _world.RemoveShip(ship, mayReturn: true);
+        _paused = null;
+    }
+
+    private bool Return(Away away)
+    {
+        var ship = away.Player.Ship;
+        ship.Input = default;
+        if (ship == _paused) return true;
+        // In an empty world a new match has to start.
+        return (_players.Count > 0 || _paused is not null) && _world.TakeBack(ship, isSameMatch: away.Match == _world.MatchNumber);
+    }
+
+    /// <summary>Leaving handed in the score so far. The match goes on, so that has to be replaced by what the player reaches in the end.</summary>
+    private void GoOnScoring(Player player, Player before)
+    {
+        (player.ScoredMatch, player.Counted) = (before.ScoredMatch, before.Counted);
+        if (before.LeftWith is not { } score || score.Match != _world.MatchNumber || _world.Phase == MatchPhase.Results) return;
+        _scores.Remove(score with { Account = null });
+        player.ScoredMatch = 0;
     }
 
     /// <summary>The easiest that the computer ships have been in this match, so that nobody gets into a harder list by changing it just before the end.</summary>
@@ -156,7 +209,9 @@ public sealed class RunningGame
         player.ScoredMatch = _world.MatchNumber;
         var ship = player.Ship;
         var account = _accounts?.Find(player.Account); // Null when it has been deleted.
-        _scores.Add(new(ship.Name, ship.Color, ship.Score, ship.Kills, _options.Size, _easiest, DateTime.UtcNow, ScoreId, _world.MatchNumber, ship.Id, account?.Provider, account?.Id, ship.Hero));
+        var score = new HighScore(ship.Name, ship.Color, ship.Score, ship.Kills, _options.Size, _easiest, DateTime.UtcNow, ScoreId, _world.MatchNumber, ship.Id, account?.Provider, account?.Id, ship.Hero);
+        _scores.Add(score);
+        if (!ended) player.LeftWith = score;
         if (account is not null && (ended || _world.Phase == MatchPhase.Playing)) Count(account.Id, player, ended);
     }
 
@@ -172,7 +227,11 @@ public sealed class RunningGame
         var again = _counted.TryGetValue(account, out var finished);
         if (finished) return;
         _counted[account] = ended;
-        _accounts!.Count(account, ResultOf(player.Ship, ended), again);
+        var result = ResultOf(player.Ship, ended);
+        // Somebody who got the same ship back goes on from the same numbers, and those from before have been counted.
+        var isNew = player.Counted is not { } counted || counted.Match != _world.MatchNumber || counted.Account != account;
+        _accounts!.Count(account, isNew ? result : result.Since(player.Counted!.Value.Result), again);
+        player.Counted = (_world.MatchNumber, account, result);
     }
 
     private MatchResult ResultOf(Ship ship, bool ended)
@@ -307,6 +366,8 @@ public sealed class RunningGame
                 _emptyFor += 1.0 / TickRate;
                 return;
             }
+            foreach (var away in _away) away.SecondsLeft -= 1.0 / TickRate;
+            _away.RemoveAll(a => a.SecondsLeft <= 0);
             if (IsWaiting) _untilStart -= 1.0 / TickRate;
             else
             {
