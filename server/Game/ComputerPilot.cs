@@ -159,8 +159,10 @@ public sealed class ComputerPilot(Ship ship, Random random)
         if (!threatened && monster is not null && Distance(world, monster.X, monster.Y) < (monster is StarKraken ? KrakenSight : Ship.Hero == Hero.Wilma ? HunterSight : Threat))
             target = monster.Parts.MinBy(p => Distance(world, p.X, p.Y));
 
+        if (!threatened && target is not MonsterPart && StationTarget(world, skill) is { } hostile) target = hostile;
+
         var enemyBase = world.Bases[1 - Ship.Side];
-        if (target is not MonsterPart && _raids && enemyBase.Vulnerable && !threatened) target = enemyBase;
+        if (target is not (MonsterPart or Station or Stinger) && Raids(world) && !threatened) target = enemyBase;
 
         if (Dodge(world, target) is { } dodge) return dodge;
         if (!Ship.InBase && DodgeStrike(world, skill) is { } aside) return aside;
@@ -183,6 +185,20 @@ public sealed class ComputerPilot(Ship ship, Random random)
         return target is null ? new ShipInput(false, false, false, Brake: true) : Attack(world, skill, target);
     }
 
+    /// <summary>A Stinger that is after it, or the station itself when it is near and the ship is in good shape. Easy ones, and those on their way to the other base, leave the station alone.</summary>
+    private ITarget? StationTarget(World world, PilotSkill skill)
+    {
+        if (world.Station is not { Solid: true } station) return null;
+        if (station.IsAngryAt(Ship) && station.Stingers.Where(s => Distance(world, s.X, s.Y) < StingerSight).MinBy(s => Distance(world, s.X, s.Y)) is { } stinger) return stinger;
+        if (!skill.Weapons || Raids(world) || Ship.Health < Ship.MaxHealth * GoodShape || Distance(world, station.X, station.Y) > StationSight) return null;
+        // It is too strong for one alone, until its shield is gone.
+        return station.Shield <= 0 || world.Ships.Any(s => s != Ship && s.Side == Ship.Side && s.Solid && world.Room(s, station.X, station.Y) < StationSight) ? station : null;
+    }
+
+    private bool Raids(World world) => _raids && world.Bases[1 - Ship.Side].Vulnerable;
+
+    private const double StingerSight = 300;
+    private const double StationSight = 700;
     private const double KrakenSight = 800;
     private const double GoodShape = 0.75;
     private const double HunterSight = 900;
@@ -220,6 +236,7 @@ public sealed class ComputerPilot(Ship ship, Random random)
             Ship s => (s.VelocityX, s.VelocityY),
             Rock r => (r.VelocityX, r.VelocityY),
             MonsterPart p => (p.Monster.VelocityX, p.Monster.VelocityY),
+            Stinger s => (s.VelocityX, s.VelocityY),
             _ => (0.0, 0.0),
         };
         var relativeX = velocityX - Ship.VelocityX;
@@ -286,6 +303,8 @@ public sealed class ComputerPilot(Ship ship, Random random)
             if (other != Ship && other.Solid && (other != target || Distance(world, other.X, other.Y) < TooClose)) Check(other.X, other.Y, other.VelocityX, other.VelocityY, other.Radius);
         foreach (var home in world.Bases)
             if (home.Side != Ship.Side && (home != target || Distance(world, home.X, home.Y) < HomeBase.Size + 100)) Check(home.X, home.Y, 0, 0, HomeBase.Size);
+
+        if (world.Station is { Solid: true } station && (station != target || Distance(world, station.X, station.Y) < station.Radius + 100)) Check(station.X, station.Y, 0, 0, station.Radius);
 
         if (away is not { } direction) return null;
         var off = TurnTo(Math.Atan2(direction.Y, direction.X));

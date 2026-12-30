@@ -22,11 +22,15 @@ public sealed record BaseCondition(double Health, double MaxHealth, double Shiel
 /// <summary>Level goes from 1, and NextPrice is null for the best gun.</summary>
 public sealed record GunState(int Level, double Angle, double Range, int? NextPrice);
 
+/// <summary>The neutral space station. ArrivesIn is in seconds, and Guns has where each of them points.</summary>
+public sealed record StationState(double X, double Y, double Shield, double MaxShield, double Health, double MaxHealth, double ArrivesIn, bool Angry, IEnumerable<double> Guns, IEnumerable<StingerState> Stingers);
+public sealed record StingerState(int Id, double X, double Y, double Angle, double Health, double MaxHealth);
+
 /// <summary>StartsIn is how many seconds the waiting room is still open, or null when the game has started. Host is the ship of the player who can start it.
 /// Computers is how good the computer ships in the empty places are, or null when they stay empty.</summary>
 public sealed record RoomState(double? StartsIn, int Host, int TeamSize, Difficulty? Computers);
 
-public sealed record StateMessage(long Tick, int Wave, double NextWaveIn, MatchState Match, IReadOnlyList<BaseCondition> Bases, RoomState Room, IReadOnlyList<ShipState> Ships,
+public sealed record StateMessage(long Tick, int Wave, double NextWaveIn, MatchState Match, StationState? Station, IReadOnlyList<BaseCondition> Bases, RoomState Room, IReadOnlyList<ShipState> Ships,
     IReadOnlyList<ShotState> Shots, IReadOnlyList<BeamState> Beams, IReadOnlyList<RockState> Rocks, IReadOnlyList<PickupState> Pickups, IReadOnlyList<CrashState> Crashes, IReadOnlyList<HoleState> Holes,
     IReadOnlyList<MonsterState> Monsters)
 {

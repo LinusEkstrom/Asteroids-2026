@@ -8,6 +8,8 @@ import { drawEmber, drawKraken, drawMoth, drawRay, drawWorm, KRAKEN, MOTH, RAY, 
 import { drawRock, drawThrown, ROCK_RADIUS } from './rocks.ts';
 import { COLORS, drawShip, drawShipFires, wearOf } from './ships.ts';
 import { Space } from './space.ts';
+import { drawStation, drawStationPointer, drawStinger } from './station.ts';
+import type { StationState } from './protocol.ts';
 import { TEAMS } from './teams.ts';
 import { viewFor } from './view.ts';
 import { delta } from './wrap.ts';
@@ -60,7 +62,7 @@ export class Renderer {
     this.space = new Space(world);
   }
 
-  draw({ ships, shots, beams, rocks, pickups, monsters, guns }: Scene, ownId: number, now: number, { match, bases, crashes, holes }: Pick<State, 'match' | 'bases' | 'crashes' | 'holes'>): void {
+  draw({ ships, shots, beams, rocks, pickups, monsters, guns, station }: Scene, ownId: number, now: number, { match, bases, crashes, holes }: Pick<State, 'match' | 'bases' | 'crashes' | 'holes'>): void {
     const own = ships.find((s) => s.id === ownId);
     if (!own) return;
     const { ctx, canvas, world } = this;
@@ -116,6 +118,8 @@ export class Renderer {
       drawBase(ctx, base, { own: base.side === own.side, condition: { ...condition, gun: { ...condition.gun, angle: guns[base.side] ?? condition.gun.angle } }, hit: now - memory.at < 120, note: noteFor(match, base.side) }, now);
       ctx.restore();
     }
+    this.explosions.watchStation(match.phase === 1 ? station : null, now);
+    if (station) this.drawStation(station, place, now);
     for (const hole of holes) {
       ctx.save();
       ctx.translate(...place(hole.x, hole.y));
@@ -154,6 +158,13 @@ export class Renderer {
     // A swarm shows the seconds that it stays charmed at one of its moths.
     const counting = new Set([0, 1].map((side) => monsters.find((m) => m.kind === MOTH && m.side === side)?.id));
     for (const monster of monsters) this.drawMonster(monster, ...place(monster.x, monster.y), now, own, monster.kind !== MOTH || counting.has(monster.id));
+    for (const stinger of station?.stingers ?? []) {
+      ctx.save();
+      ctx.translate(...place(stinger.x, stinger.y));
+      drawStinger(ctx, stinger, station!.angry, this.wasJustHit(`stinger ${stinger.id}`, stinger.health, now), now);
+      if (stinger.health < stinger.maxHealth) drawBars(ctx, { shield: 0, health: stinger.health / stinger.maxHealth }, 8, 30);
+      ctx.restore();
+    }
     for (const beam of beams) {
       ctx.save();
       ctx.translate(...place(beam.x, beam.y));
@@ -238,6 +249,22 @@ export class Renderer {
         ctx.restore();
       }
     }
+    ctx.restore();
+  }
+
+  private drawStation(station: StationState, place: (x: number, y: number) => [number, number], now: number): void {
+    const { ctx, view } = this;
+    const [x, y] = place(station.x, station.y);
+    const hit = this.wasJustHit('station', station.health + station.shield, now);
+    const fit = Math.min((view.width / 2 - 26) / Math.abs(x), (view.height / 2 - 26) / Math.abs(y));
+    ctx.save();
+    ctx.translate(x, y);
+    if (Math.abs(x) < view.width / 2 + 180 && Math.abs(y) < view.height / 2 + 180) drawStation(ctx, station, hit, now);
+    ctx.restore();
+    if (fit >= 1) return;
+    ctx.save();
+    ctx.translate(x * fit, y * fit);
+    drawStationPointer(ctx, station, now);
     ctx.restore();
   }
 

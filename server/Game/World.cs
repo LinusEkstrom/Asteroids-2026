@@ -3,7 +3,7 @@ namespace Asteroids.Server.Game;
 /// <summary>The game rules. Knows nothing about networking and is not thread-safe; GameHost does the locking.</summary>
 /// <param name="random">Decides where rocks appear. Leave it out for a predictable world without rocks.</param>
 /// <param name="rules">Leave it out to play without matches, where the game never ends and bases can't be damaged.</param>
-public sealed class World(double width, double height, Random? random = null, MatchRules? rules = null)
+public sealed partial class World(double width, double height, Random? random = null, MatchRules? rules = null)
 {
     public const int MaxShips = 8;
     public const double WaveDelay = 3.0; // seconds until the next wave when all rocks are gone
@@ -73,6 +73,7 @@ public sealed class World(double width, double height, Random? random = null, Ma
         _pickups.Clear();
         _holes.Clear();
         _monsters.Clear();
+        ForgetStation();
         (Wave, _untilWave) = (0, WaveDelay);
         (_untilRay, _krakens) = (0, 0);
         foreach (var home in Bases) home.Reset();
@@ -391,6 +392,7 @@ public sealed class World(double width, double height, Random? random = null, Ma
         if (!rock.Alive) return;
         ITarget? hit = _ships.Find(s => s.Side != thrower.Side && s.Solid && Room(s, rock.X, rock.Y) < rock.Radius);
         hit ??= _monsters.Where(m => m.Alive).SelectMany(m => m.Parts).FirstOrDefault(p => p.Team != thrower.Side && Room(p, rock.X, rock.Y) < rock.Radius);
+        hit ??= StationTargets.FirstOrDefault(t => Room(t, rock.X, rock.Y) < rock.Radius);
         if (hit is null) return;
         Crashed(hit, rock, HeroClass.ThrowSpeed);
         hit.TakeDamage(rock.ThrownDamage, thrower);
@@ -580,7 +582,11 @@ public sealed class World(double width, double height, Random? random = null, Ma
             else foreach (var ship in _ships) Crashed(ship, rock, Collisions.Bounce(ship, rock, Width, Height));
         }
 
-        if (random is not null && Phase == MatchPhase.Playing && Players > 0) MoveMonsters(random, seconds);
+        if (random is not null && Phase == MatchPhase.Playing && Players > 0)
+        {
+            MoveMonsters(random, seconds);
+            StepStation(random, seconds);
+        }
         MoveShots(seconds);
         foreach (var ship in _ships)
         {
@@ -741,6 +747,7 @@ public sealed class World(double width, double height, Random? random = null, Ma
             _rocks.Clear();
             _pickups.Clear();
             _monsters.Clear();
+            ForgetStation();
             Wave = 0;
             _untilWave = WaveDelay;
             return;
@@ -929,7 +936,7 @@ public sealed class World(double width, double height, Random? random = null, Ma
         return best;
     }
 
-    private ITarget[] Targets() => [.. _ships, .. _rocks, .. _monsters.SelectMany(m => m.Parts)];
+    private ITarget[] Targets() => [.. _ships, .. _rocks, .. _monsters.SelectMany(m => m.Parts), .. StationTargets];
 
     internal double Room(ITarget target, double x, double y)
     {

@@ -20,6 +20,7 @@ import { nameOf } from '../src/ships.ts';
 import { clock, noteFor } from '../src/render.ts';
 import type { ShipState, State } from '../src/protocol.ts';
 import { placesOf } from '../src/room.ts';
+import { stationNews } from '../src/station.ts';
 import { outcome } from '../src/results.ts';
 import { listen } from '../src/sound.ts';
 import { viewFor } from '../src/view.ts';
@@ -377,6 +378,25 @@ test('the kraken is announced, and both teams hear who beat it', () => {
 test('a base burns more below 75, 50 and 25 percent, and not when it has healed', () => {
   const fires = (health: number) => damageOf({ health, maxHealth: 3000 }).fires;
   assert.deepEqual([3000, 2250, 2249, 1500, 1499, 750, 749, 1].map(fires), [0, 0, 1, 1, 3, 3, 6, 6]);
+});
+
+test('the station is announced, and its end only when it was destroyed in the match', () => {
+  const state = (station: object | null, phase = 1) => ({ station, match: { phase } }) as unknown as State;
+  assert.match(stationNews(state(null), state({ arrivesIn: 30, shield: 900 }))!, /arrives in 30/);
+  assert.match(stationNews(state({ arrivesIn: 0.05, shield: 900 }), state({ arrivesIn: 0, shield: 900 }))!, /is here/);
+  assert.match(stationNews(state({ arrivesIn: 0, shield: 5 }), state({ arrivesIn: 0, shield: 0 }))!, /shield .* is down/);
+  assert.equal(stationNews(state({ arrivesIn: 0, shield: 0 }), state({ arrivesIn: 0, shield: 60 })), null);
+  assert.match(stationNews(state({ arrivesIn: 0, shield: 0 }), state(null))!, /destroyed/);
+  assert.equal(stationNews(state({ arrivesIn: 0, shield: 0 }), state(null, 0)), null);
+});
+
+test('Stingers glide between two states, also across the edge of the world', () => {
+  const buffer = new StateBuffer({ width: 3200, height: 1800, tickRate: 60 });
+  const state = (tick: number, x: number) => ({ tick, bases: [], ships: [], shots: [], beams: [], rocks: [], pickups: [], monsters: [], station: { x: 1600, y: 0, guns: [0], stingers: [{ id: 1, x, y: 1790, angle: 0 }] } }) as unknown as State;
+  buffer.add(state(60, 3190), 1000);
+  buffer.add(state(63, 10), 1050);
+  const drawn = buffer.at(1100).station!.stingers[0]!;
+  close(drawn.x, 0);
 });
 
 test('only the address with ?owner shows the buttons that delete scores', () => {

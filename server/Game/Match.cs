@@ -22,6 +22,9 @@ public sealed record MatchRules
     public double Moths { get; init; } = 60;
     /// <summary>From when a coin ray glides around.</summary>
     public double Ray { get; init; } = 4 * 60;
+    /// <summary>When the neutral space station is there, and how long after it was destroyed the next one is. The warning comes 30 seconds before.</summary>
+    public double Station { get; init; } = 3 * 60;
+    public double StationAgain { get; init; } = 5 * 60;
     /// <summary>When the Star Kraken wakes up, and when it comes back if it was beaten. The warning comes 30 seconds before.</summary>
     public double Kraken { get; init; } = 7 * 60;
     public double KrakenAgain { get; init; } = 12 * 60;

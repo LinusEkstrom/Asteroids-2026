@@ -8,6 +8,7 @@ import type { Input, MatchState, NameRefused, Pong, Settings, ShipState, State, 
 import { clock, Renderer } from './render.ts';
 import { Results } from './results.ts';
 import { WaitingRoom } from './room.ts';
+import { stationNews, STATION_NAME } from './station.ts';
 import { Shop } from './shop.ts';
 import { Sound } from './sound.ts';
 import { forgetTeam, savedName, savedSettings, savedTeam, saveName, SettingsPanel } from './settings.ts';
@@ -95,6 +96,7 @@ function connect(newGame: Exclude<Choice, string> | null = null, chosen = newGam
         else if (message.match.phase === 2) shop.close();
         if (before && !isNewMatch) {
           tellAbout(before.match, message.match);
+          tellAboutStation(before, message);
           tellAboutMonsters(before, message);
         }
       }
@@ -146,13 +148,14 @@ function showStart(message = ''): void {
   start.show(message);
 }
 
-function statusFor({ match, wave, nextWaveIn, room, monsters, bases, ships }: State): string {
+function statusFor({ match, wave, nextWaveIn, room, monsters, bases, ships, station }: State): string {
   if (room.startsIn !== null) return '';
   if (match.phase === 0) return `The match starts in ${Math.ceil(match.left)}`;
   if (match.phase === 2) return '';
   const kraken = monsters.find((m) => m.wakesIn > 0);
   if (kraken) return `The Star Kraken wakes in ${clock(kraken.wakesIn)} · match ends in ${clock(match.left)}`;
   const own = ships.find((s) => s.id === game?.id);
+  if (station && station.arrivesIn > 0) return `The ${STATION_NAME} arrives in ${clock(station.arrivesIn)} · match ends in ${clock(match.left)}`;
   const power = own ? bases[1 - own.side]!.weakFor : 0;
   if (power > 0 && match.onlySide === null) return `Double damage to the other base for ${clock(power)} · match ends in ${clock(match.left)}`;
   return `${wave === 0 ? 'Rocks are coming' : `Wave ${wave}`} · next wave in ${clock(nextWaveIn)} · match ends in ${clock(match.left)}`;
@@ -164,6 +167,12 @@ function tellAbout(before: MatchState, now: MatchState): void {
   if (before.phase === 0) panel.say(now.onlySide === null ? 'Go! Destroy the other base to win' : 'Go! Protect your base from the rocks');
   else if (before.baseSafeFor > 0 && now.baseSafeFor <= 0) panel.say(now.onlySide === null ? 'Bases can be damaged now' : 'Rocks can damage your base now');
   else if (before.baseSales && !now.baseSales) panel.say('No more shield or repairs for bases');
+}
+
+/** Says what happens with the neutral station. */
+function tellAboutStation(before: State, now: State): void {
+  const news = stationNews(before, now);
+  if (news) panel.say(news);
 }
 
 /** A word of warning when a rock with something inside turns up. */

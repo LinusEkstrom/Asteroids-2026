@@ -1,13 +1,14 @@
-import type { BeamState, CrashState, RockState, ShipState, ShotState, MonsterState } from './protocol.ts';
+import type { BeamState, CrashState, RockState, ShipState, ShotState, StationState, StingerState, MonsterState } from './protocol.ts';
 import { levelGain } from './heroes.ts';
 import { wearOf } from './ships.ts';
 import { ROCK_RADIUS } from './rocks.ts';
 import { COLORS } from './ships.ts';
+import { STATION_COLOR } from './station.ts';
 import { TEAMS } from './teams.ts';
 
-/** What a base fires has the color of its team. Those numbers come after the colors of ships. */
+/** What a base fires has the color of its team. Those numbers come after the colors of ships, and then comes the neutral station. */
 function colorOf(number: number): string {
-  return (COLORS[number]?.value ?? TEAMS[number - COLORS.length]?.color)!;
+  return (COLORS[number]?.value ?? TEAMS[number - COLORS.length]?.color) ?? STATION_COLOR;
 }
 
 interface Piece { angle: number; speed: number; size: number; color: string }
@@ -482,6 +483,16 @@ export class Explosions {
       else this.start(x, y, now, { count: monster.kind === 1 ? 14 : 50, size: monster.kind === 1 ? 0.45 : 1.1, glow: 1, colors });
     }
     this.monsters = present;
+  }
+
+  private station: StationState | null = null;
+
+  /** The neutral station and its Stingers burst when they are destroyed. The Stingers go with the station. */
+  watchStation(station: StationState | null, now: number): void {
+    const lost: StingerState[] = this.station?.stingers.filter((a) => !station?.stingers.some((b) => b.id === a.id)) ?? [];
+    for (const { x, y } of lost) this.start(x, y, now, { count: 20, size: 0.6, glow: 1, colors: ['#ffffff', STATION_COLOR, '#ff8a3c', '#8f7a5c'] });
+    if (this.station && !station) this.destroyBase(this.station.x, this.station.y, now, STATION_COLOR);
+    this.station = station;
   }
 
   /** A home base blows up, in several bursts. */

@@ -134,6 +134,18 @@ Tests: `dotnet test` in the main folder and `npm test` in `client`. GitHub runs 
 
 A new wave of rocks comes every minute, or sooner when all rocks are gone. Small arrows point to the last five.
 
+## Hermit Station
+
+At minute 3 a space station that belongs to no team arrives, equally far from both bases, after a warning of 30 seconds. A yellow lamp at the edge of the screen points to it. It leaves everyone alone until somebody shoots at it or its Stingers. Then its lamp turns red, and it goes for that ship until it has been left in peace for 8 seconds.
+
+![A ship attacks the Hermit Station, and three Stingers come after it](docs/hermit-station.jpg)
+
+- **Shield and health:** shoot down the shield first, 900 on hard, and then the health, 1500. On easy it has 60% of that. The shield grows back when nobody has hit the station for 10 seconds, but the health doesn't.
+- **Defence:** two guns that run on a rail around it, and three Stingers, or two on easy. Stingers are small fighters that circle the station and fly out at whoever attacks. They have 30 health and give 25 points, 10 experience and 5 coins. A new one launches 15 seconds after one is lost.
+- **Reward:** two rare and three good power-ups and 80 coins, for whoever picks them up. Everyone who hit it in the last 30 seconds gets 200 experience, and the last hit gives 400 points.
+
+It is not a monster, so Wilma can't whistle at it or charm it. Another one arrives 5 minutes after it was destroyed. Computer ships on easy leave it alone, and the others attack it when a teammate is near. The numbers are in `server/Game/Station.cs`, and the times in `server/Game/Match.cs`.
+
 ## Matches
 
 A match starts with 15 seconds in your base and 30 coins for something small. Then you win by destroying the other team's base. Shots take its shield first, which is the outer ring, and then its health. Bases can't be damaged for the first 2 minutes. Each base has a gun that fires by itself at opponents inside the dotted circle, and at anyone who damages the base from farther away. It also breaks rocks that come close, and what they drop is for whoever picks it up. Rocks that get through damage the base, bigger ones more. Better guns, which hit harder and aim better, are sold in the shop, one step at a time. How well they aim follows easy, moderate and hard under "Game", but a ship that stands still is hit most of the time. More shield and repairs for your own base are sold in the shop. Both take 30 seconds, and wait while the base is under attack. A damaged base burns, more below 75, 50 and 25% health, and while it is repaired there is a small worker at each fire who puts it out. They are sold until 12 minutes have passed, and after 15 minutes the base in the best shape wins. A new match starts by itself after the results.

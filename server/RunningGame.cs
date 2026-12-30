@@ -240,8 +240,12 @@ public sealed class RunningGame
         }
     }
 
+    private static StationState? Describe(Station? station) => station is null ? null : new(station.X, station.Y,
+        Math.Round(station.Shield, 1), station.MaxShield, Math.Round(station.Health, 1), station.MaxHealth, Math.Round(station.ArrivesIn, 1), station.Angry, station.GunAngles.Select(a => Math.Round(a, 3)),
+        station.Stingers.Select(s => new StingerState(s.Id, Math.Round(s.X, 1), Math.Round(s.Y, 1), Math.Round(s.Angle, 3), Math.Round(s.Health, 1), Stinger.FullHealth)));
+
     private static StateMessage Describe(World world, RoomState room) => new(world.Tick, world.Wave, Math.Round(world.NextWaveIn, 1),
-        new MatchState(world.MatchNumber, world.Phase, Math.Round(world.PhaseLeft, 1), Math.Round(world.BaseSafeFor, 1), world.BaseSales, world.Winner, world.OnlySide),
+        new MatchState(world.MatchNumber, world.Phase, Math.Round(world.PhaseLeft, 1), Math.Round(world.BaseSafeFor, 1), world.BaseSales, world.Winner, world.OnlySide), Describe(world.Station),
         [.. world.Bases.Select(b => new BaseCondition(Math.Round(b.Health, 1), HomeBase.MaxHealth, Math.Round(b.Shield, 1), HomeBase.FirstShield, HomeBase.MaxShield, Math.Round(b.Healing), Math.Round(b.ShieldComing), b.UnderAttack, b.WorkPaused,
             new GunState(b.Gun.Level, Math.Round(b.Gun.Angle, 3), b.Gun.Class.Range, b.Gun.NextPrice), Math.Round(b.WeakFor, 1)))],
         room,

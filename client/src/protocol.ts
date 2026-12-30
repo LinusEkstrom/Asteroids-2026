@@ -19,13 +19,17 @@ export interface BaseState { side: number; x: number; y: number; radius: number 
 /** startsIn is how many seconds the waiting room is still open, or null when the game has started, and host the ship of the first player, who can start it, change the computer ships and remove others.
  * computers goes from 0, easy, to 2, hard, or is null when free places stay empty. */
 export interface RoomState { startsIn: number | null; host: number; teamSize: number; computers: number | null }
-export interface State { type: 'state'; tick: number; wave: number; /** In seconds. */ nextWaveIn: number; match: MatchState; /** In the order of teams. */ bases: BaseCondition[]; room: RoomState; ships: ShipState[]; shots: ShotState[]; beams: BeamState[]; rocks: RockState[]; pickups: PickupState[]; /** The last ones, each for a moment. */ crashes: CrashState[]; /** Black holes. */ holes: HoleState[]; monsters: MonsterState[] }
+export interface State { type: 'state'; tick: number; wave: number; /** In seconds. */ nextWaveIn: number; match: MatchState; /** The neutral space station, or null when there is none. */ station: StationState | null; /** In the order of teams. */ bases: BaseCondition[]; room: RoomState; ships: ShipState[]; shots: ShotState[]; beams: BeamState[]; rocks: RockState[]; pickups: PickupState[]; /** The last ones, each for a moment. */ crashes: CrashState[]; /** Black holes. */ holes: HoleState[]; monsters: MonsterState[] }
 /** Body is x and y for each part, with the head first. */
 export interface MonsterState { id: number; kind: number; x: number; y: number; angle: number; health: number; maxHealth: number; age: number; body: number[]; /** Seconds, for the Star Kraken. */ wakesIn: number; /** x, y and age of each burning spot. */ trail: number[]; strikes: { angle: number; length: number; age: number }[]; /** The team that it helps while it is charmed, or null. */ side: number | null; /** In seconds. */ charmedFor: number; frozen: boolean; /** From 1 to 5. */ level: number; /** It was just too strong for a skill. */ resisted: boolean }
 /** age is in seconds. */
 export interface HoleState { x: number; y: number; age: number }
 /** Two things that ran into each other. strength goes from 0 to 1, and ships are the ids of those in it. */
 export interface CrashState { id: number; x: number; y: number; strength: number; ships: number[] }
+/** arrivesIn is in seconds, and guns has where each of them points. */
+export interface StationState { x: number; y: number; shield: number; maxShield: number; health: number; maxHealth: number; arrivesIn: number; /** Somebody has just attacked it. */ angry: boolean; guns: number[]; stingers: StingerState[] }
+/** A small fighter that defends the station. */
+export interface StingerState { id: number; x: number; y: number; angle: number; health: number; maxHealth: number }
 export interface MatchState {
   /** Goes up by one with every match. */
   number: number;
