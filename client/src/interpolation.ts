@@ -3,6 +3,8 @@ import { delta, wrap } from './wrap.ts';
 
 /** How far behind the server we draw, so that there is normally a newer state to move towards. */
 const DELAY_MS = 75;
+/** When messages are this much later than the clock says, the server has paused, so set the clock again instead of drifting. In milliseconds. */
+const PAUSED_MS = 250;
 /** Seconds. */
 const SHOTS_CATCH_UP = 0.5;
 
@@ -25,7 +27,7 @@ export class StateBuffer {
     const time = (state.tick * 1000) / this.world.tickRate;
     // Follow the fastest messages at once and drift slowly towards slower ones, so one late message changes little.
     const offset = time - now;
-    this.clockOffset = this.clockOffset === null || offset > this.clockOffset
+    this.clockOffset = this.clockOffset === null || offset > this.clockOffset || offset < this.clockOffset - PAUSED_MS
       ? offset
       : this.clockOffset + (offset - this.clockOffset) * 0.02;
     const { ships, shots, beams, rocks, pickups, monsters, station } = state;

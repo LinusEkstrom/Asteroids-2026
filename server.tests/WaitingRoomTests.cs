@@ -47,12 +47,28 @@ public class WaitingRoomTests
         foreach (var player in new[] { ann, bo })
         {
             var state = StateFor(player);
-            Assert.Equal((0, 15.0), (state.GetProperty("tick").GetInt64(), state.GetProperty("match").GetProperty("left").GetDouble()));
+            Assert.Equal(15, state.GetProperty("match").GetProperty("left").GetDouble()); // The world stands still,
+            Assert.InRange(state.GetProperty("tick").GetInt64(), 590, 594); // but the clock doesn't.
             Assert.Equal(ann.Ship.Id, state.GetProperty("room").GetProperty("host").GetInt32());
         }
         Run(1.1);
         Assert.Null(StartsIn);
         Assert.Equal(14, StateFor(bo).GetProperty("match").GetProperty("left").GetDouble(), 0.11);
+    }
+
+    [Fact]
+    public void Whoever_joins_while_the_shield_of_a_base_is_gone_hears_how_large_it_is_with_a_shield()
+    {
+        var lobby = new Lobby(new MatchRules { Waiting = 0, Opening = 0, BaseSafe = 0 }, new ServerAddress(null), new HighScores(null));
+        var (game, ann) = lobby.Create(Two, "Ann")!.Value;
+        lobby.Advance();
+        lobby.Advance();
+        game.Bases[1].TakeDamage(HomeBase.FirstShield, ann.Ship);
+        Assert.Equal(0, game.Bases[1].Shield);
+
+        Assert.True(game.Join(null, "Bo")!.Outbox.Reader.TryRead(out var welcome));
+        foreach (var home in JsonDocument.Parse(welcome).RootElement.GetProperty("bases").EnumerateArray())
+            Assert.Equal(HomeBase.Size, home.GetProperty("radius").GetDouble());
     }
 
     [Fact]

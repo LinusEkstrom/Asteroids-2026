@@ -11,6 +11,7 @@ public sealed record WelcomeMessage(int Id, double Width, double Height, int Tic
     public string Type => "welcome";
 }
 
+/// <summary>Radius is that of the shield, also while it is gone, because pages only hear it when they join.</summary>
 public sealed record BaseState(int Side, double X, double Y, double Radius);
 
 /// <summary>Left is how many seconds this phase has left, and BaseSafeFor how many until bases can be damaged.
