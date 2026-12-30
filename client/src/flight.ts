@@ -39,16 +39,28 @@ const DASH_PUSH = 2200;
 const SLOW = 0.5;
 const BOUNCINESS = 0.9;
 const BASE_BOUNCINESS = 0.6;
+/** With a joystick a ship first turns roughly the right way, and thrusts then. In radians. */
+const FACING = 1;
 
 /** The ship a moment later. since is how long ago the flight started, for the rocks. */
 export function fly(ship: Flight, input: Input, seconds: number, around: Surroundings, since: number): Flight {
   const { width, height } = around;
   const kind = SHIPS[ship.level]!;
   const hero = HEROES[ship.hero] ?? OTHERS;
-  const angle = ship.angle + (Number(input.right) - Number(input.left)) * TURN_SPEED * seconds;
+  // Aim is where a joystick points, and push how far out it is.
+  const stick = input.aim != null;
+  const off = stick ? delta(ship.angle, input.aim!, 2 * Math.PI) : 0;
+  const most = TURN_SPEED * seconds;
+  const angle = ship.angle + (stick ? Math.max(-most, Math.min(most, off)) : (Number(input.right) - Number(input.left)) * most);
+  const thrusts = input.thrust && Math.abs(off) < FACING;
+  const share = input.push ?? 1;
+  const wanted = stick && share < 1 ? share * MAX_SPEED * hero.topSpeed : Infinity;
   let { vx, vy } = ship;
   const push = (force: number) => { vx += Math.cos(angle) * force * seconds; vy += Math.sin(angle) * force * seconds; };
-  if (input.thrust) push(kind.acceleration * hero.acceleration);
+  if (thrusts) {
+    const forward = vx * Math.cos(angle) + vy * Math.sin(angle);
+    push(Math.max(0, Math.min(kind.acceleration * hero.acceleration, (wanted - forward) / seconds)));
+  }
   const dashFor = ship.inBase ? 0 : Math.max(0, ship.dashFor - seconds);
   if (dashFor > 0) push(DASH_PUSH);
   const topSpeed = dashFor > 0 ? DASH_SPEED : Math.max(MAX_SPEED * hero.topSpeed * (ship.slow ? SLOW : 1), ship.topSpeed - 900 * seconds);
@@ -57,6 +69,7 @@ export function fly(ship: Flight, input: Input, seconds: number, around: Surroun
   const speed = Math.hypot(vx, vy) * scale;
   if (speed > topSpeed) scale *= topSpeed / speed;
   if (input.brake && speed > 0) scale *= Math.max(0, 1 - (kind.braking * seconds) / Math.min(speed, topSpeed));
+  else if (thrusts && dashFor <= 0 && speed > wanted) scale *= 1 - Math.min(kind.braking * seconds, speed - wanted) / speed;
   if (ship.inBase && !input.thrust && speed > 0) scale *= Math.max(0, Math.exp(-BASE_DRAG * seconds) - (BASE_BRAKING * seconds) / Math.min(speed, topSpeed));
   vx *= scale;
   vy *= scale;

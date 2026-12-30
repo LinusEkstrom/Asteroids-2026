@@ -1,29 +1,30 @@
+import { icon, type IconName, paintShip } from './icons.ts';
 import { usesLetters } from './keyboard.ts';
 import type { BaseCondition, ShipState } from './protocol.ts';
 
 /** In the order of ShopItem in server/Game/Shop.cs. level is set for ships, and part for what isn't always there. */
-export const ITEMS: { name: string; what: string; level?: number; part?: 'base' | 'starters'; /** A letter that buys it while the shop is open. */ key?: string }[] = [
-  { name: 'Heavy shots', what: '40 shots' },
-  { name: 'Short laser', what: '15 beams' },
-  { name: 'Long laser', what: '10 beams' },
-  { name: 'Cluster bomb', what: '3 bombs' },
-  { name: 'Repair', what: '10 a second' },
-  { name: 'Shield', what: '+50 shield' },
-  { name: 'Fighter', what: '150 health', level: 1 },
-  { name: 'Cruiser', what: '200 health', level: 2 },
-  { name: 'Repair base', what: '+20% in 30 s', part: 'base', key: 'Q' },
-  { name: 'Base shield', what: '+50% in 30 s', part: 'base', key: 'W' },
-  { name: 'Heavy shots', what: '10 shots', part: 'starters' },
-  { name: 'Short laser', what: '3 beams', part: 'starters' },
-  { name: 'Small shield', what: '+20 shield', part: 'starters' },
-  { name: 'Better gun', what: '', part: 'base', key: 'E' },
+export const ITEMS: { name: string; amount: string; icon?: IconName; level?: number; part?: 'base' | 'starters'; /** A letter that buys it while the shop is open. */ key?: string }[] = [
+  { name: 'Heavy shots', amount: '×40', icon: 'heavy' },
+  { name: 'Short laser', amount: '×15', icon: 'short' },
+  { name: 'Long laser', amount: '×10', icon: 'long' },
+  { name: 'Cluster bomb', amount: '×3', icon: 'cluster' },
+  { name: 'Repair', amount: '10 a second', icon: 'repair' },
+  { name: 'Shield', amount: '+50', icon: 'shield' },
+  { name: 'Fighter', amount: '150 health', level: 1 },
+  { name: 'Cruiser', amount: '200 health', level: 2 },
+  { name: 'Repair base', amount: '+20% in 30 s', icon: 'baseRepair', part: 'base', key: 'Q' },
+  { name: 'Base shield', amount: '+50% in 30 s', icon: 'baseShield', part: 'base', key: 'W' },
+  { name: 'Heavy shots', amount: '×10', icon: 'heavy', part: 'starters' },
+  { name: 'Short laser', amount: '×3', icon: 'short', part: 'starters' },
+  { name: 'Small shield', amount: '+20', icon: 'shield', part: 'starters' },
+  { name: 'Better gun', amount: '', icon: 'gun', part: 'base', key: 'E' },
 ];
 /** The guns of a base, in the order of GunClass in server/Game/BaseGun.cs. Every base starts with the first. */
 export const GUNS = [
-  { name: 'Basic gun', what: '' },
-  { name: 'Fast gun', what: 'faster, stronger' },
-  { name: 'Heavy gun', what: 'aims better' },
-  { name: 'Laser gun', what: 'rarely misses' },
+  { name: 'Basic gun', amount: '' },
+  { name: 'Fast gun', amount: 'Faster, stronger' },
+  { name: 'Heavy gun', amount: 'Aims better' },
+  { name: 'Laser gun', amount: 'Rarely misses' },
 ];
 /** Weapons are bought with the same key that chooses them, so the first item is on 2. */
 const FIRST_KEY = 2;
@@ -59,54 +60,45 @@ export function refusal(item: number, own: ShipState, price: number, home: BaseC
 
 export interface ShopActions { buy: (item: number) => void; change: (level: number) => void; refuse: () => void }
 
-/** The list of things to buy, which only opens in your own base. */
+type Tab = 'start' | 'ship' | 'base';
+const TABS: Tab[] = ['start', 'ship', 'base'];
+
+interface Tile { button: HTMLButtonElement; key: HTMLElement; name: HTMLElement; amount: HTMLElement; price: HTMLElement; picture: HTMLCanvasElement | null }
+
+/** The tiles with things to buy, which only open in your own base. A low window shows one part at a time, with tabs. */
 export class Shop {
   private readonly root = document.querySelector<HTMLElement>('#shop')!;
   private readonly coins = document.querySelector<HTMLElement>('#shop-coins')!;
-  private readonly rows: { button: HTMLButtonElement; name: HTMLElement; what: HTMLElement; price: HTMLElement }[];
-  private readonly scout: HTMLButtonElement;
+  private readonly tabs = new Map(TABS.map((tab) => [tab, document.querySelector<HTMLButtonElement>(`#shop-tabs [data-tab=${tab}]`)!]));
+  private readonly parts = new Map(TABS.map((tab) => [tab, document.querySelector<HTMLElement>(`#shop-${tab}`)!]));
+  private readonly tiles: Tile[];
+  private readonly scout: Tile;
   private readonly actions: ShopActions;
   private prices: number[] = [];
   private own: ShipState | null = null;
   /** Our base, while things for it are for sale. */
   private home: BaseCondition | null = null;
-  private readonly starters: HTMLElement;
+  private tab: Tab = 'ship';
   private shown = '';
+  private painted = '';
 
   constructor(actions: ShopActions) {
     this.actions = actions;
-    const list = document.querySelector('#shop-items')!;
-    const add = (to: Element, key: string, name: string, what: string, action: () => void) => {
+    const add = (tab: Tab, key: string, item: { name: string; amount: string; icon?: IconName }, action: () => void): Tile => {
       const button = document.createElement('button');
-      const parts = [key, name, what, ''].map((text, i) => {
-        const part = document.createElement(['kbd', 'span', 'small', 'b'][i]!);
-        part.textContent = text;
-        return part;
-      });
+      const [keyLabel, name, amount, price] = ['kbd', 'span', 'em', 'b'].map((tag) => document.createElement(tag)) as [HTMLElement, HTMLElement, HTMLElement, HTMLElement];
+      const picture = item.icon ? null : document.createElement('canvas');
+      [keyLabel.textContent, name.textContent, amount.textContent] = [key, item.name, item.amount];
       button.type = 'button';
-      button.append(...parts);
+      button.append(keyLabel, picture ?? icon(item.icon!), name, amount, price);
       button.onclick = () => { button.blur(); action(); };
-      to.append(button);
-      return { button, name: parts[1]!, what: parts[2]!, price: parts[3]! };
+      this.parts.get(tab)!.querySelector('.tiles')!.append(button);
+      return { button, key: keyLabel, name, amount, price, picture };
     };
-    const part = (title: string) => {
-      const box = document.createElement('div');
-      const heading = document.createElement('h3');
-      heading.textContent = title;
-      box.append(heading);
-      list.append(box);
-      return box;
-    };
-    this.starters = part('To start with, until you leave the base');
-    const ship = part('For your ship');
-    const base = part('For your base, shared by the team');
     // The keys 1 to 9 are for the ship, and Q, W and E for the base. The rest is bought by clicking.
-    this.rows = ITEMS.map(({ name, what, part: where, key }, i) =>
-      add(where === 'starters' ? this.starters : where === 'base' ? base : ship, key ?? (where ? '' : String(i + FIRST_KEY)), name, what, () => this.choose(i)));
-    const scout = add(ship, '1', 'Scout', '100 health', () => this.actions.change(0));
-    scout.price.textContent = 'Yours';
-    this.scout = scout.button;
-    ship.querySelector('h3')!.after(this.scout);
+    this.scout = add('ship', '1', { name: 'Scout', amount: '100 health' }, () => this.actions.change(0));
+    this.tiles = ITEMS.map((item, i) => add(item.part === 'starters' ? 'start' : item.part ?? 'ship', item.key ?? (item.part ? '' : String(i + FIRST_KEY)), item, () => this.choose(i)));
+    this.tabs.forEach((button, tab) => { button.onclick = () => { button.blur(); this.open(); this.turnTo(tab); }; });
     document.querySelector<HTMLButtonElement>('#shop-close')!.onclick = () => this.close();
   }
 
@@ -125,6 +117,7 @@ export class Shop {
     else if (this.own?.canShop) {
       this.root.hidden = false;
       this.show();
+      this.turnTo(this.parts.get('start')!.hidden ? 'ship' : 'start');
     } else return false;
     return true;
   }
@@ -161,6 +154,13 @@ export class Shop {
     if (this.isOpen) this.show();
   }
 
+  /** Which part a low window shows. */
+  private turnTo(tab: Tab): void {
+    this.tab = tab;
+    this.root.dataset.tab = tab;
+    this.tabs.forEach((button, name) => button.setAttribute('aria-pressed', String(name === tab)));
+  }
+
   private choose(item: number): void {
     const { own } = this;
     if (!own || !ITEMS[item]) return;
@@ -172,35 +172,54 @@ export class Shop {
 
   private show(): void {
     const own = this.own!;
-    const content = JSON.stringify([own.coins, own.shield, own.health, own.repairing, own.level, own.owned, own.canShop, own.canBuyStarters, own.canPickHero, usesLetters(), this.home && [this.home.shield + this.home.shieldComing >= this.home.maxShield, this.home.health < this.home.maxHealth, this.home.healing > 0, this.home.gun.level]]);
+    const content = JSON.stringify([own.coins, own.color, own.hero, own.shield, own.health, own.repairing, own.level, own.owned, own.canShop, own.canBuyStarters, own.canPickHero, usesLetters(), this.home && [this.home.shield + this.home.shieldComing >= this.home.maxShield, this.home.health < this.home.maxHealth, this.home.healing > 0, this.home.gun.level]]);
     if (content === this.shown) return;
     this.shown = content;
-    this.coins.textContent = own.canShop ? `You have ${own.coins} coins` : 'Slow down to buy';
-    this.starters.hidden = !own.canBuyStarters;
+    this.coins.textContent = own.canShop ? String(own.coins) : 'Slow down to buy';
+    this.coins.setAttribute('aria-label', own.canShop ? `You have ${own.coins} coins` : 'Slow down to buy');
+    this.coins.classList.toggle('coins', own.canShop);
     document.querySelector<HTMLElement>('#shop-heroes')!.hidden = !own.canPickHero;
-    this.scout.disabled = !own.canShop || own.level === 0;
-    this.scout.querySelector('b')!.textContent = own.level === 0 ? 'Flying it' : 'Yours';
+    document.querySelector<HTMLElement>('#shop-starters')!.hidden = !own.canBuyStarters;
+    const hasStart = own.canPickHero || own.canBuyStarters;
+    this.parts.get('start')!.hidden = this.tabs.get('start')!.hidden = !hasStart;
+    if (!hasStart && this.tab === 'start') this.turnTo('ship');
+
+    const looks = `${own.color} ${own.hero}`;
+    if (looks !== this.painted) {
+      this.painted = looks;
+      [this.scout, ...this.tiles].forEach(({ picture }, i) => { if (picture) paintShip(picture, i === 0 ? 0 : ITEMS[i - 1]!.level!, own.color, own.hero); });
+    }
+
+    this.scout.button.disabled = !own.canShop || own.level === 0;
+    this.scout.price.textContent = own.level === 0 ? 'Flying it' : 'Yours';
+    this.scout.button.classList.toggle('flying', own.level === 0);
     if (this.home) {
       // The next step, or the best gun when we have that.
-      const gun = this.rows[ITEMS.findIndex((item) => item.name === 'Better gun')]!;
+      const gun = this.tiles[ITEMS.findIndex((item) => item.name === 'Better gun')]!;
       const next = GUNS[Math.min(this.home.gun.level, GUNS.length - 1)]!;
-      [gun.name.textContent, gun.what.textContent] = [next.name, next.what];
+      [gun.name.textContent, gun.amount.textContent] = [next.name, next.amount];
     }
     // W is thrust for those who steer with letters.
-    const thrust = ITEMS.findIndex((item) => item.key === 'W');
-    this.rows[thrust]!.button.querySelector('kbd')!.textContent = usesLetters() ? '' : 'W';
-    this.rows.forEach(({ button, price }, i) => {
+    this.tiles[ITEMS.findIndex((item) => item.key === 'W')]!.key.textContent = usesLetters() ? '' : 'W';
+    this.tiles.forEach(({ button, price }, i) => {
       const cost = priceOf(i, own, this.prices, this.home);
       const no = refusal(i, own, cost, this.home);
-      const { level } = ITEMS[i]!;
+      const { level, name } = ITEMS[i]!;
       const owned = level !== undefined && own.owned.includes(level);
+      const tooDear = no === 'Too few coins';
       button.disabled = !own.canShop || no !== null;
       // The bar behind a repair shows how far it has come.
-      const repairs = ITEMS[i]!.name === 'Repair' && own.repairing > 0;
+      const repairs = name === 'Repair' && own.repairing > 0;
       button.classList.toggle('working', repairs);
       button.style.setProperty('--done', repairs ? `${100 * own.health / (own.health + own.repairing)}%` : '0%');
+      button.classList.toggle('flying', owned && own.level === level);
+      button.classList.toggle('dear', tooDear);
       button.title = no ?? '';
-      price.textContent = owned ? (no ?? 'Yours') : no && no !== 'Too few coins' ? no : cost === 1 ? '1 coin' : `${cost} coins`;
+      const asPrice = !owned && (no === null || tooDear);
+      price.classList.toggle('coins', asPrice);
+      price.textContent = owned ? (no ?? 'Yours') : asPrice ? String(cost) : no;
+      if (asPrice) price.setAttribute('aria-label', cost === 1 ? '1 coin' : `${cost} coins`);
+      else price.removeAttribute('aria-label');
     });
   }
 }

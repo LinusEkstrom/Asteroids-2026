@@ -2,11 +2,11 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Asteroids</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M16 3 26 28 16 23 6 28Z' fill='none' stroke='%237fdbff' stroke-width='3'/></svg>" />
-    <script type="module" crossorigin src="/assets/index-C3yG8Djs.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-DozWuuxM.css">
+    <script type="module" crossorigin src="/assets/index-B-FkPAlo.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-CNc6MaZw.css">
   </head>
   <body>
     <canvas id="game"></canvas>
@@ -33,6 +33,24 @@
     </section>
     <p id="news" role="status"></p>
     <p id="notice" role="status"></p>
+    <section id="touch" aria-label="Controls">
+      <div id="stick-zone"></div>
+      <div id="stick"><i></i></div>
+      <button id="strip" type="button" aria-label="Show all stats">
+        <span id="strip-face"></span><small id="strip-level"></small>
+        <span id="strip-health" class="bar"><i></i><b></b></span>
+        <span id="strip-shield" class="bar"><i></i><b></b></span>
+        <span id="strip-coins"></span><span id="strip-base"></span>
+      </button>
+      <button id="touch-health" class="thumb" type="button"></button>
+      <button id="touch-shield" class="thumb" type="button"></button>
+      <button id="touch-skill" class="thumb" type="button"></button>
+      <button id="touch-big" class="thumb" type="button"></button>
+      <button id="touch-weapon" class="thumb" type="button"></button>
+      <button id="touch-fire" class="thumb" type="button"></button>
+      <div id="touch-weapons" hidden></div>
+    </section>
+    <p id="turn-phone">Turn your phone sideways to play</p>
     <section id="room" aria-label="Waiting room" hidden>
       <h2>The match starts in <b id="room-time"></b></h2>
       <p id="room-note"></p>
@@ -72,10 +90,21 @@
     </section>
     <section id="shop" aria-label="Shop" hidden>
       <button id="shop-close" type="button" title="Close (B)" aria-label="Close (B)">×</button>
-      <h2>Your base</h2>
+      <h2>Shop</h2>
+      <div id="shop-tabs">
+        <button type="button" data-tab="start">Start</button>
+        <button type="button" data-tab="ship">Your ship</button>
+        <button type="button" data-tab="base">Your base</button>
+      </div>
       <div id="shop-coins"></div>
-      <div id="shop-heroes" hidden></div>
-      <div id="shop-items"></div>
+      <div id="shop-parts">
+        <div id="shop-start">
+          <div id="shop-heroes" hidden></div>
+          <div id="shop-starters"><h3>To start with, until you leave the base</h3><div class="tiles"></div></div>
+        </div>
+        <div id="shop-ship"><h3>For your ship</h3><div class="tiles"></div></div>
+        <div id="shop-base"><h3>For your base, shared by the team</h3><div class="tiles"></div></div>
+      </div>
     </section>
     <section id="results" aria-label="Results" hidden>
       <h2></h2>

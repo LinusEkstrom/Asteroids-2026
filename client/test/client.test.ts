@@ -23,6 +23,7 @@ import { placesOf } from '../src/room.ts';
 import { stationNews } from '../src/station.ts';
 import { outcome } from '../src/results.ts';
 import { listen } from '../src/sound.ts';
+import { stickAt } from '../src/touch.ts';
 import { viewFor } from '../src/view.ts';
 import { delta, wrap } from '../src/wrap.ts';
 
@@ -408,4 +409,16 @@ test('only the address with ?owner shows the buttons that delete scores', () => 
 test('a wrong password is only called wrong when one was typed', () => {
   assert.equal(problemFor(401, false), 'Type the owner password.');
   assert.equal(problemFor(401, true), 'That password is wrong.');
+});
+
+test('a joystick turns the ship, and pushing it further makes the ship faster', () => {
+  assert.deepEqual(stickAt(3, -4), { thrust: false });
+  assert.deepEqual(stickAt(12, 0), { thrust: false, aim: 0 });
+  const slow = stickAt(0, 25);
+  const quick = stickAt(0, 40);
+  close(quick.aim!, 1.58);
+  assert.ok(slow.thrust && slow.push! >= 0.25 && slow.push! < quick.push! && quick.push! < 1);
+  // Further out than the ring is as fast as it gets.
+  assert.deepEqual(stickAt(-300, 0), { thrust: true, aim: 3.14, push: 1 });
+  assert.deepEqual(stickAt(0, -49), { thrust: true, aim: -1.58, push: 1 });
 });
