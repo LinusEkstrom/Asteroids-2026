@@ -13,8 +13,7 @@ public sealed class HomeBase(int side, double x, double y) : ITarget
     private const double Bounciness = 0.6;
 
     public const double MaxHealth = 3000;
-    public const double FirstShield = 1000;
-    public const double MaxShield = 2000;
+    public const double MaxShield = 1000; // what it starts with, so more can only be bought after damage
     public const double ShieldSold = 500;
     public const double HealSold = 600; // a fifth of its health
     private const double BuildSeconds = 30; // for one purchase of either
@@ -27,7 +26,7 @@ public sealed class HomeBase(int side, double x, double y) : ITarget
     public bool Solid => true;
 
     public double Health { get; private set; } = MaxHealth;
-    public double Shield { get; private set; } = FirstShield;
+    public double Shield { get; private set; } = MaxShield;
     /// <summary>Health that has been paid for but not given back yet.</summary>
     public double Healing { get; private set; }
     /// <summary>Shield that has been paid for but not built yet. More can be bought meanwhile, and is built after it.</summary>
@@ -95,7 +94,7 @@ public sealed class HomeBase(int side, double x, double y) : ITarget
 
     public void Reset()
     {
-        (Health, Shield, Healing, ShieldComing, Vulnerable, _attacker, _sinceHit) = (MaxHealth, FirstShield, 0, 0, false, null, double.MaxValue);
+        (Health, Shield, Healing, ShieldComing, Vulnerable, _attacker, _sinceHit) = (MaxHealth, MaxShield, 0, 0, false, null, double.MaxValue);
         WeakFor = 0;
         Gun.Reset();
     }
