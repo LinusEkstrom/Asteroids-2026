@@ -1,5 +1,5 @@
 import { KEYS, remember } from './account.ts';
-import { HelpPicker, mostHelpFor } from './help.ts';
+import { HelpPicker } from './help.ts';
 import type { GameSummary } from './protocol.ts';
 import { changeSettings, LEVEL_NAMES, LEVELS, savedName, savedSettings, saveName } from './settings.ts';
 import { showStartScores } from './owner.ts';
@@ -73,7 +73,7 @@ export class StartScreen {
     });
     this.update = () => {
       for (const update of updates) update();
-      help.show(savedSettings().help, mostHelpFor(this.choice.level));
+      help.show(savedSettings().help);
     };
     this.update();
     document.querySelector<HTMLFormElement>('#start-form')!.onsubmit = (e) => {

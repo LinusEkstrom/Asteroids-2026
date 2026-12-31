@@ -65,12 +65,12 @@ export class WaitingRoom {
     document.querySelector('#room-time')!.textContent = String(Math.ceil(room.startsIn));
 
     const isHost = room.host === own.id;
-    const content = JSON.stringify([room.host, room.computers, room.level, room.mostHelp, own.help, own.side, ships.map((s) => [s.id, s.name, s.color, s.side, s.computer, s.hero])]);
+    const content = JSON.stringify([room.host, room.computers, room.level, own.help, own.side, ships.map((s) => [s.id, s.name, s.color, s.side, s.computer, s.hero])]);
     if (content !== this.shown) {
       this.shown = content;
       this.link.value = linkTo(code, address);
       this.start.hidden = !isHost;
-      this.help.show(own.help, room.mostHelp);
+      this.help.show(own.help);
       const host = ships.find((s) => s.id === room.host);
       document.querySelector('#room-note')!.textContent = `Level ${room.level} of 5. ${room.computers ? 'Computer ships play until someone takes their place.' : 'Free places stay empty.'}`
         + (isHost || !host ? '' : ` ${nameOf(host, own.id)} can start right away.`);

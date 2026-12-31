@@ -25,7 +25,7 @@ import { nameOf } from '../src/ships.ts';
 import { clock, noteFor } from '../src/render.ts';
 import type { MonsterState, ShipState, State } from '../src/protocol.ts';
 import { placesOf } from '../src/room.ts';
-import { mostHelpFor } from '../src/help.ts';
+import { HELP_NOTES } from '../src/help.ts';
 import { placeIn } from '../src/join.ts';
 import { stationNews } from '../src/station.ts';
 import { outcome } from '../src/results.ts';
@@ -605,8 +605,8 @@ test('a team can be joined while it has a free place or a computer ship', () => 
   assert.equal(placeIn(1, { about, ships: [...ships, { ...ship, id: 4, side: 1, computer: true }] }), 'computer');
 });
 
-test('a new game allows any help on level 1 and 2, some on 3 and 4 and none on 5', () => {
-  assert.deepEqual([1, 2, 3, 4, 5].map(mostHelpFor), [2, 2, 1, 1, 0]);
+test('each choice of help has its own explanation', () => {
+  assert.equal(new Set(HELP_NOTES).size, 3);
 });
 
 test('the shop opens by itself once for each visit to the base, when the ship has slowed down', () => {
