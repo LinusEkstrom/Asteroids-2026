@@ -117,7 +117,7 @@ public class TutorialTests
         Assert.Equal((TutorialStep.Danger, 0), (world.Tutorial, ship.Shield));
         ship.TakeDamage(20);
         RunUntil(world, () => false, 1);
-        Assert.Equal(ship.MaxHealth - 20, ship.Health);
+        Assert.Equal(ship.MaxHealth - 20 + 0.5, ship.Health, 6); // It heals slowly, as with a lot of help.
 
         ship.TakeDamage(1000);
         Assert.False(ship.Alive);

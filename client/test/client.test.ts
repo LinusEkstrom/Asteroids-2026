@@ -174,6 +174,8 @@ test('collecting something is announced, but losing it is not', () => {
   assert.equal(news(ship, { ...ship, ammunition: [0, 0, 10, 0, 0] }), 'Laser. Press 3 to use it');
   assert.equal(news({ ...ship, shield: 50, ammunition: [0, 9, 0, 0, 0] }, { ...ship, coins: 1 }), null);
   assert.equal(news({ ...ship, health: 0 }, ship), null);
+  assert.equal(news({ ...ship, repairing: 0, health: 50 }, { ...ship, repairing: 0, health: 50.1 }), null); // Slow healing from help.
+  assert.equal(news({ ...ship, repairing: 0, health: 50 }, { ...ship, repairing: 0, health: 75.1 }), '+25 health');
   assert.equal(workNotice(ship), null);
   assert.equal(workNotice({ upgrading: 1, shieldComing: 41 }), 'Upgrading ship… 1\nLoading shield… 5');
   assert.equal(news({ ...ship, shieldComing: 30 }, { ...ship, shield: 1, shieldComing: 29 }), null);

@@ -253,6 +253,10 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
     public void Wear(double share) => Health = Math.Min(Health, MaxHealth * share);
     public void Heal(double amount) => Health = Math.Min(MaxHealth, Health + amount);
 
+    /// <summary>Health per second that comes back by itself, everywhere and for free, for a player with help.</summary>
+    private static readonly double[] HelpHealing = [0, 1.0 / 5, 1.0 / 2];
+    public void HealWithHelp(HelpLevel help, double seconds) => Heal(HelpHealing[(int)help] * seconds);
+
     public const double RepairPerSecond = 10;
 
     /// <summary>Health that is paid for and still to come, as long as it stays in the base.</summary>
