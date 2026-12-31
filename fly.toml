@@ -27,6 +27,8 @@ primary_region = 'fra'
     hard_limit = 200
     soft_limit = 120
 
+# A shared CPU may only use 6.25% of a core for long, and one game needs about 8%, so the game froze for moments.
+# This one may use a whole core. It costs more, but only while somebody plays.
 [[vm]]
-  size = 'shared-cpu-1x'
-  memory = '512mb'
+  size = 'performance-1x'
+  memory = '2gb'
