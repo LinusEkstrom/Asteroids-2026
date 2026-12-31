@@ -30,7 +30,8 @@ const notice = document.querySelector<HTMLElement>('#notice')!;
 let socket: WebSocket | null = null;
 let wasPlaying = false;
 let ping = { id: 0, at: 0 };
-let input: Input = { left: false, right: false, thrust: false, brake: false, fire: false };
+const NO_INPUT: Input = { left: false, right: false, thrust: false, brake: false, fire: false };
+let input = NO_INPUT;
 let game: { id: number; world: Welcome; ownShip: OwnShip; renderer: Renderer; state: State | null } | null = null;
 
 /** The game in the address of the page, or null for the start screen. */
@@ -252,8 +253,10 @@ function showNotice(own: ShipState, { match, room, monsters }: State): void {
 }
 
 function sendInput(): void {
-  game?.ownShip.press(input, performance.now());
-  send({ type: 'input', ...input });
+  // Nobody can steer while the heroes to choose from cover the game. The ship slows down.
+  const now = tutorial.isOpen ? { ...NO_INPUT, brake: true } : input;
+  game?.ownShip.press(now, performance.now());
+  send({ type: 'input', ...now });
 }
 
 /** Asks the server for an answer, to see how long that takes. */
@@ -355,7 +358,10 @@ const tutorial = new Tutorial({
     saveHero(hero);
     sendHero(hero);
   },
-  letGo: () => touch.letGo(),
+  opened: (isOpen) => {
+    if (isOpen) touch.letGo();
+    sendInput();
+  },
   skip: (step) => send({ type: 'skip', item: step }),
   goOn,
   leave: () => { location.href = location.pathname; },
@@ -394,6 +400,7 @@ listenToKeyboard((changed) => {
   }
   else if (letter === 'R' && shop.takesKeys) shop.press(letter);
   else if (letter === 'R' || letter === 'F') useSkill(letter === 'F');
+  else if (letter === 'H') tutorial.chooseHero();
   else if (letter === 'M') {
     sound.change({ muted: !sound.settings.muted });
     settingsPanel.showSound();
@@ -404,7 +411,7 @@ listenToKeyboard((changed) => {
   if (!shop.takesKeys || usesLetters()) return false;
   shop.press('W');
   return true;
-});
+}, (code) => tutorial.press(code));
 
 function openShop(): void {
   // B or a click on the way in is meant to open the shop, not to close it again.

@@ -635,3 +635,14 @@ test('the tutorial points at what a new player needs next', async () => {
   assert.equal(advise(9, outside, false, false, true, true).say, 'skillUsed');
   assert.equal(advise(10, outside, false, false).say, 'base');
 });
+
+test('the heroes in the tutorial are chosen with the arrows, space and the numbers', async () => {
+  const { heroKey } = await import('../src/tutorial.ts');
+  assert.deepEqual(heroKey('ArrowRight', 4), { hero: 0, pick: false });
+  assert.deepEqual(heroKey('ArrowLeft', 0), { hero: 4, pick: false });
+  assert.deepEqual(heroKey('Space', 2), { hero: 2, pick: true });
+  assert.deepEqual(heroKey('Digit5', 0), { hero: 4, pick: true });
+  assert.equal(heroKey('Digit6', 0), null);
+  assert.equal(heroKey('KeyH', 0), 'close');
+  assert.equal(heroKey('KeyR', 0), null);
+});

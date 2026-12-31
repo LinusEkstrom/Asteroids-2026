@@ -24,10 +24,12 @@ function noticeSteering(code: string): void {
   localStorage.setItem(LETTERS, letters ? 'yes' : 'no');
 }
 
-/** Calls onChange each time the set of pressed controls changes, onNumber for the keys 1 to 9, and onLetter for P, B, M, Q, E, R and F.
- * onW gets W first, and returns whether it used it for something else than thrust. */
-export function listenToKeyboard(onChange: (input: Input) => void, onNumber: (number: number) => void, onLetter: (letter: string) => void, onW: () => boolean): void {
+/** Calls onChange each time the set of pressed controls changes, onNumber for the keys 1 to 9, and onLetter for P, B, M, Q, E, R, F and H.
+ * onW gets W first, and returns whether it used it for something else than thrust.
+ * onAny gets every key before all of these, and returns whether it used it. */
+export function listenToKeyboard(onChange: (input: Input) => void, onNumber: (number: number) => void, onLetter: (letter: string) => void, onW: () => boolean, onAny: (code: string) => boolean): void {
   const held = new Set<string>();
+  const used = new Set<string>();
   let last = '';
 
   const update = () => {
@@ -42,9 +44,16 @@ export function listenToKeyboard(onChange: (input: Input) => void, onNumber: (nu
   addEventListener('keydown', (e) => {
     if (e.target instanceof HTMLInputElement && e.target.type === 'text') return; // Typing a name.
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    // A key that was used does nothing more until it comes up again.
+    if (e.repeat ? used.has(e.code) : onAny(e.code)) {
+      noticeKeys();
+      used.add(e.code);
+      e.preventDefault();
+      return;
+    }
     const number = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);
     if (number && !e.repeat) onNumber(Number(number[1]));
-    if (/^Key[PBMQERF]$/.test(e.code) && !e.repeat) onLetter(e.code.slice(3));
+    if (/^Key[PBMQERFH]$/.test(e.code) && !e.repeat) onLetter(e.code.slice(3));
     if (e.code === 'KeyW' && !held.has(e.code) && (e.repeat || onW())) return;
     if (!(e.code in controls)) return;
     noticeKeys();
@@ -53,7 +62,10 @@ export function listenToKeyboard(onChange: (input: Input) => void, onNumber: (nu
     held.add(e.code);
     update();
   });
-  addEventListener('keyup', (e) => { if (held.delete(e.code)) update(); });
+  addEventListener('keyup', (e) => {
+    used.delete(e.code);
+    if (held.delete(e.code)) update();
+  });
   // A window that loses focus never hears the key come up, so let go of everything.
-  addEventListener('blur', () => { held.clear(); update(); });
+  addEventListener('blur', () => { used.clear(); held.clear(); update(); });
 }
