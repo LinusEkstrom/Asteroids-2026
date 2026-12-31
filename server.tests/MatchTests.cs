@@ -226,7 +226,9 @@ public class MatchTests
 
     [Theory]
     [InlineData(Difficulty.Easy)]
+    [InlineData(Difficulty.Mild)]
     [InlineData(Difficulty.Moderate)]
+    [InlineData(Difficulty.Tough)]
     [InlineData(Difficulty.Hard)]
     public void Computers_attack_the_other_base(Difficulty difficulty)
     {

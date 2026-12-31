@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Asteroids.Server.Game;
 
 namespace Asteroids.Server.Tests;
@@ -48,21 +49,38 @@ public sealed class HighScoresTests : IDisposable
         Assert.Equal(20, new HighScores(File_).List().Count);
     }
 
+    [Fact]
+    public void Scores_from_before_there_were_five_levels_keep_their_difficulty()
+    {
+        const string old = """{"name":"Ann","color":0,"score":90,"kills":1,"size":0,"difficulty":NUMBER,"when":"2026-12-29T00:00:00Z","game":"BCDF","match":1,"ship":1}""";
+        Directory.CreateDirectory(Path.GetDirectoryName(File_)!);
+        File.WriteAllText(File_, $"[{string.Join(",", new[] { "0", "1", "2", "null" }.Select(n => old.Replace("NUMBER", n)))}]");
+        Assert.Equal([Difficulty.Easy, null, Difficulty.Moderate, Difficulty.Hard], new HighScores(File_).List().Select(s => s.Difficulty));
+
+        foreach (var d in Enum.GetValues<Difficulty>()) Assert.Equal(d, JsonSerializer.Deserialize<Difficulty>(Json.Write(d), Json.Options));
+        Assert.Equal("1", System.Text.Encoding.UTF8.GetString(Json.Write(Difficulty.Moderate)));
+        // The best scores in an account are a list by the same numbers.
+        PlayerStatistics saved = new(Best: [10, 20, 30]);
+        Assert.Equal([10, 20, 30, 40], saved.With(new(MatchOutcome.Won, 40, 0, 0, 0, 60, Difficulty.Mild, Hero.Vega)).Best!);
+    }
+
     [Theory]
     [InlineData(Difficulty.Easy, Difficulty.Hard, Difficulty.Easy)]
     [InlineData(Difficulty.Hard, Difficulty.Moderate, Difficulty.Moderate)]
+    [InlineData(Difficulty.Hard, Difficulty.Mild, Difficulty.Mild)]
     [InlineData(null, Difficulty.Hard, Difficulty.Easy)]
     [InlineData(Difficulty.Hard, null, Difficulty.Easy)]
     public void The_easiest_computer_ships_of_the_match_decide_the_list(Difficulty? before, Difficulty? after, Difficulty expected)
     {
         var scores = new HighScores(null);
         var lobby = new Lobby(new MatchRules { Waiting = 0, Opening = 0.1, Length = 1, Results = 0.5 }, new ServerAddress(null), scores);
-        var (game, ann) = lobby.Create(new(WorldSize.Small, 2, before), "Ann")!.Value;
+        var (game, ann) = lobby.Create(new(WorldSize.Small, 2, before ?? Difficulty.Hard, Computers: before is not null), "Ann")!.Value;
         void Advance(double seconds) { for (var i = 0; i < seconds * RunningGame.TickRate; i++) lobby.Advance(); }
 
         Advance(0.5);
         ann.Ship.Score = 500;
-        game.SetComputers(ann, after);
+        game.SetComputers(ann, after is not null);
+        if (after is { } wanted) game.SetDifficulty(ann, wanted);
         Advance(0.8); // The match ends.
         Assert.Equal(expected, Assert.Single(scores.List()).Difficulty);
 

@@ -29,17 +29,19 @@ public static class GunSkill
     [
         // At a ship that flies. Basic, fast, heavy and laser.
         [0.15, 0.25, 0.35, 0.50], // Easy
+        [0.22, 0.34, 0.45, 0.60], // Mild
         [0.30, 0.42, 0.55, 0.70], // Moderate
+        [0.40, 0.52, 0.65, 0.80], // Tough
         [0.50, 0.62, 0.75, 0.90], // Hard
     ];
 
     /// <summary>How often any gun aims right at a ship that stands still, for each difficulty.</summary>
-    private static readonly double[] StillAccuracy = [0.70, 0.85, 0.95];
+    private static readonly double[] StillAccuracy = [0.70, 0.78, 0.85, 0.90, 0.95];
     /// <summary>From this speed on, in units per second, only the table counts. Below it, slower ships are hit more often.</summary>
     public const double SafeSpeed = 120;
 
     /// <summary>What the reload times are multiplied by on each difficulty.</summary>
-    private static readonly double[] Slowness = [1.8, 1.4, 1.1];
+    private static readonly double[] Slowness = [1.8, 1.6, 1.4, 1.25, 1.1];
 
     /// <param name="speed">Of the target.</param>
     public static double AccuracyOf(Difficulty difficulty, int level, double speed = SafeSpeed)

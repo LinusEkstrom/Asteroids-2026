@@ -10,7 +10,7 @@ namespace Asteroids.Server;
 public sealed record HighScore(string Name, int Color, int Score, int Kills, WorldSize Size, Difficulty? Difficulty, DateTime When, string Game, int Match, int Ship,
     string? Provider = null, string? Account = null, Hero? Hero = null)
 {
-    /// <summary>Without computer ships there is less to fight, so those games share the list for easy.</summary>
+    /// <summary>Without computer ships there is less to fight, so those games share the list for the easiest level.</summary>
     public Difficulty ListedAs() => Difficulty ?? Server.Game.Difficulty.Easy;
 }
 

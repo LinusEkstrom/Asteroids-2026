@@ -110,7 +110,7 @@ function connect(newGame: Exclude<Choice, string> | null = null, chosen = newGam
         touch.update(own, home, shop.isOpen);
         document.body.classList.toggle('results', message.match.phase === 2);
         room.update(message, own, game.world);
-        results.update(message.match, message.ships, own, message.wave, game.world.scoreId, message.room.computers);
+        results.update(message.match, message.ships, own, message.wave, game.world.scoreId, message.room.computers ? message.room.level : 1);
         heroes.forEach((picker) => picker.show(own.hero));
         // Also for those who join later, so that they can choose a hero too.
         if (message.tutorial) { /* It says itself when to shop. */ }
@@ -336,7 +336,8 @@ const settingsPanel = new SettingsPanel({
   change: sendSettings,
   name: (name) => send({ type: 'name', name }),
   team: (team) => send({ type: 'team', team }),
-  computers: (difficulty) => send({ type: 'computers', difficulty }),
+  computers: (wanted) => send({ type: 'computers', item: wanted ? 1 : 0 }),
+  level: (level) => send({ type: 'level', level }),
   remove: (ship) => send({ type: 'remove', ship }),
 }, sound);
 const panel = new Panel(selectWeapon, useSaved, useSkill);

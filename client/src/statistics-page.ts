@@ -1,6 +1,6 @@
 import { HEROES, portrait } from './heroes.ts';
 import type { AccountAnswer, HeroTotals, PlayedMatch } from './protocol.ts';
-import { DIFFICULTIES } from './settings.ts';
+import { LEVELS, levelOf } from './settings.ts';
 import { compare, describeStatistics, type HeroRow, playedFor } from './statistics.ts';
 
 /** With fewer matches than this, a few good or bad ones decide the average. */
@@ -77,21 +77,21 @@ function showHeroes(all: HeroTotals[]): void {
   let level = 0;
   const update = () => {
     marks.forEach((mark) => mark());
-    const rows = compare(all.filter((t) => t.computer === (who === 1) && (level === 0 || t.difficulty === level - 1)));
+    const rows = compare(all.filter((t) => t.computer === (who === 1) && (level === 0 || levelOf(t.difficulty) === level)));
     $('heroes').replaceChildren(rows.length > 0 ? heroTable(rows) : element('p', 'No matches here yet.'));
     $('heroes-note').textContent = rows.length === 0 ? '' : `Everything except the best score and the matches is an average for each match. The line in the middle of Won is at 50%.${
       rows.some((r) => r.matches < ENOUGH) ? ` Heroes with fewer than ${ENOUGH} matches say little yet: luck still decides a lot.` : ''}`;
   };
   const marks = [
     choices($('who'), ['Players', 'Computer ships'], () => who, (i) => { who = i; update(); }),
-    choices($('level'), ['All', ...DIFFICULTIES], () => level, (i) => { level = i; update(); }),
+    choices($('level'), ['All levels', ...LEVELS.map(String)], () => level, (i) => { level = i; update(); }),
   ];
   update();
 }
 
 function recentTable(matches: PlayedMatch[]): HTMLElement {
-  return table(['Hero', 'When', 'Result', 'Difficulty', 'Score', 'Kills', 'Deaths', 'Damage', 'Rocks', 'Monsters', 'Coins', 'Time'], matches.map(({ when, result: r }) => [
-    heroCell(r.hero), ...[new Date(when).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }), OUTCOMES[r.outcome] ?? '', DIFFICULTIES[r.difficulty] ?? '',
+  return table(['Hero', 'When', 'Result', 'Level', 'Score', 'Kills', 'Deaths', 'Damage', 'Rocks', 'Monsters', 'Coins', 'Time'], matches.map(({ when, result: r }) => [
+    heroCell(r.hero), ...[new Date(when).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }), OUTCOMES[r.outcome] ?? '', String(levelOf(r.difficulty)),
       whole(r.score), whole(r.kills), whole(r.deaths), whole(r.damage), whole(r.rocks), whole(r.monsters), whole(r.coins), playedFor(r.seconds)].map((text) => element('td', text)),
   ]));
 }

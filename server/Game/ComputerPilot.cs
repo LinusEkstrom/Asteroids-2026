@@ -1,7 +1,5 @@
 namespace Asteroids.Server.Game;
 
-public enum Difficulty { Easy, Moderate, Hard }
-
 /// <summary>What sets the difficulties apart. The ships themselves are the same as everyone else's.</summary>
 /// <param name="Reaction">Seconds between decisions.</param>
 /// <param name="AimError">How far off it may aim, in radians.</param>
@@ -17,7 +15,9 @@ public sealed record PilotSkill(double Reaction, double AimError, double Trigger
     private static readonly PilotSkill[] All =
     [
         new(Reaction: 0.5, AimError: 0.22, Trigger: 0.35, Aggression: 0.35, Sight: 600, Speed: 170, Raids: 0.4, Hero: 0.04, Weapons: false),
+        new(Reaction: 0.38, AimError: 0.17, Trigger: 0.43, Aggression: 0.48, Sight: 700, Speed: 205, Raids: 0.45, Hero: 0.12, Weapons: true),
         new(Reaction: 0.28, AimError: 0.12, Trigger: 0.52, Aggression: 0.6, Sight: 800, Speed: 240, Raids: 0.5, Hero: 0.25, Weapons: true),
+        new(Reaction: 0.2, AimError: 0.08, Trigger: 0.7, Aggression: 0.75, Sight: 1000, Speed: 280, Raids: 0.57, Hero: 0.5, Weapons: true),
         new(Reaction: 0.1, AimError: 0.03, Trigger: 1.0, Aggression: 0.9, Sight: 1200, Speed: 320, Raids: 0.65, Hero: 0.8, Weapons: true),
     ];
 

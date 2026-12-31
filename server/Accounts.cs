@@ -3,8 +3,9 @@ using Asteroids.Server.Game;
 
 namespace Asteroids.Server;
 
-/// <summary>What a new game was like the last time. Computers counts from 0, none, and 1, easy, to 3, and Listed is 1 when anyone may join.</summary>
-public sealed record SavedNewGame(int Size, int TeamSize, int Computers, int Listed);
+/// <summary>What a new game was like the last time. Computers is 1 with computer ships and 0 without, Level goes from 1 to 5, and Listed is 1 when anyone may join.
+/// Before there were five levels, Level was missing and Computers went from 1, easy, to 3, hard. The page understands both.</summary>
+public sealed record SavedNewGame(int Size, int TeamSize, int Computers, int Listed, int? Level = null);
 
 /// <summary>Volumes from 0 to 1, and which music.</summary>
 public sealed record SavedSound(double Music, double Effects, int Track);
@@ -25,7 +26,7 @@ public sealed record PlayerSettings(string? Name = null, int? Color = null, int?
             name is not null && RudeNames.IsRude(name) ? null : name,
             Color is >= 0 and < World.MaxShips ? Color : null,
             Hero >= 0 && Hero < HeroClass.Count ? Hero : null,
-            NewGame is { Size: >= 0 and <= 2, TeamSize: >= 1 and <= World.MaxShips / 2, Computers: >= 0 and <= 3, Listed: 0 or 1 } ? NewGame : null,
+            NewGame is { Size: >= 0 and <= 2, TeamSize: >= 1 and <= World.MaxShips / 2, Computers: >= 0 and <= 3, Listed: 0 or 1, Level: null or >= 1 and <= 5 } ? NewGame : null,
             Sound is { Track: >= 0 and < 100 } && IsPart(Sound.Music) && IsPart(Sound.Effects) ? Sound : null,
             Help is { } help && Enum.IsDefined((HelpLevel)help) ? Help : null);
     }

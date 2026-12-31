@@ -120,13 +120,13 @@ public class WaitingRoomTests
         Run(0.1);
         Assert.Equal("Ann +1 / Cleo +1", Teams(ann));
 
-        game.SetComputers(cleo, null); // Only the first player can.
+        game.SetComputers(cleo, false); // Only the first player can.
         Run(0.1);
         Assert.Equal("Ann +1 / Cleo +1", Teams(ann));
-        game.SetComputers(ann, null);
+        game.SetComputers(ann, false);
         Run(0.1);
         Assert.Equal("Ann +0 / Cleo +0", Teams(ann));
-        Assert.Null(_lobby.List()[0].Computers);
+        Assert.False(_lobby.List()[0].Computers);
     }
 
     [Fact]
@@ -134,7 +134,7 @@ public class WaitingRoomTests
     {
         var lobby = new Lobby(new MatchRules { Waiting = 10, Opening = 5, Length = 20 }, new ServerAddress(null), new HighScores(null));
         void Run(double seconds) { for (var i = 0; i < Math.Round(seconds * RunningGame.TickRate); i++) lobby.Advance(); }
-        var (game, ann) = lobby.Create(Two with { Computers = null }, "Ann")!.Value;
+        var (game, ann) = lobby.Create(Two with { Computers = false }, "Ann")!.Value;
         Run(15.5);
         var (x, y) = (ann.Ship.X, ann.Ship.Y);
         game.ChangeTeam(ann, 1);
@@ -212,12 +212,16 @@ public class WaitingRoomTests
     public void Before_joining_you_see_how_much_help_the_difficulty_allows()
     {
         var (game, ann) = _lobby.Create(Two, "Ann")!.Value;
-        game.SetComputers(ann, Difficulty.Moderate);
-        Assert.Equal(HelpLevel.Some, game.Detail().MostHelp);
-        game.SetComputers(ann, Difficulty.Hard);
-        Assert.Equal(HelpLevel.None, game.Detail().MostHelp);
-        game.SetComputers(ann, null); // Monsters are still as hard.
-        Assert.Equal(HelpLevel.None, game.Detail().MostHelp);
+        var most = Enum.GetValues<Difficulty>().Select(d =>
+        {
+            game.SetDifficulty(ann, d);
+            return game.Detail().MostHelp;
+        });
+        Assert.Equal([HelpLevel.Lots, HelpLevel.Lots, HelpLevel.Some, HelpLevel.Some, HelpLevel.None], most);
+        game.SetComputers(ann, false); // Monsters are still as hard.
+        Assert.Equal((HelpLevel.None, 5, false), (game.Detail().MostHelp, game.Detail().About.Level, game.Detail().About.Computers));
+        game.SetDifficulty(game.Join(1, "Bo")!, Difficulty.Easy); // Only the first player can.
+        Assert.Equal(5, game.Detail().About.Level);
     }
 
     [Fact]

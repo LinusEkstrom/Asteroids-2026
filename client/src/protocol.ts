@@ -14,31 +14,31 @@ export interface Welcome { type: 'welcome'; id: number; width: number; height: n
 /** What a new player learns now, as in tutorial.ts, and where the arrow points, if anywhere. */
 export interface TutorialState { step: number; x: number | null; y: number | null }
 /** A line in the list of games, from /games. host is the nickname of the first player, and can be empty.
- * computers goes from 0, easy, to 2, hard, or is null without computer ships. startsIn is in seconds, or null when it has started. */
-export interface GameSummary { code: string; host: string; size: number; computers: number | null; players: number; maxPlayers: number; startsIn: number | null }
+ * level goes from 1, easy, to 5, hard, and computers is whether computer ships take the empty places. startsIn is in seconds, or null when it has started. */
+export interface GameSummary { code: string; host: string; size: number; level: number; computers: boolean; players: number; maxPlayers: number; startsIn: number | null }
 /** A ship of a game that you may join. */
 export interface ShipSummary { id: number; name: string; color: number; side: number; hero: number; computer: boolean }
 /** A game and who is in it, from /games/ and its code. */
 export interface GameDetails { about: GameSummary; ships: ShipSummary[]; /** The most help that the difficulty allows, from 0, none, to 2. */ mostHelp: number }
-/** One of the best scores, from /highscores. game, match and ship tell where it was reached. difficulty goes from 0, easy, and is null in some old scores. */
+/** One of the best scores, from /highscores. game, match and ship tell where it was reached. difficulty is a saved number, as levelOf in settings.ts explains, and null in some old scores. */
 export interface HighScore { name: string; color: number; score: number; kills: number; size: number; difficulty: number | null; when: string; game: string; match: number; ship: number; /** "google" or "facebook" for a player who had logged in, and null or missing for one who only typed a name. */ provider?: string | null; /** As in HEROES, and null or missing in old scores. */ hero?: number | null }
 /** What an account remembers. The parts that nobody has chosen yet are null or missing. */
-export interface AccountSettings { name?: string | null; color?: number | null; /** As in Settings. */ help?: number | null; hero?: number | null; newGame?: { size: number; teamSize: number; computers: number; listed: number } | null; sound?: { music: number; effects: number; track: number } | null }
+export interface AccountSettings { name?: string | null; color?: number | null; /** As in Settings. */ help?: number | null; hero?: number | null; newGame?: { size: number; teamSize: number; /** Missing in what was saved before there were five levels. */ level?: number | null; computers: number; listed: number } | null; sound?: { music: number; effects: number; track: number } | null }
 /** From /account. logins has "google" and "facebook" when this server offers them, and provider is the one you are logged in with, or null. */
 export interface AccountAnswer { logins: string[]; provider: string | null; settings: AccountSettings | null; /** Null when you haven't logged in. */ statistics: Statistics | null }
-/** All matches together. Those left before the end are only in matches. best has the best score for each difficulty, and heroes the number of matches with each hero. */
+/** All matches together. Those left before the end are only in matches. best has the best score for each difficulty, by its saved number, and heroes the number of matches with each hero. */
 export interface Statistics { matches: number; won: number; lost: number; drawn: number; score: number; kills: number; deaths: number; damage: number; seconds: number; best: number[] | null; heroes: number[] | null;
   /** These two came later, so they can have fewer matches. The latest match is first. */ byHero: HeroTotals[] | null; recent: PlayedMatch[] | null }
-/** Everything done with one hero on one difficulty, by players or by computer ships. best is the best score, and coins what they were worth. */
+/** Everything done with one hero on one difficulty, a saved number, by players or by computer ships. best is the best score, and coins what they were worth. */
 export interface HeroTotals { hero: number; difficulty: number; computer: boolean; matches: number; won: number; lost: number; drawn: number; score: number; best: number; kills: number; deaths: number;
   damage: number; baseDamage: number; rocks: number; monsters: number; coins: number; seconds: number }
 /** outcome is 0 for won, 1 lost, 2 drawn and 3 left early. */
 export interface PlayedMatch { when: string; result: { outcome: number; score: number; kills: number; deaths: number; damage: number; seconds: number; difficulty: number; hero: number; baseDamage: number; rocks: number; monsters: number; coins: number } }
 /** The home base of one side. */
 export interface BaseState { side: number; x: number; y: number; radius: number }
-/** startsIn is how many seconds the waiting room is still open, or null when the game has started, and host the ship of the first player, who can start it, change the computer ships and remove others.
- * computers goes from 0, easy, to 2, hard, or is null when free places stay empty. */
-export interface RoomState { startsIn: number | null; host: number; teamSize: number; computers: number | null; /** The most help that the difficulty allows, counted as help in ShipState. */ mostHelp: number }
+/** startsIn is how many seconds the waiting room is still open, or null when the game has started, and host the ship of the first player, who can start it, change the level and the computer ships and remove others.
+ * level goes from 1, easy, to 5, hard, and computers is whether computer ships take the empty places. */
+export interface RoomState { startsIn: number | null; host: number; teamSize: number; level: number; computers: boolean; /** The most help that the difficulty allows, counted as help in ShipState. */ mostHelp: number }
 export interface State { type: 'state'; tick: number; wave: number; /** In seconds. */ nextWaveIn: number; match: MatchState; /** The neutral space station, or null when there is none. */ station: StationState | null; /** In the order of teams. */ bases: BaseCondition[]; room: RoomState; ships: ShipState[]; shots: ShotState[]; beams: BeamState[]; rocks: RockState[]; pickups: PickupState[]; /** The last ones, each for a moment. */ crashes: CrashState[]; /** Black holes. */ holes: HoleState[]; monsters: MonsterState[]; /** Null in ordinary games. */ tutorial: TutorialState | null }
 /** Body is x and y for each part, with the head first. */
 export interface MonsterState { id: number; kind: number; x: number; y: number; angle: number; health: number; maxHealth: number; age: number; body: number[]; /** Seconds, for the Star Kraken and the Gravity Gulper. */ wakesIn: number; /** x, y and age of each burning spot. */ trail: number[]; strikes: { angle: number; length: number; age: number }[]; /** The team that it helps while it is charmed, or null. */ side: number | null; /** In seconds. */ charmedFor: number; frozen: boolean; /** From 1 to 5. */ level: number; /** It was just too strong for a skill. */ resisted: boolean; /** The radius of its head. */ size: number; /** How far away it pulls things in, or 0. */ reach: number }

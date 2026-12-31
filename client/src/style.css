@@ -124,7 +124,7 @@ input:is([type='text'], [type='password']):focus { outline: 2px solid #6ff0c0; o
 #games b { overflow: hidden; text-overflow: ellipsis; }
 #games span { grid-area: 1 / 2 / 3; align-self: center; font-weight: 600; color: #6ff0c0; }
 .choice { display: grid; grid-template-columns: 120px 1fr; align-items: center; margin-top: 8px; }
-.choice > span { color: #b8c4d6; }
+.choice > :is(span, label) { color: #b8c4d6; }
 .choice > div { display: flex; gap: 8px; }
 .choice button { flex: 1; padding: 8px 0; font-weight: 600; background: rgba(255, 255, 255, 0.06); border: 1px solid transparent; border-radius: 8px; }
 .choice button[aria-pressed='true'] { color: #6ff0c0; border-color: #6ff0c0; }
@@ -201,7 +201,11 @@ dialog button { padding: 9px 18px; font-weight: 600; background: rgba(255, 255, 
 #find-button { width: 100%; margin-bottom: 10px; padding: 11px 0; font-weight: 700; color: #6ff0c0; background: rgba(111, 240, 192, 0.12); border: 1px solid #6ff0c0; border-radius: 10px; }
 #scores-button { display: none; }
 #find-button:hover { background: rgba(111, 240, 192, 0.22); }
-#start-computers button, #difficulty button { flex: 1 1 auto; }
+#start-form .choice > label { margin: 0; font-weight: 400; white-space: nowrap; cursor: pointer; }
+#start-form #start-computers, #computers { flex: none; width: 22px; height: 22px; margin: 0; accent-color: #6ff0c0; cursor: pointer; }
+#start-form #start-computers { margin-left: 6px; }
+.check { display: flex; align-items: center; gap: 10px; width: fit-content; margin-top: 10px; font-weight: 600; cursor: pointer; }
+.check:has(:disabled) { opacity: 0.55; cursor: default; }
 .choice button:disabled { opacity: 0.45; cursor: default; }
 #start #start-help-note { display: block; margin-top: 4px; }
 :is(#room, #join) .choice { margin-top: 12px; text-align: left; }
@@ -513,6 +517,7 @@ body.touch #shop { right: calc(var(--side) + 122px); max-width: calc(100cqw - 2 
 @container (max-height: 370px) {
   #start .choice { margin-bottom: 3px; }
   #start .choice button { padding: 3px 0; }
+  #start-form #start-computers { width: 18px; height: 18px; }
   :is(#room, #join) .choice button { height: 26px; }
   #room:not([hidden]) { row-gap: 4px; }
   body.touch #shop { top: 8px; max-height: calc(100cqh - 16px); }

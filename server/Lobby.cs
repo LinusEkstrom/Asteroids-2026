@@ -4,8 +4,8 @@ using Asteroids.Server.Game;
 namespace Asteroids.Server;
 
 /// <summary>One line in the list of games on the start screen. Host is the nickname of its first player, which can be empty.
-/// Computers is null without computer ships, and StartsIn is in seconds, or null when the game has started.</summary>
-public sealed record GameSummary(string Code, string Host, WorldSize Size, Difficulty? Computers, int Players, int MaxPlayers, int? StartsIn);
+/// Level goes from 1, easy, to 5, hard, and Computers is whether computer ships take the empty places. StartsIn is in seconds, or null when the game has started.</summary>
+public sealed record GameSummary(string Code, string Host, WorldSize Size, int Level, bool Computers, int Players, int MaxPlayers, int? StartsIn);
 
 /// <summary>A ship in the list of those who are in a game already.</summary>
 public sealed record ShipSummary(int Id, string Name, int Color, int Side, Hero Hero, bool Computer);
@@ -53,18 +53,18 @@ public sealed class Lobby(MatchRules rules, ServerAddress server, HighScores sco
         lock (_lock)
         {
             if (!_limits.TryMakeTutorial(by) || !MakeRoom(tutorial: true, MaxTutorials)) return null;
-            return Add(new GameOptions(WorldSize.Small, 1, null, Tutorial: true), name, by, tab);
+            return Add(new GameOptions(WorldSize.Small, 1, Difficulty.Easy, Computers: false, Tutorial: true), name, by, tab);
         }
     }
 
-    /// <summary>Joins the easy game with the most players that anyone may join, also when it has started, or makes one. For those who come from the tutorial, so that they end up together.</summary>
+    /// <summary>Joins the game on level 1 with computer ships and the most players that anyone may join, also when it has started, or makes one. For those who come from the tutorial, so that they end up together.</summary>
     public (RunningGame Game, Player Player)? PlayTogether(string name, Visitor? by = null, string? tab = null)
     {
         by ??= Visitor.Here;
         lock (_lock)
         {
             var open = _games.Where(g => g.IsListed && !g.HasRemoved(by)).Select(g => (Game: g, About: g.Summarize()))
-                .Where(g => g.About is { Players: > 0, Computers: Difficulty.Easy }).OrderByDescending(g => g.About.Players);
+                .Where(g => g.About is { Players: > 0, Computers: true, Level: 1 }).OrderByDescending(g => g.About.Players);
             foreach (var (game, _) in open)
                 if (game.Join(null, name, by, tab: tab) is { } player) return (game, player);
             return Create(new GameOptions(WorldSize.Small, World.MaxShips / 2, Difficulty.Easy, Listed: true), name, by, tab);

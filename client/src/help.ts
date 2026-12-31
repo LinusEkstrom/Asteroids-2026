@@ -1,14 +1,14 @@
 const LEVELS = ['None', 'Some', 'A lot'];
 /** For the most help that the difficulty allows. */
 const NOTES = [
-  'Hard games are the same for everyone, without help.',
-  'You pick up coins and power-ups from farther away. Easy games allow more help.',
+  'Level 5 is the same for everyone, without help.',
+  'You pick up coins and power-ups from farther away. Levels 1 and 2 allow more help.',
   'You pick up coins and power-ups from farther away. Only for you, not for the others.',
 ];
 
-/** The most help in a new game, by its computer ships: 0 is none, and 1, easy, to 3. The same as MostHelp in server/Game/Pickup.cs. */
-export function mostHelpFor(computers: number): number {
-  return computers < 2 ? 2 : 3 - computers;
+/** The most help in a new game on a level from 1 to 5. The same as MostHelp in server/Game/Pickup.cs. */
+export function mostHelpFor(level: number): number {
+  return level <= 2 ? 2 : level <= 4 ? 1 : 0;
 }
 
 /** Buttons for how much help you want with picking things up. Each screen where you can choose has its own. */

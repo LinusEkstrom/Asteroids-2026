@@ -5,7 +5,7 @@ namespace Asteroids.Server.Tests;
 
 public class LobbyTests
 {
-    private static readonly GameOptions Plain = new(WorldSize.Small, 4, null);
+    private static readonly GameOptions Plain = new(WorldSize.Small, 4, Difficulty.Easy, Computers: false);
     private readonly Lobby _lobby = new(new MatchRules { Waiting = 0 }, new ServerAddress(null), new HighScores(null));
 
     private void Run(double seconds)
@@ -17,10 +17,10 @@ public class LobbyTests
     public void Games_run_side_by_side_without_touching_each_other()
     {
         var (first, ann) = _lobby.Create(Plain, "Ann")!.Value;
-        var (second, bo) = _lobby.Create(Plain with { Size = WorldSize.Large, TeamSize = 2, Computers = Difficulty.Hard }, "Bo")!.Value;
+        var (second, bo) = _lobby.Create(Plain with { Size = WorldSize.Large, TeamSize = 2, Difficulty = Difficulty.Hard, Computers = true }, "Bo")!.Value;
         Assert.NotEqual(first.Code, second.Code);
         Assert.Equal(
-            [new(first.Code, "Ann", WorldSize.Small, null, 1, 8, null), new(second.Code, "Bo", WorldSize.Large, Difficulty.Hard, 1, 4, null)],
+            [new(first.Code, "Ann", WorldSize.Small, 1, false, 1, 8, null), new(second.Code, "Bo", WorldSize.Large, 5, true, 1, 4, null)],
             _lobby.List());
         Assert.Equal((0, 0), (ann.Ship.Side, bo.Ship.Side));
 
@@ -88,7 +88,7 @@ public class LobbyTests
     [Fact]
     public void A_full_game_takes_nobody_else()
     {
-        var game = _lobby.Create(Plain with { TeamSize = 3, Computers = Difficulty.Easy }, "")!.Value.Game;
+        var game = _lobby.Create(Plain with { TeamSize = 3, Computers = true }, "")!.Value.Game;
         for (var i = 1; i < 6; i++) Assert.NotNull(game.Join(0, "")); // Those who don't fit in the wanted team get the other one.
         Assert.Null(game.Join(null, ""));
     }
@@ -104,9 +104,9 @@ public class LobbyTests
     [Fact]
     public void Options_that_do_not_exist_become_some_that_do()
     {
-        Assert.Equal(new GameOptions(WorldSize.Large, 1, Difficulty.Hard), GameOptions.From(99, -5, 1000));
-        Assert.Equal(new GameOptions(WorldSize.Small, 4, null), GameOptions.From(0, 9, 0));
-        Assert.Equal(new GameOptions(WorldSize.Small, 2, Difficulty.Easy), GameOptions.From(null, null, null));
+        Assert.Equal(new GameOptions(WorldSize.Large, 1, Difficulty.Hard), GameOptions.From(99, -5, 1000, 1000));
+        Assert.Equal(new GameOptions(WorldSize.Small, 4, Difficulty.Mild, Computers: false), GameOptions.From(0, 9, 2, 0));
+        Assert.Equal(new GameOptions(WorldSize.Small, 2, Difficulty.Easy), GameOptions.From(null, null, null, null));
     }
 
     [Fact]

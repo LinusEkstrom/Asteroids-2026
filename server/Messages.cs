@@ -32,8 +32,8 @@ public sealed record StationState(double X, double Y, double Shield, double MaxS
 public sealed record FighterState(int Id, double X, double Y, double Angle, double Health, double MaxHealth);
 
 /// <summary>StartsIn is how many seconds the waiting room is still open, or null when the game has started. Host is the ship of the player who can start it.
-/// Computers is how good the computer ships in the empty places are, or null when they stay empty. MostHelp is the most help that the difficulty allows.</summary>
-public sealed record RoomState(double? StartsIn, int Host, int TeamSize, Difficulty? Computers, HelpLevel MostHelp);
+/// Computers is whether computer ships take the empty places, and Level goes from 1, easy, to 5, hard. MostHelp is the most help that the difficulty allows.</summary>
+public sealed record RoomState(double? StartsIn, int Host, int TeamSize, bool Computers, int Level, HelpLevel MostHelp);
 
 public sealed record StateMessage(long Tick, int Wave, double NextWaveIn, MatchState Match, StationState? Station, IReadOnlyList<BaseCondition> Bases, RoomState Room, IReadOnlyList<ShipState> Ships,
     IReadOnlyList<ShotState> Shots, IReadOnlyList<BeamState> Beams, IReadOnlyList<RockState> Rocks, IReadOnlyList<PickupState> Pickups, IReadOnlyList<CrashState> Crashes, IReadOnlyList<HoleState> Holes,
@@ -91,12 +91,12 @@ public sealed record StrikeState(double Angle, double Length, double Age);
 /// <summary>From the browser. Type "input" holds the pressed controls, with an aim in radians and a push from 0 to 1 from a joystick, "settings" the wanted color and how much help the player wants,
 /// "name" the wanted nickname, which is refused when it is rude, "weapon" the wanted weapon, "team" the team to change to, "buy" something to buy in the base,
 /// "hero" the wanted hero, "skill" uses its skill, or the big one when the item is 1, "use" a saved pickup, with its kind as the item, "ready" skips the rest of the results,
-/// "start" ends the waiting, and "computers" sets how good computer ships are, or turns them off when there is no difficulty.
-/// "remove" takes the player with that ship out of the game. Only the first player can send those three.
+/// "start" ends the waiting, and "computers" fills the empty places with computer ships when the item is 1, or not when it is 0, and "level" sets how hard the game is, from 1 to 5.
+/// "remove" takes the player with that ship out of the game. Only the first player can send those four.
 /// "skip" leaves out a step of the tutorial, with the step as the item.
 /// "logout" plays on without the account.
 /// "ping" is answered with the same number.</summary>
-public sealed record ClientMessage(string? Type, bool Left, bool Right, bool Thrust, bool Brake, bool Fire, int? Color, int? Weapon, int? Item, int? Team, int? Difficulty, int? Hero, string? Name, int? Ship, double? Aim, double? Push, int? Help);
+public sealed record ClientMessage(string? Type, bool Left, bool Right, bool Thrust, bool Brake, bool Fire, int? Color, int? Weapon, int? Item, int? Team, int? Level, int? Hero, string? Name, int? Ship, double? Aim, double? Push, int? Help);
 
 public static class Json
 {

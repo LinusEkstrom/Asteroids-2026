@@ -20,7 +20,7 @@ public sealed record MatchResult(MatchOutcome Outcome, int Score, int Kills, int
 public sealed record PlayedMatch(DateTime When, MatchResult Result);
 
 /// <summary>What a player who has logged in did in all matches together. Matches that they left before the end are in Matches, but not in Won, Lost or Drawn.
-/// Best has the best score for each difficulty, and Heroes the number of matches with each hero.
+/// Best has the best score for each difficulty, by its saved number, and Heroes the number of matches with each hero.
 /// ByHero and Recent, with the latest match first, came later, so they can have fewer matches.</summary>
 public sealed record PlayerStatistics(int Matches = 0, int Won = 0, int Lost = 0, int Drawn = 0, long Score = 0, int Kills = 0, int Deaths = 0, double Damage = 0, double Seconds = 0,
     IReadOnlyList<int>? Best = null, IReadOnlyList<int>? Heroes = null,
@@ -35,7 +35,7 @@ public sealed record PlayerStatistics(int Matches = 0, int Won = 0, int Lost = 0
         return new(Matches + one,
             Won + (result.Outcome == MatchOutcome.Won ? 1 : 0), Lost + (result.Outcome == MatchOutcome.Lost ? 1 : 0), Drawn + (result.Outcome == MatchOutcome.Drawn ? 1 : 0),
             Score + result.Score, Kills + result.Kills, Deaths + result.Deaths, Math.Round(Damage + result.Damage), Math.Round(Seconds + result.Seconds),
-            Changed(Best, (int)result.Difficulty, old => Math.Max(old, result.Score)), Changed(Heroes, (int)result.Hero, old => old + one),
+            Changed(Best, result.Difficulty.SavedNumber(), old => Math.Max(old, result.Score)), Changed(Heroes, (int)result.Hero, old => old + one),
             HeroTotals.Add(ByHero ?? [], result, computer: false, again), Latest(result, again));
     }
 
@@ -55,7 +55,7 @@ public sealed record PlayerStatistics(int Matches = 0, int Won = 0, int Lost = 0
         return [new(DateTime.UtcNow, result with { Damage = Math.Round(result.Damage), BaseDamage = Math.Round(result.BaseDamage), Seconds = Math.Round(result.Seconds) }), .. before.Take(MostRecent - 1)];
     }
 
-    /// <summary>A copy with another number in one place. It gets longer when there is a new hero.</summary>
+    /// <summary>A copy with another number in one place. It gets longer when there is a new hero or difficulty.</summary>
     private static int[] Changed(IReadOnlyList<int>? numbers, int at, Func<int, int> change)
     {
         var copy = new int[Math.Max(numbers?.Count ?? 0, at + 1)];

@@ -2,7 +2,7 @@ import { HelpPicker } from './help.ts';
 import { portrait } from './heroes.ts';
 import { markIcon } from './marks.ts';
 import type { ShipState, ShipSummary, State, Welcome } from './protocol.ts';
-import { copyFrom, DIFFICULTIES, linkTo, saveTeam } from './settings.ts';
+import { copyFrom, linkTo, saveTeam } from './settings.ts';
 import { COLORS, nameOf } from './ships.ts';
 import { TEAMS } from './teams.ts';
 import { usesTouch } from './touch-mode.ts';
@@ -65,14 +65,14 @@ export class WaitingRoom {
     document.querySelector('#room-time')!.textContent = String(Math.ceil(room.startsIn));
 
     const isHost = room.host === own.id;
-    const content = JSON.stringify([room.host, room.computers, room.mostHelp, own.help, own.side, ships.map((s) => [s.id, s.name, s.color, s.side, s.computer, s.hero])]);
+    const content = JSON.stringify([room.host, room.computers, room.level, room.mostHelp, own.help, own.side, ships.map((s) => [s.id, s.name, s.color, s.side, s.computer, s.hero])]);
     if (content !== this.shown) {
       this.shown = content;
       this.link.value = linkTo(code, address);
       this.start.hidden = !isHost;
       this.help.show(own.help, room.mostHelp);
       const host = ships.find((s) => s.id === room.host);
-      document.querySelector('#room-note')!.textContent = (room.computers === null ? 'Free places stay empty.' : `Computer ships (${DIFFICULTIES[room.computers]!.toLowerCase()}) play until someone takes their place.`)
+      document.querySelector('#room-note')!.textContent = `Level ${room.level} of 5. ${room.computers ? 'Computer ships play until someone takes their place.' : 'Free places stay empty.'}`
         + (isHost || !host ? '' : ` ${nameOf(host, own.id)} can start right away.`);
       document.querySelector('#room-teams')!.replaceChildren(...TEAMS.map((_, side) => this.team(side, ships, own, room.teamSize)));
     }
