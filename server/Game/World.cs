@@ -572,6 +572,7 @@ public sealed partial class World(double width, double height, Random? random = 
                 ship.InBase = Bases.Any(home => home.Shelters(ship, Width, Height));
                 ship.NearHome = Bases[ship.Side] is var own && Room(ship, own.X, own.Y) < own.Gun.Class.Range;
                 ship.StepRepair(seconds);
+                ship.HealWithHelp(HelpFor(ship), seconds);
                 ship.StepUpgrade(seconds);
                 ship.StepShield(seconds);
                 if (!ship.InBase) ship.CanBuyStarters = ship.CanPickHero = false;
