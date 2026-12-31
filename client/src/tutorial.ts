@@ -14,13 +14,18 @@ const STORAGE_KEY = 'asteroids.language';
 const HOMING_MISSILE = 3;
 /** After this long without getting on, the arrows grow. In milliseconds. */
 const STUCK_MS = 10_000;
+/** How long the page says that we were hit, and how long until it does so again. In milliseconds. */
+const OUCH_MS = 2500;
+const OUCH_APART_MS = 9000;
 
 /** Short sentences that a child can have read out loud. Pairs are for thumbs and for keys. */
 const WORDS = {
   en: {
     learn: 'Learn to play', skip: 'Skip', leave: 'Leave the tutorial',
     gold: ['Pull the ring to fly. Get the gold!', 'Fly with the arrow keys. Get the gold!'],
-    stop: ['Good! Now stop. Pull the other way.', 'Good! Now stop with the down arrow.'],
+    stop: ['Good! You keep sliding. To stop, pull the ring the way the arrow points.', 'Good! You keep sliding. Stop with the down arrow.'],
+    ouch: ['Ouch! You were hit and lost health.', 'Ouch! You were hit and lost health.'],
+    lost: ['Your ship broke. You get a new one at home!', 'Your ship broke. You get a new one at home!'],
     shoot: ['Shoot the rock and take its gold!', 'Shoot the rock with space and take its gold!'],
     goHome: ['You can buy a weapon. Fly home!', 'You can buy a weapon. Fly home!'],
     openShop: ['Press the green button!', 'Press B to open the shop!'],
@@ -37,7 +42,9 @@ const WORDS = {
   sv: {
     learn: 'Lär dig spela', skip: 'Hoppa över', leave: 'Lämna övningen',
     gold: ['Dra i ringen för att flyga. Hämta guldet!', 'Flyg med piltangenterna. Hämta guldet!'],
-    stop: ['Bra! Stanna nu. Dra åt andra hållet.', 'Bra! Stanna nu med nedåtpilen.'],
+    stop: ['Bra! Du glider vidare. Dra ringen dit pilen pekar för att stanna.', 'Bra! Du glider vidare. Stanna med nedåtpilen.'],
+    ouch: ['Aj! Du blev träffad och förlorade liv.', 'Aj! Du blev träffad och förlorade liv.'],
+    lost: ['Ditt skepp gick sönder. Du får ett nytt hemma!', 'Ditt skepp gick sönder. Du får ett nytt hemma!'],
     shoot: ['Skjut stenen och ta guldet!', 'Skjut stenen med mellanslag och ta guldet!'],
     goHome: ['Du kan köpa ett vapen. Flyg hem!', 'Du kan köpa ett vapen. Flyg hem!'],
     openShop: ['Tryck på den gröna knappen!', 'Tryck på B för att öppna affären!'],
@@ -56,8 +63,9 @@ const WORDS = {
 type Advice = { [K in keyof typeof WORDS.en]: (typeof WORDS.en)[K] extends string[] ? K : never }[keyof typeof WORDS.en];
 
 /** What to say now, and which control to point at. */
-export function advise(step: number, own: Pick<ShipState, 'inBase' | 'canShop' | 'weapon' | 'ammunition'>, shopIsOpen: boolean, pickerIsOpen: boolean): { say: Advice; point: string } {
+export function advise(step: number, own: Pick<ShipState, 'health' | 'inBase' | 'canShop' | 'weapon' | 'ammunition'>, shopIsOpen: boolean, pickerIsOpen: boolean): { say: Advice; point: string } {
   const [stick, fire] = ['#stick', '#touch-fire'];
+  if (own.health <= 0) return { say: 'lost', point: '' };
   if (step === GOLD) return { say: 'gold', point: stick };
   if (step === STOP) return { say: 'stop', point: stick };
   if (step === SHOP) {
@@ -73,7 +81,7 @@ export function advise(step: number, own: Pick<ShipState, 'inBase' | 'canShop' |
   return { say: step === SHOOT ? 'shoot' : step === DANGER ? 'danger' : step === MOTH ? 'moth' : 'base', point: fire };
 }
 
-export interface TutorialActions { skip: (step: number) => void; goOn: (choice: { tutorial: 1 } | { together: 1 }) => void; leave: () => void }
+export interface TutorialActions { skip: (step: number) => void; goOn: (choice: { tutorial: 1 } | { together: 1 }) => void; leave: () => void; hurt: () => void; /** Whether the player wants to hear anything. */ hasSound: () => boolean }
 
 /** Tells a new player what to do, with few words and a lot of pointing. */
 export class Tutorial {
@@ -85,8 +93,19 @@ export class Tutorial {
   private say: Advice = 'gold';
   private pointed: Element | null = null;
   private since = 0;
+  private health = 0;
+  private ouchAt = -Infinity;
+  private spoken = '';
+  private readonly actions: TutorialActions;
 
   constructor(actions: TutorialActions) {
+    this.actions = actions;
+    // iPhones only let a page talk once it has done so during a tap.
+    addEventListener('pointerup', () => {
+      this.spoken = '';
+      if (this.step === null) this.speak(' ');
+      else this.translate();
+    }, { once: true });
     const on = (id: string, action: () => void) => { document.querySelector<HTMLButtonElement>(id)!.onclick = action; };
     on('#tutorial-skip', () => { if (this.step !== null) actions.skip(this.step); });
     on('#tutorial-leave', actions.leave);
@@ -127,7 +146,18 @@ export class Tutorial {
     }
     this.root.hidden = state.step === DONE;
     this.graduate.hidden = state.step !== DONE;
-    const { say, point } = state.step === DONE ? { say: this.say, point: '' } : advise(state.step, own, shopIsOpen, !this.picker.hidden);
+    const now = performance.now();
+    if (!isNew && own.health < this.health) {
+      this.actions.hurt();
+      document.body.classList.remove('hurt');
+      void document.body.offsetWidth; // Starts the red flash again.
+      document.body.classList.add('hurt');
+      if (now - this.ouchAt > OUCH_APART_MS) this.ouchAt = now;
+    }
+    this.health = own.health;
+    const advice = state.step === DONE ? { say: this.say, point: '' } : advise(state.step, own, shopIsOpen, !this.picker.hidden);
+    const point = advice.point;
+    const say = advice.say !== 'lost' && state.step !== DONE && now - this.ouchAt < OUCH_MS ? 'ouch' : advice.say;
     const target = point && (usesTouch() || shopIsOpen) ? document.querySelector(point) : null;
     if (say !== this.say || target !== this.pointed) {
       this.pointed?.classList.remove('point');
@@ -146,10 +176,39 @@ export class Tutorial {
     this.pointed?.classList.remove('point', 'stuck');
     this.pointed = null;
     this.step = null;
+    this.spoken = '';
+    this.ouchAt = -Infinity;
+    document.body.classList.remove('hurt');
+    window.speechSynthesis?.cancel();
+  }
+
+  /** Which way to pull to stop, from the way that the ship slides, or null when there is nothing to stop. */
+  wayToStop(vx: number, vy: number): { x: number; y: number } | null {
+    const speed = Math.hypot(vx, vy);
+    return this.step === STOP && usesTouch() && speed > 50 ? { x: -vx / speed, y: -vy / speed } : null;
+  }
+
+  /** Reads a sentence out loud, for those who can't read yet. */
+  private speak(text: string): void {
+    const speech = window.speechSynthesis;
+    if (!speech || !this.actions.hasSound()) return;
+    const voices = speech.getVoices();
+    const voice = voices.find((v) => v.lang.toLowerCase().startsWith(this.language));
+    if (voices.length > 0 && !voice) return; // Another language would read it as nonsense.
+    speech.cancel();
+    const words = new SpeechSynthesisUtterance(text);
+    words.lang = this.language === 'sv' ? 'sv-SE' : 'en-GB';
+    if (voice) words.voice = voice;
+    speech.speak(words);
   }
 
   private translate(): void {
     const words = WORDS[this.language];
+    const text = this.step === DONE ? words.done : words[this.say][usesTouch() ? 0 : 1]!;
+    if (this.step !== null && this.spoken !== text) {
+      this.spoken = text;
+      this.speak(text);
+    }
     const texts: [string, string][] = [
       ['#learn-button', words.learn], ['#tutorial-skip', words.skip], ['#tutorial-text', words[this.say][usesTouch() ? 0 : 1]!],
       ['#graduate-title', words.done], ['#graduate-together', words.together], ['#graduate-again', words.again], ['#graduate-leave', words.start],

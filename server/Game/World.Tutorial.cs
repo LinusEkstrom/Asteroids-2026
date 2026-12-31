@@ -3,7 +3,7 @@ namespace Asteroids.Server.Game;
 /// <summary>What a new player learns, in this order. client/src/tutorial.ts has the words.</summary>
 public enum TutorialStep { Gold, Stop, Shoot, Shop, Missiles, Danger, Moth, Base, Done }
 
-/// <summary>The part of the rules that teaches one new player to play. Nobody can lose here, and it waits for as long as it takes.</summary>
+/// <summary>The part of the rules that teaches one new player to play. A destroyed ship just starts again in its base, and the lesson waits for as long as it takes.</summary>
 public sealed partial class World
 {
     /// <summary>A little more than a screen, so that the base is never far away.</summary>
@@ -18,12 +18,13 @@ public sealed partial class World
 
     private const int GoldValue = 25; // the coins that look like gold
     private const double WeakBase = 300; // health
-    private const double HealPerSecond = 5;
     private const double HelpAfter = 30; // seconds with a moth that is hard to hit
 
     private bool _isTutorial;
     private bool _entered;
     private double _stepTime;
+    /// <summary>In this step, so that stopping means something.</summary>
+    private bool _wasFast;
     private TutorialStep _step;
 
     /// <summary>What the player learns now, or null in an ordinary game.</summary>
@@ -38,7 +39,7 @@ public sealed partial class World
         GoTo(TutorialStep.Gold);
     }
 
-    private void GoTo(TutorialStep step) => (_step, _entered, _stepTime) = (step, false, 0);
+    private void GoTo(TutorialStep step) => (_step, _entered, _stepTime, _wasFast) = (step, false, 0, false);
 
     /// <summary>Where the arrow points now, if there is anything to find.</summary>
     public (double X, double Y)? TutorialTarget
@@ -79,16 +80,16 @@ public sealed partial class World
         }
         _stepTime += seconds;
         if (_step < TutorialStep.Danger) ship.Shield = Ship.MaxShield;
-        else ship.Heal(HealPerSecond * seconds);
 
         var allBroken = _rocks.Count == 0 && _monsters.Count == 0;
         var speed = Math.Sqrt(ship.VelocityX * ship.VelocityX + ship.VelocityY * ship.VelocityY);
         if (_step == TutorialStep.Moth && _stepTime > HelpAfter)
             foreach (var moth in _monsters.Where(m => m.FrozenFor <= 0)) moth.Freeze(5);
+        _wasFast |= speed > 100;
         var done = _step switch
         {
             TutorialStep.Gold => _pickups.Count == 0,
-            TutorialStep.Stop => _stepTime > 1.5 && speed < 50,
+            TutorialStep.Stop => speed < 50 && (_wasFast || _stepTime > 1.5),
             TutorialStep.Shoot => allBroken && _pickups.Count == 0,
             TutorialStep.Shop => ship.Ammunition[(int)Weapon.HomingMissile] > 0,
             TutorialStep.Danger => _monsters.Count > 0 || allBroken,
@@ -106,7 +107,7 @@ public sealed partial class World
         {
             case TutorialStep.Gold:
                 ship.Hero = Hero.Bulk; // Slow to start, and so easy to steer.
-                ship.CanLose = ship.CanPickHero = ship.CanBuyStarters = false;
+                ship.CanPickHero = ship.CanBuyStarters = false;
                 ship.PlaceInBase(home.X + 60, home.Y, 0);
                 AddGold(home.X + 330, home.Y - 60);
                 AddGold(home.X + 470, home.Y + 110);

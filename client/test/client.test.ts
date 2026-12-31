@@ -604,7 +604,7 @@ test('the shop opens by itself once for each visit to the base, when the ship ha
 
 test('the tutorial points at what a new player needs next', async () => {
   const { advise } = await import('../src/tutorial.ts');
-  const outside = { inBase: false, canShop: false, weapon: 0, ammunition: [0, 0, 0, 5, 0] };
+  const outside = { health: 100, inBase: false, canShop: false, weapon: 0, ammunition: [0, 0, 0, 5, 0] };
   const home = { ...outside, inBase: true, canShop: true };
   assert.deepEqual(advise(0, home, false, false), { say: 'gold', point: '#stick' });
   assert.equal(advise(3, outside, false, false).say, 'goHome');

@@ -278,32 +278,38 @@ export class Renderer {
 
   /** For the tutorial: an arrow beside our ship towards something, and one that bounces above it. */
   drawGuide(own: { x: number; y: number }, target: { x: number; y: number }, big: boolean, now: number): void {
-    const { ctx, canvas, view, world } = this;
+    const { view, world } = this;
     const [x, y] = [delta(own.x, target.x, world.width), delta(own.y, target.y, world.height)];
     const away = Math.hypot(x, y);
-    const size = (big ? 1.9 : 1.25) * (1 + 0.08 * Math.sin(now / 160));
+    const size = big ? 1.9 : 1.25;
+    if (away > 190) this.drawArrow((x / away) * 105, (y / away) * 105, Math.atan2(y, x), size, now);
+    if (Math.abs(x) < view.width / 2 && Math.abs(y) < view.height / 2) this.drawArrow(x, y - 78 - 10 * Math.abs(Math.sin(now / 260)), Math.PI / 2, size, now);
+  }
+
+  /** A big arrow beside our ship in this direction, of length 1. */
+  drawWay({ x, y }: { x: number; y: number }, now: number): void {
+    this.drawArrow(x * 125, y * 125, Math.atan2(y, x), 2.4, now);
+  }
+
+  /** x and y are from the middle of the screen. */
+  private drawArrow(x: number, y: number, angle: number, size: number, now: number): void {
+    const { ctx, canvas, view } = this;
     const scale = canvas.width / view.width;
-    const arrow = (atX: number, atY: number, angle: number) => {
-      ctx.save();
-      ctx.translate(atX, atY);
-      ctx.rotate(angle);
-      ctx.scale(size, size);
-      ctx.beginPath();
-      ctx.moveTo(24, 0);
-      for (const [px, py] of [[2, -20], [2, -8], [-22, -8], [-22, 8], [2, 8], [2, 20]] as const) ctx.lineTo(px, py);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
-    };
     ctx.save();
     ctx.setTransform(scale, 0, 0, scale, canvas.width / 2, canvas.height / 2);
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.scale(size * (1 + 0.08 * Math.sin(now / 160)), size * (1 + 0.08 * Math.sin(now / 160)));
     ctx.fillStyle = '#ffe14d';
     ctx.strokeStyle = '#3a2a00';
     ctx.lineWidth = 3;
     ctx.lineJoin = 'round';
-    if (away > 190) arrow((x / away) * 105, (y / away) * 105, Math.atan2(y, x));
-    if (Math.abs(x) < view.width / 2 && Math.abs(y) < view.height / 2) arrow(x, y - 78 - 10 * Math.abs(Math.sin(now / 260)), Math.PI / 2);
+    ctx.beginPath();
+    ctx.moveTo(24, 0);
+    for (const [px, py] of [[2, -20], [2, -8], [-22, -8], [-22, 8], [2, 8], [2, 20]] as const) ctx.lineTo(px, py);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
     ctx.restore();
   }
 

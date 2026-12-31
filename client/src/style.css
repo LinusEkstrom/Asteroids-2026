@@ -607,3 +607,8 @@ body.touch.learning #shop .tiles button { height: 130px; }
   #graduate { padding: 14px 20px; }
   #graduate h2 { font-size: 26px; }
 }
+/* Our ship was hit. */
+body.hurt.learning::after { content: ''; position: fixed; inset: 0; z-index: 1; pointer-events: none; opacity: 0; box-shadow: inset 0 0 90px 30px #ff3b30; animation: hurt 0.8s ease-out; }
+body.hurt.learning :is(#strip, #panel) { animation: hurt-bar 0.8s ease-out; }
+@keyframes hurt { from { opacity: 1; } }
+@keyframes hurt-bar { from { box-shadow: 0 0 0 6px #ff3b30; } }

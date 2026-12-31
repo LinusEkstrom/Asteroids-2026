@@ -353,6 +353,8 @@ const tutorial = new Tutorial({
   skip: (step) => send({ type: 'skip', item: step }),
   goOn,
   leave: () => { location.href = location.pathname; },
+  hurt: () => sound.play('hit', 0.7),
+  hasSound: () => !sound.settings.muted,
 });
 
 const touch = new TouchControls({
@@ -424,6 +426,8 @@ function frame(now: number): void {
     const scene = game.ownShip.at(now);
     game.renderer.draw(scene, game.id, now, game.state);
     const [target, own] = [game.state.tutorial, scene.ships.find((s) => s.id === game!.id)];
+    const stop = own && target ? tutorial.wayToStop(own.vx, own.vy) : null;
+    if (stop) game.renderer.drawWay(stop, now);
     if (own && target && target.x !== null && target.y !== null) game.renderer.drawGuide(own, { x: target.x, y: target.y }, tutorial.isStuck, now);
   }
   requestAnimationFrame(frame);

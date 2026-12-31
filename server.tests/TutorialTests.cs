@@ -38,7 +38,7 @@ public class TutorialTests
     }
 
     [Fact]
-    public void Following_the_arrow_leads_through_all_steps_without_losing()
+    public void Following_the_arrow_leads_through_all_steps()
     {
         var (world, ship) = Start();
         Assert.Single(world.Bases);
@@ -49,7 +49,6 @@ public class TutorialTests
             Follow(world, ship);
         }), $"Stuck in {world.Tutorial}");
         Assert.Equal(Enum.GetValues<TutorialStep>().SkipLast(1), seen);
-        Assert.Equal(0, ship.Deaths);
         Assert.Equal(MatchPhase.Playing, world.Phase);
     }
 
@@ -73,16 +72,26 @@ public class TutorialTests
     }
 
     [Fact]
-    public void Nothing_destroys_the_ship_but_hits_hurt_when_the_shield_is_gone()
+    public void The_shield_is_always_full_until_it_is_taken_away_and_then_hits_hurt()
     {
         var (world, ship) = Start();
-        ship.TakeDamage(1000);
-        Assert.Equal(ship.MaxHealth / 4, ship.Health);
-        Assert.True(ship.Alive);
-        ship.Heal(1000);
         ship.TakeDamage(20);
         world.Step(1 / 60.0);
         Assert.Equal(Ship.MaxShield, ship.Shield);
+        for (var step = TutorialStep.Gold; step < TutorialStep.Danger; step++)
+        {
+            world.SkipStep(step);
+            world.Step(1 / 60.0);
+        }
+        Assert.Equal((TutorialStep.Danger, 0), (world.Tutorial, ship.Shield));
+        ship.TakeDamage(20);
+        RunUntil(world, () => false, 1);
+        Assert.Equal(ship.MaxHealth - 20, ship.Health);
+
+        ship.TakeDamage(1000);
+        Assert.False(ship.Alive);
+        Assert.True(RunUntil(world, () => ship is { Alive: true, InBase: true }, 5));
+        Assert.Equal((TutorialStep.Danger, ship.MaxHealth), (world.Tutorial, ship.Health));
     }
 
     [Fact]
