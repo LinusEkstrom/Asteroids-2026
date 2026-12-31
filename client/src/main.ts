@@ -1,6 +1,6 @@
 import { addAccount, loadAccount } from './account.ts';
 import { gulperNews, GULPER, isPulled, krakenNews } from './monsters.ts';
-import { HeroPicker, savedHero, whyNoSkill } from './heroes.ts';
+import { HeroPicker, savedHero, saveHero, whyNoSkill } from './heroes.ts';
 import { StateBuffer } from './interpolation.ts';
 import { JoinScreen } from './join.ts';
 import { listenToKeyboard, usesLetters } from './keyboard.ts';
@@ -20,7 +20,7 @@ import { fitScreen } from './screen.ts';
 import { changeSettings, forgetTeam, hasJoined, savedName, savedSettings, savedTeam, saveJoined, saveName, saveTeam, SettingsPanel, tabKey } from './settings.ts';
 import { type Choice, StartScreen } from './start.ts';
 import { TouchControls } from './touch.ts';
-import { SHOPPING, Tutorial } from './tutorial.ts';
+import { isShopping, Tutorial } from './tutorial.ts';
 import { noticeTouch, usesTouch } from './touch-mode.ts';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
@@ -102,8 +102,8 @@ function connect(newGame: Exclude<Choice, string> | null = null, chosen = newGam
         settingsPanel.update(message, own);
         const settingsAreOpen = !document.querySelector<HTMLElement>('#settings')!.hidden;
         // Not on a phone, where the shop covers most of the game and takes the place of the joystick.
-        shop.update(own, message.match.baseSales ? home : null, message.match.phase === 1 && message.room.startsIn === null && !usesTouch() && !settingsAreOpen && (!message.tutorial || message.tutorial.step === SHOPPING));
-        if (tutorial.update(message.tutorial, own, shop.isOpen)) {
+        shop.update(own, message.match.baseSales ? home : null, message.match.phase === 1 && message.room.startsIn === null && !usesTouch() && !settingsAreOpen && (!message.tutorial || isShopping(message.tutorial.step)));
+        if (tutorial.update(message.tutorial, own, shop.isOpen, message.tutorial !== null && whyNoSkill(own, message, game.world) === null)) {
           shop.close();
           sound.play('chime');
         }
@@ -350,9 +350,16 @@ const shop = new Shop({
 
 // After the shop, whose tiles it points at.
 const tutorial = new Tutorial({
+  hero: (hero) => {
+    saveHero(hero);
+    sendHero(hero);
+  },
+  letGo: () => touch.letGo(),
   skip: (step) => send({ type: 'skip', item: step }),
   goOn,
   leave: () => { location.href = location.pathname; },
+  hurt: () => sound.play('hit', 0.7),
+  hasSound: () => !sound.settings.muted,
 });
 
 const touch = new TouchControls({
@@ -364,8 +371,9 @@ const touch = new TouchControls({
   use: useSaved,
   skill: useSkill,
   shop: openShop,
-  stats: () => panel.toggle(),
+  stats: () => { if (!tutorial.chooseHero()) panel.toggle(); },
 });
+document.querySelector('#panel-hero')!.addEventListener('click', (e) => { if (!(e.target as Element).closest('button')) tutorial.chooseHero(); });
 
 listenToKeyboard((changed) => {
   input = changed;
@@ -424,6 +432,8 @@ function frame(now: number): void {
     const scene = game.ownShip.at(now);
     game.renderer.draw(scene, game.id, now, game.state);
     const [target, own] = [game.state.tutorial, scene.ships.find((s) => s.id === game!.id)];
+    const stop = own && target ? tutorial.wayToStop(own.vx, own.vy) : null;
+    if (stop) game.renderer.drawWay(stop, now);
     if (own && target && target.x !== null && target.y !== null) game.renderer.drawGuide(own, { x: target.x, y: target.y }, tutorial.isStuck, now);
   }
   requestAnimationFrame(frame);

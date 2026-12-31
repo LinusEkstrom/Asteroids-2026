@@ -2,7 +2,7 @@
 
 A multiplayer Asteroids game for the browser with a C# server. On the start screen you join a game or make a new one, in a small, medium or large world and with 1 to 4 ships in each team. Each game has up to 8 ships in a wrapping world. Ships that collide bounce off each other and lose health, more the harder they hit. Pick your color under "Game" in the top right corner. There are three ships, and the tougher they are, the bigger and slower. Shots cost 10 health each. Rocks arrive in waves and split into smaller ones when they break. Breaking rocks and destroying ships gives points, and rocks can leave coins and power-ups: fly over them to take them. A destroyed ship loses half its coins and its extra weapons.
 
-"Learn to play" on the start screen is a short tutorial for one player, in English or Swedish: fly, stop, shoot, shop, use missiles, and beat a moth and a weak base. Nobody can lose there. The address with `/?learn=1` at the end starts it directly.
+"Learn to play" on the start screen is a short tutorial for one player, in English or Swedish: fly, stop, shoot, shop, use missiles, and beat a moth, repair the ship, choose a hero and try the skill, and beat a weak base. A voice reads it out loud, if the phone or computer has one for that language. A destroyed ship starts again in its base. The address with `/?learn=1` at the end starts it directly.
 
 | Key | Weapon | One power-up holds |
 | --- | --- | --- |

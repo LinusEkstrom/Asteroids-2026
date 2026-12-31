@@ -604,7 +604,7 @@ test('the shop opens by itself once for each visit to the base, when the ship ha
 
 test('the tutorial points at what a new player needs next', async () => {
   const { advise } = await import('../src/tutorial.ts');
-  const outside = { inBase: false, canShop: false, weapon: 0, ammunition: [0, 0, 0, 5, 0] };
+  const outside = { health: 100, inBase: false, canShop: false, weapon: 0, ammunition: [0, 0, 0, 5, 0], repairing: 0, skillReadyIn: 0 };
   const home = { ...outside, inBase: true, canShop: true };
   assert.deepEqual(advise(0, home, false, false), { say: 'gold', point: '#stick' });
   assert.equal(advise(3, outside, false, false).say, 'goHome');
@@ -614,5 +614,10 @@ test('the tutorial points at what a new player needs next', async () => {
   assert.equal(advise(4, outside, false, false).point, '#touch-weapon');
   assert.equal(advise(4, outside, false, true).point, '#touch-weapons button:nth-child(4)');
   assert.deepEqual(advise(4, { ...outside, weapon: 3 }, false, false), { say: 'missiles', point: '#touch-fire' });
-  assert.equal(advise(7, outside, false, false).say, 'base');
+  assert.equal(advise(7, outside, false, false).say, 'damaged');
+  assert.equal(advise(7, home, true, false).say, 'repair');
+  assert.equal(advise(9, outside, false, false, false).say, 'closer');
+  assert.equal(advise(9, outside, false, false, true).point, '#touch-skill');
+  assert.equal(advise(9, outside, false, false, true, true).say, 'skillUsed');
+  assert.equal(advise(10, outside, false, false).say, 'base');
 });
