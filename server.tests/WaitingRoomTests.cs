@@ -209,12 +209,17 @@ public class WaitingRoomTests
     }
 
     [Fact]
-    public void Before_joining_you_see_the_difficulty()
+    public void Before_joining_you_see_how_much_help_the_difficulty_allows()
     {
         var (game, ann) = _lobby.Create(Two, "Ann")!.Value;
-        game.SetDifficulty(ann, Difficulty.Hard);
+        var most = Enum.GetValues<Difficulty>().Select(d =>
+        {
+            game.SetDifficulty(ann, d);
+            return game.Detail().MostHelp;
+        });
+        Assert.Equal([HelpLevel.Lots, HelpLevel.Lots, HelpLevel.Some, HelpLevel.Some, HelpLevel.None], most);
         game.SetComputers(ann, false); // Monsters are still as hard.
-        Assert.Equal((5, false), (game.Detail().About.Level, game.Detail().About.Computers));
+        Assert.Equal((HelpLevel.None, 5, false), (game.Detail().MostHelp, game.Detail().About.Level, game.Detail().About.Computers));
         game.SetDifficulty(game.Join(1, "Bo")!, Difficulty.Easy); // Only the first player can.
         Assert.Equal(5, game.Detail().About.Level);
     }
@@ -224,7 +229,8 @@ public class WaitingRoomTests
     {
         var (game, _) = _lobby.Create(Two, "Ann")!.Value;
         Run(10.1);
-        var (about, ships) = game.Detail();
+        var (about, ships, mostHelp) = game.Detail();
+        Assert.Equal(HelpLevel.Lots, mostHelp);
         Assert.Null(about.StartsIn);
         Assert.Equal(["Ann", "", "", ""], ships.OrderBy(s => s.Computer).Select(s => s.Name));
         Assert.Equal(2, ships.Count(s => s.Side == 1 && s.Computer));

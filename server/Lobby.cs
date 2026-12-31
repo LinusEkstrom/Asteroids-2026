@@ -11,7 +11,7 @@ public sealed record GameSummary(string Code, string Host, WorldSize Size, int L
 public sealed record ShipSummary(int Id, string Name, int Color, int Side, Hero Hero, bool Computer);
 
 /// <summary>What someone sees before choosing a hero and a team in a game.</summary>
-public sealed record GameDetails(GameSummary About, IReadOnlyList<ShipSummary> Ships);
+public sealed record GameDetails(GameSummary About, IReadOnlyList<ShipSummary> Ships, HelpLevel MostHelp);
 
 /// <param name="Address">Where others on the network reach the server, or null when only this computer can.</param>
 public sealed record ServerAddress(string? Address);

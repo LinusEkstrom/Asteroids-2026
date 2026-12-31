@@ -32,6 +32,7 @@ export class JoinScreen {
   private readonly actions: JoinActions;
   private readonly heroes: HeroPicker;
   private readonly help: HelpPicker;
+  private mostHelp = 0;
   private hero = 0;
   private timer = 0;
   private shown = '';
@@ -75,7 +76,7 @@ export class JoinScreen {
   }
 
   private showHelp(): void {
-    this.help.show(savedSettings().help);
+    this.help.show(savedSettings().help, this.mostHelp);
   }
 
   private async refresh(code: string, message: string, visit: number): Promise<void> {
@@ -113,9 +114,10 @@ export class JoinScreen {
 
   private show(details: GameDetails): void {
     // Keep the buttons while nothing changes, or a click could miss.
-    const content = JSON.stringify([details.about.host, details.ships]);
+    const content = JSON.stringify([details.about.host, details.ships, details.mostHelp]);
     if (content === this.shown) return;
     this.shown = content;
+    this.mostHelp = details.mostHelp;
     this.showHelp();
     document.querySelector('#join-title')!.textContent = `Join ${titleOf(details.about)}`;
     this.teams.replaceChildren(...TEAMS.map(({ name }, side) => {

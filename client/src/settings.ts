@@ -267,7 +267,7 @@ export class SettingsPanel {
   /** Shows which color and team are yours, and what other players have. */
   update({ ships, room, match }: State, own: ShipState): void {
     const isPlaying = match.phase === 1; // The server refuses a change of team then.
-    const state = JSON.stringify([own.color, own.help, own.side, ships.map((s) => [s.id, s.name, s.color, s.side, s.computer]), room.teamSize, room.computers, room.level, room.host, isPlaying]);
+    const state = JSON.stringify([own.color, own.help, own.side, ships.map((s) => [s.id, s.name, s.color, s.side, s.computer]), room.teamSize, room.computers, room.level, room.mostHelp, room.host, isPlaying]);
     if (state === this.shown) return;
     this.shown = state;
 
@@ -279,7 +279,7 @@ export class SettingsPanel {
       button.setAttribute('aria-label', label);
       button.setAttribute('aria-pressed', String(i === own.color));
     });
-    this.help.show(own.help);
+    this.help.show(own.help, room.mostHelp);
     this.teams.forEach((button, i) => {
       const players = ships.filter((s) => s.side === i && !s.computer).length;
       button.textContent = `${TEAMS[i]!.name} (${players} of ${room.teamSize})`;
