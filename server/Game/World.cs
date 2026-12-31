@@ -748,8 +748,8 @@ public sealed partial class World(double width, double height, Random? random = 
 
     internal bool UnderUmbrella(Ship ship) => Umbrellas.Any(u => u.Owner.Side == ship.Side && Room(ship, u.X, u.Y) < u.Radius);
 
-    /// <summary>What the player wants, but no more than the difficulty allows.</summary>
-    public HelpLevel HelpFor(Ship ship) => _isTutorial ? Pickup.MostHelp(Difficulty) : (HelpLevel)Math.Min((int)ship.Help, (int)Pickup.MostHelp(Difficulty));
+    /// <summary>What the player chose, on any difficulty. The tutorial always gives the most.</summary>
+    public HelpLevel HelpFor(Ship ship) => _isTutorial ? HelpLevel.Lots : ship.Help;
 
     private void MovePickups(double seconds)
     {
@@ -758,7 +758,7 @@ public sealed partial class World(double width, double height, Random? random = 
         {
             if (pickup.Taken || pickup.Age >= Pickup.Lifetime) return true;
             // The nearest ship gets it, when several can reach it.
-            return _ships.Where(s => s.Alive && Room(s, pickup.X, pickup.Y) < Pickup.ReachOf(Difficulty, HelpFor(s))).OrderBy(s => Room(s, pickup.X, pickup.Y)).Any(pickup.GiveTo);
+            return _ships.Where(s => s.Alive && Room(s, pickup.X, pickup.Y) < Pickup.ReachOf(HelpFor(s))).OrderBy(s => Room(s, pickup.X, pickup.Y)).Any(pickup.GiveTo);
         });
     }
 

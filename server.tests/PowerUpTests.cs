@@ -214,8 +214,8 @@ public class PowerUpTests
     [InlineData(Difficulty.Easy, HelpLevel.None, 400)]
     [InlineData(Difficulty.Easy, HelpLevel.Some, 300)]
     [InlineData(Difficulty.Easy, HelpLevel.Lots, 200)]
-    [InlineData(Difficulty.Moderate, HelpLevel.Lots, 300)] // As with some.
-    [InlineData(Difficulty.Hard, HelpLevel.Lots, 400)] // As with none.
+    [InlineData(Difficulty.Moderate, HelpLevel.Lots, 200)]
+    [InlineData(Difficulty.Hard, HelpLevel.Lots, 200)]
     public void Help_makes_a_destroyed_ship_lose_fewer_coins(Difficulty difficulty, HelpLevel help, int lost)
     {
         _world.SetDifficulty(difficulty);
@@ -373,13 +373,13 @@ public class PowerUpTests
     }
 
     [Theory]
-    [InlineData(Difficulty.Easy, 39, true)]
-    [InlineData(Difficulty.Easy, 41, false)]
+    [InlineData(Difficulty.Easy, 15, true)]
+    [InlineData(Difficulty.Easy, 17, false)]
     [InlineData(Difficulty.Moderate, 15, true)]
     [InlineData(Difficulty.Moderate, 17, false)]
     [InlineData(Difficulty.Hard, 15, true)]
     [InlineData(Difficulty.Hard, 17, false)]
-    public void Easy_games_let_a_ship_pick_things_up_from_farther_away(Difficulty difficulty, double away, bool taken)
+    public void Without_help_a_ship_picks_up_what_it_touches_on_any_difficulty(Difficulty difficulty, double away, bool taken)
     {
         _world.SetDifficulty(difficulty);
         var coins = _shooter.Coins;
@@ -390,9 +390,10 @@ public class PowerUpTests
     }
 
     [Theory]
-    [InlineData(Difficulty.Easy, HelpLevel.Some, 64)]
-    [InlineData(Difficulty.Easy, HelpLevel.Lots, 100)]
-    [InlineData(Difficulty.Moderate, HelpLevel.Some, 40)]
+    [InlineData(Difficulty.Easy, HelpLevel.Some, 40)]
+    [InlineData(Difficulty.Easy, HelpLevel.Lots, 76)]
+    [InlineData(Difficulty.Hard, HelpLevel.Some, 40)]
+    [InlineData(Difficulty.Hard, HelpLevel.Lots, 76)]
     public void Help_is_only_for_the_player_who_wants_it(Difficulty difficulty, HelpLevel help, double reach)
     {
         _world.SetDifficulty(difficulty);
@@ -407,29 +408,11 @@ public class PowerUpTests
     }
 
     [Theory]
-    [InlineData(Difficulty.Moderate, 40)] // As with some.
-    [InlineData(Difficulty.Hard, 16)] // As with none.
-    public void Harder_games_allow_less_help_but_remember_what_was_wanted(Difficulty difficulty, double reach)
-    {
-        _shooter.Help = HelpLevel.Lots;
-        _world.SetDifficulty(difficulty);
-        var coins = _shooter.Coins;
-        _world.AddPickup(new Pickup(900, PickupKind.Coin, 25, _shooter.X + _shooter.Radius + reach + 1, _shooter.Y, 0, 0));
-        _world.Step(Tick);
-        Assert.Equal(coins, _shooter.Coins);
-        _world.AddPickup(new Pickup(901, PickupKind.Coin, 25, _shooter.X + _shooter.Radius + reach - 1, _shooter.Y, 0, 0));
-        _world.Step(Tick);
-        Assert.Equal(coins + 25, _shooter.Coins);
-        _world.SetDifficulty(Difficulty.Easy);
-        Assert.Equal(HelpLevel.Lots, _world.HelpFor(_shooter));
-    }
-
-    [Theory]
     [InlineData(Difficulty.Easy, HelpLevel.None, 0)]
     [InlineData(Difficulty.Easy, HelpLevel.Some, 2)]
     [InlineData(Difficulty.Easy, HelpLevel.Lots, 5)]
-    [InlineData(Difficulty.Moderate, HelpLevel.Lots, 2)] // As with some.
-    [InlineData(Difficulty.Hard, HelpLevel.Lots, 0)] // As with none.
+    [InlineData(Difficulty.Moderate, HelpLevel.Lots, 5)]
+    [InlineData(Difficulty.Hard, HelpLevel.Lots, 5)]
     public void Help_heals_a_ship_slowly_wherever_it_is(Difficulty difficulty, HelpLevel help, double healed)
     {
         _world.SetDifficulty(difficulty);
@@ -473,6 +456,7 @@ public class PowerUpTests
     public void The_nearest_ship_gets_what_two_can_reach()
     {
         (_target.X, _target.Y) = (_shooter.X + 90, _shooter.Y);
+        _shooter.Help = _target.Help = HelpLevel.Some;
         var (first, second) = (_shooter.Coins, _target.Coins);
         _world.AddPickup(new Pickup(900, PickupKind.Coin, 25, _shooter.X + 55, _shooter.Y, 0, 0));
         _world.Step(Tick);
