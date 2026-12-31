@@ -624,10 +624,15 @@ body.hurt.learning :is(#strip, #panel) { animation: hurt-bar 0.8s ease-out; }
 #lesson-heroes button:hover { border-color: #ffe14d; }
 #lesson-heroes .portrait { width: 72px; height: 72px; margin: 0; border-radius: 12px; }
 #lesson-heroes small { font-size: 13px; color: #ffe38a; }
-#lesson-heroes button[aria-pressed='true'] { border-color: #ffe38a; }
+#lesson-heroes button.marked { background: rgba(255, 225, 77, 0.22); border-color: #ffe14d; }
+/* The number keys choose too. */
+body:not(.touch) #lesson-heroes { counter-reset: hero; }
+body:not(.touch) #lesson-heroes button { position: relative; counter-increment: hero; }
+body:not(.touch) #lesson-heroes button::before { content: counter(hero); position: absolute; top: 6px; left: 8px; font-size: 13px; color: #ffe38a; }
 /* The own face switches the hero. */
 body.learning #panel-hero { cursor: pointer; }
 body.learning :is(#strip-face, #panel-hero) { position: relative; }
 body.learning :is(#strip-face, #panel-hero)::after { content: '\21C4'; position: absolute; left: 28px; top: 28px; width: 20px; height: 20px; font: 700 14px/20px system-ui, sans-serif; text-align: center; color: #0e1426; background: #ffe14d; border-radius: 50%; }
 #tutorial button { white-space: nowrap; }
 body.touch #tutorial-dots { gap: 5px; }
+body.learning:not(.touch) #panel-hero::after { content: 'H'; }

@@ -41,7 +41,7 @@ const WORDS = {
     damaged: ['Your ship is damaged. Fly home! You can always repair and shop there.', 'Your ship is damaged. Fly home! You can always repair and shop there.'],
     repair: ['Repair your ship!', 'Repair your ship!'],
     repairing: ['Good! Wait here while your ship is repaired.', 'Good! Wait here while your ship is repaired.'],
-    hero: ['Choose a hero! Tap your face to switch any time.', 'Choose a hero! Click your face to switch any time.'],
+    hero: ['Choose a hero! Tap your face to switch any time.', 'Choose a hero with the arrows and space! Press H to switch any time.'],
     closer: ['Fly where the arrow points!', 'Fly where the arrow points!'],
     skill: ['Try your skill! Press the button.', 'Try your skill! Press R.'],
     skillUsed: ['Great! Try it again!', 'Great! Try it again!'],
@@ -68,7 +68,7 @@ const WORDS = {
     damaged: ['Ditt skepp är skadat. Flyg hem! Där kan du alltid laga och handla.', 'Ditt skepp är skadat. Flyg hem! Där kan du alltid laga och handla.'],
     repair: ['Laga ditt skepp!', 'Laga ditt skepp!'],
     repairing: ['Bra! Vänta här medan skeppet lagas.', 'Bra! Vänta här medan skeppet lagas.'],
-    hero: ['Välj en hjälte! Tryck på ditt ansikte när du vill byta.', 'Välj en hjälte! Klicka på ditt ansikte när du vill byta.'],
+    hero: ['Välj en hjälte! Tryck på ditt ansikte när du vill byta.', 'Välj en hjälte med pilarna och mellanslag! Tryck på H när du vill byta.'],
     closer: ['Flyg dit pilen pekar!', 'Flyg dit pilen pekar!'],
     skill: ['Prova din specialkraft! Tryck på knappen.', 'Prova din specialkraft! Tryck på R.'],
     skillUsed: ['Toppen! Prova igen!', 'Toppen! Prova igen!'],
@@ -103,7 +103,18 @@ export function advise(step: number, own: Pick<ShipState, 'health' | 'inBase' | 
   return { say: step === SHOOT ? 'shoot' : step === DANGER ? 'danger' : step === MOTH ? 'moth' : 'base', point: fire };
 }
 
-export interface TutorialActions { hero: (hero: number) => void; /** Takes the thumbs off the controls, which are about to go. */ letGo: () => void; skip: (step: number) => void; goOn: (choice: { tutorial: 1 } | { together: 1 }) => void; leave: () => void; hurt: () => void; /** Whether the player wants to hear anything. */ hasSound: () => boolean }
+/** What a key does while the heroes to choose from are shown, or null when nothing. */
+export function heroKey(code: string, marked: number): { hero: number; pick: boolean } | 'close' | null {
+  const count = HEROES.length;
+  if (code === 'ArrowLeft' || code === 'KeyA') return { hero: (marked + count - 1) % count, pick: false };
+  if (code === 'ArrowRight' || code === 'KeyD') return { hero: (marked + 1) % count, pick: false };
+  if (code === 'Space' || code === 'Enter' || code === 'NumpadEnter') return { hero: marked, pick: true };
+  if (code === 'KeyH' || code === 'Escape') return 'close';
+  const number = Number(/^(?:Digit|Numpad)([1-9])$/.exec(code)?.[1]);
+  return number <= count ? { hero: number - 1, pick: true } : null;
+}
+
+export interface TutorialActions { hero: (hero: number) => void; /** The heroes to choose from came or went. */ opened: (isOpen: boolean) => void; skip: (step: number) => void; goOn: (choice: { tutorial: 1 } | { together: 1 }) => void; leave: () => void; hurt: () => void; /** Whether the player wants to hear anything. */ hasSound: () => boolean }
 
 /** Tells a new player what to do, with few words and a lot of pointing. */
 export class Tutorial {
@@ -121,6 +132,7 @@ export class Tutorial {
   private spoken = '';
   private hero = -1;
   private isChoosing = false;
+  private marked = 0;
   private hasChosen = false;
   private triedSkill = false;
   private readonly actions: TutorialActions;
@@ -159,9 +171,7 @@ export class Tutorial {
       button.append(portrait(i), hero.name, document.createElement('small'));
       button.onclick = () => {
         button.blur();
-        this.isChoosing = false;
-        this.hasChosen = true;
-        actions.hero(i);
+        this.pick(i);
       };
       return button;
     }));
@@ -171,6 +181,33 @@ export class Tutorial {
   /** Whether the player hasn't got on for a while. */
   get isStuck(): boolean {
     return this.step !== null && performance.now() - this.since > STUCK_MS;
+  }
+
+  /** Whether the heroes to choose from cover the game. */
+  get isOpen(): boolean {
+    return !this.heroes.hidden;
+  }
+
+  private mark(hero: number): void {
+    this.marked = hero;
+    this.heroes.querySelectorAll('button').forEach((button, i) => button.classList.toggle('marked', i === hero));
+  }
+
+  private pick(hero: number): void {
+    this.isChoosing = false;
+    this.hasChosen = true;
+    this.actions.hero(hero);
+  }
+
+  /** Chooses a hero with the keyboard. Returns whether the key was for that, and so for nothing else. */
+  press(code: string): boolean {
+    if (!this.isOpen) return false;
+    const way = heroKey(code, this.marked);
+    if (way === null) return code !== 'KeyM' && /^(Key[A-Z]|Arrow.*)$/.test(code);
+    if (way === 'close') this.isChoosing = false;
+    else if (way.pick) this.pick(way.hero);
+    else this.mark(way.hero);
+    return true;
   }
 
   /** Shows or hides the heroes to switch to. Returns false when this is no tutorial. */
@@ -197,7 +234,8 @@ export class Tutorial {
     if (isChoosing === this.heroes.hidden) {
       this.heroes.hidden = !isChoosing;
       document.body.classList.toggle('choosing', isChoosing);
-      if (isChoosing) this.actions.letGo();
+      this.mark(own.hero);
+      this.actions.opened(isChoosing);
     }
     document.body.classList.toggle('skilled', this.hasChosen || state.step >= SKILL);
     const isSwitched = this.hero !== own.hero;
