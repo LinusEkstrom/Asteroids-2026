@@ -17,11 +17,14 @@ public sealed class Pickup(int id, PickupKind kind, int value, double x, double 
     public bool Stays { get; init; }
     public const double Radius = 16.0;
 
-    /// <summary>How far outside a ship it can be and still be picked up, for each level of help. The difficulty doesn't matter.</summary>
+    /// <summary>How far outside a ship it can be and still be picked up, for each level of help.</summary>
     private static readonly double[] Reach = [Radius, Radius + 24, Radius + 60];
+    /// <summary>The most help that a player can have on each difficulty. The hardest one is the same for everyone.</summary>
+    private static readonly HelpLevel[] Most = [HelpLevel.Lots, HelpLevel.Lots, HelpLevel.Some, HelpLevel.Some, HelpLevel.None];
     /// <summary>How many eighths of its coins a destroyed ship loses, for each level of help.</summary>
     private static readonly int[] LostEighths = [4, 3, 2];
     public static int CoinsLost(int coins, HelpLevel help) => (int)((long)coins * LostEighths[(int)help] / 8);
+    public static HelpLevel MostHelp(Difficulty difficulty) => Most[(int)difficulty];
     public static double ReachOf(HelpLevel help) => Reach[(int)help];
 
     public int Id { get; } = id;

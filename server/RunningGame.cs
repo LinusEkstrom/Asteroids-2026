@@ -262,7 +262,7 @@ public sealed class RunningGame
     /// <summary>The game and who is in it, for someone who thinks of joining.</summary>
     public GameDetails Detail()
     {
-        lock (_lock) return new(Summarize(), [.. _world.Ships.Select(s => new ShipSummary(s.Id, s.Name, s.Color, s.Side, s.Hero, _world.IsComputer(s)))]);
+        lock (_lock) return new(Summarize(), [.. _world.Ships.Select(s => new ShipSummary(s.Id, s.Name, s.Color, s.Side, s.Hero, _world.IsComputer(s)))], Pickup.MostHelp(_world.Difficulty));
     }
 
     public void SetInput(Player player, ShipInput input)
@@ -401,7 +401,7 @@ public sealed class RunningGame
             }
             if (++_ticks % TicksPerState != 0) return;
 
-            var state = Json.Write(Describe(_ticks, _world, new(IsWaiting ? Math.Round(_untilStart, 1) : null, _players[0].Ship.Id, _world.TeamSize, _world.FillsPlaces, _world.Difficulty.Level())));
+            var state = Json.Write(Describe(_ticks, _world, new(IsWaiting ? Math.Round(_untilStart, 1) : null, _players[0].Ship.Id, _world.TeamSize, _world.FillsPlaces, _world.Difficulty.Level(), Pickup.MostHelp(_world.Difficulty))));
             foreach (var player in _players) player.Outbox.Writer.TryWrite(state);
         }
     }
