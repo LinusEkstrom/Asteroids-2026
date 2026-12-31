@@ -28,9 +28,9 @@ public class ReloadTests
     }
 
     [Theory]
-    [InlineData(null)]
-    [InlineData(Difficulty.Easy)]
-    public void Playing_alone_the_match_goes_on_where_it_was(Difficulty? computers)
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Playing_alone_the_match_goes_on_where_it_was(bool computers)
     {
         var (game, ann) = _lobby.Create(Two with { Computers = computers }, "Ann", tab: Tab)!.Value;
         Run(5);
@@ -46,13 +46,13 @@ public class ReloadTests
         Assert.Equal((70, 300, place), (back.Ship.Score, back.Ship.Coins, (back.Ship.X, back.Ship.Y)));
         Run(0.1);
         Assert.Equal(match, MatchOf(back));
-        Assert.Equal(computers is null ? 1 : 4, game.Detail().Ships.Count);
+        Assert.Equal(computers ? 4 : 1, game.Detail().Ships.Count);
     }
 
     [Theory]
-    [InlineData(null)]
-    [InlineData(Difficulty.Easy)]
-    public void Playing_with_others_the_same_ship_comes_back(Difficulty? computers)
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Playing_with_others_the_same_ship_comes_back(bool computers)
     {
         var (game, ann) = _lobby.Create(Two with { Computers = computers }, "Ann", tab: Tab)!.Value;
         var bo = game.Join(null, "Bo")!;
@@ -66,7 +66,7 @@ public class ReloadTests
         Assert.Same(ann.Ship, back.Ship);
         Assert.Equal(("Ann", false), (back.Ship.Name, back.Ship.TakenOver));
         Assert.True(back.Ship.Score >= 70 && back.Ship.Coins >= 300);
-        Assert.Equal(computers is null ? 3 : 4, game.Detail().Ships.Count);
+        Assert.Equal(computers ? 4 : 3, game.Detail().Ships.Count);
         Assert.Equal(3, game.Detail().Ships.Count(s => !s.Computer));
     }
 

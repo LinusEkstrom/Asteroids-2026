@@ -15,7 +15,9 @@ public sealed record MonsterSkill(double Damage, double Health, double Speed, do
     private static readonly MonsterSkill[] All =
     [
         new(Damage: 0.6, Health: 0.6, Speed: 0.6, Sight: 380, Glow: 1),
+        new(Damage: 0.7, Health: 0.73, Speed: 0.7, Sight: 430, Glow: 0.88),
         new(Damage: 0.8, Health: 0.85, Speed: 0.8, Sight: 480, Glow: 0.75),
+        new(Damage: 0.9, Health: 0.93, Speed: 0.9, Sight: 550, Glow: 0.6),
         new(Damage: 1, Health: 1, Speed: 1, Sight: 620, Glow: 0.45),
     ];
 

@@ -193,7 +193,9 @@ public class GulperTests
 
     [Theory]
     [InlineData(Difficulty.Easy)]
+    [InlineData(Difficulty.Mild)]
     [InlineData(Difficulty.Moderate)]
+    [InlineData(Difficulty.Tough)]
     [InlineData(Difficulty.Hard)]
     public void Computers_keep_out_of_its_mouth(Difficulty difficulty)
     {

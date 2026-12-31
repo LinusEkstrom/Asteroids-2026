@@ -28,15 +28,16 @@ public sealed class Player(Ship ship, Visitor visitor, string? tab = null)
 
 /// <summary>What a player chooses for a new game.</summary>
 /// <param name="TeamSize">Places in each team.</param>
-/// <param name="Computers">How good the computer ships in the empty places are, or null to leave the places empty.</param>
+/// <param name="Difficulty">How good computer ships, monsters and base guns are.</param>
+/// <param name="Computers">Whether computer ships take the empty places.</param>
 /// <param name="Tutorial">Teaches one new player instead of being an ordinary game.</param>
 /// <param name="Listed">Whether strangers can find the game. Otherwise they need the link.</param>
-public sealed record GameOptions(WorldSize Size, int TeamSize, Difficulty? Computers, bool Listed = false, bool Tutorial = false)
+public sealed record GameOptions(WorldSize Size, int TeamSize, Difficulty Difficulty, bool Computers = true, bool Listed = false, bool Tutorial = false)
 {
-    /// <summary>Numbers come from the browser, so anything that doesn't exist becomes something that does. Computers is 0 for none, and then goes from 1, easy.</summary>
-    public static GameOptions From(int? size, int? teamSize, int? computers, int? listed = null) => new(
+    /// <summary>Numbers come from the browser, so anything that doesn't exist becomes something that does. Level goes from 1, easy, to 5, hard, and computers is 0 for none.</summary>
+    public static GameOptions From(int? size, int? teamSize, int? level, int? computers, int? listed = null) => new(
         (WorldSize)Math.Clamp(size ?? 0, 0, 2), Math.Clamp(teamSize ?? 2, 1, World.MaxShips / 2),
-        Math.Clamp(computers ?? 1, 0, 3) is > 0 and var level ? (Difficulty)(level - 1) : null, listed == 1);
+        Levels.Of(level ?? 1), computers != 0, listed == 1);
 }
 
 /// <summary>A game that people play right now. It is the only place that touches its world.</summary>
@@ -65,7 +66,8 @@ public sealed class RunningGame
         var (width, height) = options.Tutorial ? (World.TutorialWidth, World.TutorialHeight) : WorldSizes.Of(options.Size);
         _world = new World(width, height, new Random(), rules);
         if (options.Tutorial) _world.TeachPlayer();
-        FillPlaces(options.Computers);
+        _world.SetDifficulty(options.Difficulty);
+        _world.SetTeams(options.TeamSize, options.Computers);
     }
 
     private readonly string? _address;
@@ -190,7 +192,7 @@ public sealed class RunningGame
         player.ScoredMatch = 0;
     }
 
-    /// <summary>The easiest that the computer ships have been in this match, so that nobody gets into a harder list by changing it just before the end.</summary>
+    /// <summary>The easiest that this match has been, so that nobody gets into a harder list by changing it just before the end.</summary>
     private Difficulty _easiest;
     private int _easiestIn;
 
@@ -200,6 +202,7 @@ public sealed class RunningGame
     private void NoteDifficulty()
     {
         if (_world.Phase != MatchPhase.Playing) return;
+        // Without computer ships there is less to fight, so that counts as the easiest.
         var now = _world.FillsPlaces ? _world.Difficulty : Difficulty.Easy;
         if (_easiestIn != _world.MatchNumber) _played = 0;
         if (_easiestIn != _world.MatchNumber || now < _easiest) _easiest = now;
@@ -252,7 +255,7 @@ public sealed class RunningGame
     public GameSummary Summarize()
     {
         lock (_lock)
-            return new(Code, _players.FirstOrDefault()?.Ship.Name ?? "", _options.Size, _world.FillsPlaces ? _world.Difficulty : null, _players.Count, Places,
+            return new(Code, _players.FirstOrDefault()?.Ship.Name ?? "", _options.Size, _world.Difficulty.Level(), _world.FillsPlaces, _players.Count, Places,
                 IsWaiting ? (int)Math.Ceiling(_untilStart) : null);
     }
 
@@ -309,17 +312,18 @@ public sealed class RunningGame
             if (_world.Phase != MatchPhase.Playing) _world.ChangeSide(player.Ship, team);
     }
 
-    /// <summary>Sets how good the computer ships in the empty places are, or null for none. Only the first player can.</summary>
-    public void SetComputers(Player player, Difficulty? difficulty)
+    /// <summary>Sets whether computer ships take the empty places. Only the first player can.</summary>
+    public void SetComputers(Player player, bool wanted)
     {
         lock (_lock)
-            if (IsHost(player)) FillPlaces(difficulty);
+            if (IsHost(player)) _world.SetTeams(_options.TeamSize, fillPlaces: wanted);
     }
 
-    private void FillPlaces(Difficulty? difficulty)
+    /// <summary>Only the first player can.</summary>
+    public void SetDifficulty(Player player, Difficulty difficulty)
     {
-        if (difficulty is { } wanted) _world.SetDifficulty(wanted);
-        _world.SetTeams(_options.TeamSize, fillPlaces: difficulty is not null);
+        lock (_lock)
+            if (IsHost(player)) _world.SetDifficulty(difficulty);
     }
 
     /// <summary>The player who has been here the longest, and that is normally who made the game.</summary>
@@ -397,7 +401,7 @@ public sealed class RunningGame
             }
             if (++_ticks % TicksPerState != 0) return;
 
-            var state = Json.Write(Describe(_ticks, _world, new(IsWaiting ? Math.Round(_untilStart, 1) : null, _players[0].Ship.Id, _world.TeamSize, _world.FillsPlaces ? _world.Difficulty : null, Pickup.MostHelp(_world.Difficulty))));
+            var state = Json.Write(Describe(_ticks, _world, new(IsWaiting ? Math.Round(_untilStart, 1) : null, _players[0].Ship.Id, _world.TeamSize, _world.FillsPlaces, _world.Difficulty.Level(), Pickup.MostHelp(_world.Difficulty))));
             foreach (var player in _players) player.Outbox.Writer.TryWrite(state);
         }
     }

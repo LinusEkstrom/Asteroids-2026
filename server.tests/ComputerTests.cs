@@ -92,8 +92,8 @@ public class ComputerTests(ITestOutputHelper output)
         }).ToList();
         Assert.True(results[0].score > 0);
         // Hard ones hunt ships more than rocks, so damage tells them apart better than points do.
-        Assert.True(results[1].hits > results[0].hits && results[2].hits > results[1].hits);
-        Assert.True(results[1].score > results[0].score && results[2].score > results[0].score);
+        Assert.All(results.Skip(1).Zip(results), pair => Assert.True(pair.First.hits > pair.Second.hits));
+        Assert.All(results.Skip(1), r => Assert.True(r.score > results[0].score));
     }
 
     [Theory]
@@ -116,7 +116,9 @@ public class ComputerTests(ITestOutputHelper output)
 
     [Theory]
     [InlineData(Difficulty.Easy)]
+    [InlineData(Difficulty.Mild)]
     [InlineData(Difficulty.Moderate)]
+    [InlineData(Difficulty.Tough)]
     [InlineData(Difficulty.Hard)]
     public void Computers_on_different_teams_fight_when_they_meet(Difficulty difficulty)
     {

@@ -87,7 +87,7 @@ app.MapGet("/heroes", (HttpContext context, HeroStatistics heroes) =>
 app.MapDeleteScore(VisitorOf);
 app.MapAccounts(logins, VisitorOf);
 
-// "?game=" joins a game, "?tutorial=1" teaches one player, "?together=1" joins an open easy game, "?find=1" any game that waits for players, and otherwise a new one is made.
+// "?game=" joins a game, "?tutorial=1" teaches one player, "?together=1" joins an open game on level 1, "?find=1" any game that waits for players, and otherwise a new one is made.
 app.Map("/ws", async (HttpContext context, Lobby lobby, VisitorLimits limits, IHostApplicationLifetime lifetime) =>
 {
     // Browsers let any website open a WebSocket to this computer, so only accept our own page.
@@ -133,7 +133,7 @@ async Task Welcome(HttpContext context, Visitor visitor, Lobby lobby, VisitorLim
     }
     else
     {
-        var options = GameOptions.From(Number("size"), Number("teamSize"), Number("computers"), Number("listed"));
+        var options = GameOptions.From(Number("size"), Number("teamSize"), Number("level"), Number("computers"), Number("listed"));
         place = Number("tutorial") == 1 ? lobby.CreateTutorial(name, visitor, tab)
             : Number("together") == 1 ? lobby.PlayTogether(name, visitor, tab)
             : Number("find") == 1 ? lobby.FindOrCreate(options, name, visitor, tab) : lobby.Create(options, name, visitor, tab);

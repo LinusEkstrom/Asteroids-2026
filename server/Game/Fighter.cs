@@ -21,7 +21,7 @@ public abstract class Fighter : ITarget
     private const double FirePause = 1.2;         // seconds
 
     /// <summary>How far off it may aim, in radians, for each difficulty.</summary>
-    private static readonly double[] AimError = [0.35, 0.22, 0.12];
+    private static readonly double[] AimError = [0.35, 0.28, 0.22, 0.17, 0.12];
 
     private double _swinging;
     private double _untilFire = FirePause;

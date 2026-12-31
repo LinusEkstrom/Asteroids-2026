@@ -1,7 +1,7 @@
 import { PROVIDERS } from './account.ts';
 import { HEROES, namedPortrait } from './heroes.ts';
 import type { HighScore } from './protocol.ts';
-import { DIFFICULTIES } from './settings.ts';
+import { LEVEL_NAMES, LEVELS, levelOf } from './settings.ts';
 import { COLORS } from './ships.ts';
 
 /** The best scores on this server, or none when they can't be fetched. */
@@ -16,16 +16,15 @@ export async function fetchScores(): Promise<HighScore[]> {
 
 export interface Run { game: string; match: number; ship: number }
 
-/** The scores of one difficulty, from 0, easy. Old scores without one come from games without computer ships, and those count as easy. */
+/** The scores of one level, from 1 to 5. */
 export function scoresOn(level: number, scores: HighScore[]): HighScore[] {
-  return scores.filter((s) => (s.difficulty ?? 0) === level);
+  return scores.filter((s) => levelOf(s.difficulty) === level);
 }
 
 /** The list to open: the wanted one, unless it is empty and another isn't. */
 export function firstLevel(wanted: number, scores: HighScore[]): number {
   if (scoresOn(wanted, scores).length > 0) return wanted;
-  const filled = DIFFICULTIES.findIndex((_, level) => scoresOn(level, scores).length > 0);
-  return filled < 0 ? wanted : filled;
+  return LEVELS.find((level) => scoresOn(level, scores).length > 0) ?? wanted;
 }
 
 /** The place that a run got in its list, from 1, or null when it isn't among the best. */
@@ -35,43 +34,44 @@ export function placeOf(run: Run, scores: HighScore[]): number | null {
 }
 
 /** Fills the box below the results with the list that the match counts for. The run that just ended is marked. An empty list shows nothing.
- * @param level The difficulty of the computer ships now. The run can be in an easier list, if it was changed during the match. */
+ * @param level The level that counts now. The run can be in an easier list, if that was changed during the match. */
 export function showResultScores(all: HighScore[], run: Run, level: number): void {
   const root = document.querySelector<HTMLElement>('#results-scores')!;
   const own = all.find((s) => placeOf(run, [s]));
-  const shown = own ? own.difficulty ?? 0 : level;
+  const shown = own ? levelOf(own.difficulty) : level;
   const scores = scoresOn(shown, all);
   root.hidden = scores.length === 0;
   const place = placeOf(run, scores);
   const title = document.createElement('h2');
-  const list = `High scores on ${DIFFICULTIES[shown]!.toLowerCase()}`;
+  const list = `High scores on level ${shown}`;
   title.textContent = place === 1 ? `${list}: you have the new record!` : place ? `${list}: you are number ${place}!` : list;
   root.replaceChildren(title, tableOf(scores, place));
 }
 
 /** Fills the box on the start screen with one list and buttons for the others. It is hidden while there are no scores at all.
- * @param pick Gets the difficulty of the list to show instead.
+ * @param pick Gets the level of the list to show instead.
  * @param remove When given, each score has a button for it. */
 export function showScoreLists(all: HighScore[], level: number, pick: (level: number) => void, remove: ((score: HighScore) => void) | null = null): void {
   const root = document.querySelector<HTMLElement>('#start-scores')!;
   root.hidden = all.length === 0;
   const title = document.createElement('h2');
-  title.textContent = 'High scores';
+  title.textContent = 'High scores by level';
   const levels = document.createElement('div');
   levels.className = 'levels';
   levels.setAttribute('role', 'group');
   levels.setAttribute('aria-label', 'Difficulty');
-  levels.append(...DIFFICULTIES.map((name, i) => {
+  levels.append(...LEVELS.map((other, i) => {
     const button = document.createElement('button');
     button.type = 'button';
-    button.textContent = name;
-    button.setAttribute('aria-pressed', String(i === level));
-    button.onclick = () => pick(i);
+    button.textContent = String(other);
+    button.title = LEVEL_NAMES[i]!;
+    button.setAttribute('aria-pressed', String(other === level));
+    button.onclick = () => pick(other);
     return button;
   }));
   const scores = scoresOn(level, all);
   const empty = document.createElement('small');
-  empty.textContent = `No scores on ${DIFFICULTIES[level]!.toLowerCase()} yet.`;
+  empty.textContent = `No scores on level ${level} yet.`;
   const more = document.createElement('a');
   more.href = '/statistics.html';
   more.target = '_blank';

@@ -83,14 +83,24 @@ export function saveTeam(team: number): void {
   sessionStorage.setItem(TEAM_KEY, String(team));
 }
 
-export const DIFFICULTIES = ['Easy', 'Moderate', 'Hard'];
+/** How hard a game can be, from 1, easy, to 5, hard. */
+export const LEVELS = [1, 2, 3, 4, 5];
+/** What helps to tell what a level is like. */
+export const LEVEL_NAMES = ['easy', 'a little harder than easy', 'moderate', 'a little easier than hard', 'hard'];
+/** The numbers of the levels in saved scores and statistics. The two between easy, moderate and hard came later. */
+const SAVED = [0, 3, 1, 4, 2];
+export const savedNumber = (level: number): number => SAVED[level - 1]!;
+/** The level of a saved score. Old scores without a difficulty come from games without computer ships, and those count as level 1. */
+export const levelOf = (saved: number | null): number => Math.max(0, SAVED.indexOf(saved ?? 0)) + 1;
 
 export interface SettingsActions {
   name: (name: string) => void;
   change: (settings: Settings) => void;
   team: (team: number) => void;
-  /** From 0, easy, or null for none. */
-  computers: (difficulty: number | null) => void;
+  /** Whether computer ships take the empty places. */
+  computers: (wanted: boolean) => void;
+  /** From 1 to 5. */
+  level: (level: number) => void;
   /** Takes the player with this ship out of the game. */
   remove: (ship: number) => void;
 }
@@ -123,7 +133,8 @@ export class SettingsPanel {
   private readonly panel = document.querySelector<HTMLElement>('#settings')!;
   private readonly colors: HTMLButtonElement[];
   private readonly teams: HTMLButtonElement[];
-  private readonly difficulties: HTMLButtonElement[];
+  private readonly levels: HTMLButtonElement[];
+  private readonly computers = document.querySelector<HTMLInputElement>('#computers')!;
   private readonly help: HelpPicker;
   private readonly name = document.querySelector<HTMLInputElement>('#name')!;
   private readonly nameNote = document.querySelector<HTMLElement>('#name-note')!;
@@ -175,11 +186,15 @@ export class SettingsPanel {
     copyFrom(this.link, document.querySelector<HTMLButtonElement>('#copy')!);
     document.querySelector<HTMLButtonElement>('#leave')!.onclick = () => { location.href = location.pathname; };
     this.addSound(sound);
-    this.difficulties = ['None', ...DIFFICULTIES].map((name, i) => {
-      const element = button('#difficulty', () => actions.computers(i === 0 ? null : i - 1));
-      element.textContent = name;
+    this.levels = LEVELS.map((level) => {
+      const element = button('#difficulty', () => actions.level(level));
+      element.textContent = String(level);
       return element;
     });
+    this.computers.onchange = () => {
+      actions.computers(this.computers.checked);
+      this.computers.blur(); // Or space would change it again instead of firing.
+    };
   }
 
   /** Volumes, music and the mute button. */
@@ -252,7 +267,7 @@ export class SettingsPanel {
   /** Shows which color and team are yours, and what other players have. */
   update({ ships, room, match }: State, own: ShipState): void {
     const isPlaying = match.phase === 1; // The server refuses a change of team then.
-    const state = JSON.stringify([own.color, own.help, own.side, ships.map((s) => [s.id, s.name, s.color, s.side, s.computer]), room.teamSize, room.computers, room.mostHelp, room.host, isPlaying]);
+    const state = JSON.stringify([own.color, own.help, own.side, ships.map((s) => [s.id, s.name, s.color, s.side, s.computer]), room.teamSize, room.computers, room.level, room.mostHelp, room.host, isPlaying]);
     if (state === this.shown) return;
     this.shown = state;
 
@@ -273,11 +288,15 @@ export class SettingsPanel {
     });
     document.querySelector<HTMLElement>('#teams-note')!.hidden = !isPlaying;
     const isHost = room.host === own.id;
-    this.difficulties.forEach((button, i) => {
-      button.setAttribute('aria-pressed', String(i === (room.computers ?? -1) + 1));
+    const refusal = 'Only the first player can change this';
+    this.levels.forEach((button, i) => {
+      button.setAttribute('aria-pressed', String(i + 1 === room.level));
       button.disabled = !isHost;
-      button.title = isHost ? '' : 'Only the first player can change this';
+      button.title = isHost ? LEVEL_NAMES[i]! : refusal;
     });
+    this.computers.checked = room.computers;
+    this.computers.disabled = !isHost;
+    this.computers.parentElement!.title = isHost ? '' : refusal;
     this.showOthers(isHost ? ships.filter((s) => !s.computer && s !== own) : [], own);
   }
 

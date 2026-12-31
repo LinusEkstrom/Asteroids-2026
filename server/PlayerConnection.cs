@@ -132,8 +132,10 @@ public static class PlayerConnection
                 game.UseSkill(player, big: message.Item == 1);
             else if (message is { Type: "team", Team: { } team })
                 game.ChangeTeam(player, team);
-            else if (message?.Type == "computers")
-                game.SetComputers(player, message.Difficulty is { } wanted ? (Difficulty)Math.Clamp(wanted, 0, 2) : null);
+            else if (message is { Type: "computers", Item: { } wanted })
+                game.SetComputers(player, wanted == 1);
+            else if (message is { Type: "level", Level: { } level })
+                game.SetDifficulty(player, Levels.Of(level));
             else if (message is { Type: "remove", Ship: { } ship })
                 game.Remove(player, ship);
             else if (message?.Type == "start")

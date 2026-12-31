@@ -1,6 +1,6 @@
 import { HEROES, portrait } from './heroes.ts';
 import type { HeroTotals, Statistics } from './protocol.ts';
-import { DIFFICULTIES } from './settings.ts';
+import { LEVELS, savedNumber } from './settings.ts';
 
 /** "45 min" or "3 h 20 min". */
 export function playedFor(seconds: number): string {
@@ -47,7 +47,7 @@ export function describeStatistics(s: Statistics): [name: string, value: string]
     ['Deaths', s.deaths.toLocaleString()],
     ['Damage done', s.damage.toLocaleString()],
     ['Points in all', s.score.toLocaleString()],
-    ...DIFFICULTIES.map((name, i): [string, string] => [`Best on ${name.toLowerCase()}`, s.best?.[i] ? s.best[i].toLocaleString() : '–']),
+    ...LEVELS.map((level): [string, string] => [`Best on level ${level}`, s.best?.[savedNumber(level)] ? s.best[savedNumber(level)]!.toLocaleString() : '–']),
   ];
 }
 

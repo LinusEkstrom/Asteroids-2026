@@ -149,8 +149,8 @@ test('our shots leave the ship that is drawn ahead, and are soon where they real
 test('a ship crossing an edge moves the short way between two states', () => {
   const buffer = new StateBuffer({ width: 3200, height: 1800, tickRate: 60 });
   const ship = { id: 1, name: '', color: 0, level: 0, maxHealth: 100, y: 900, angle: 0, thrust: false, brake: false, health: 100, shield: 0, respawnIn: 0, protectedFor: 0, score: 0, coins: 0, weapon: 0, ammunition: [0, 0, 0, 0, 0], side: 0, inBase: false, canShop: false, upgradePrice: 150, upgrading: 0, shieldComing: 0, computer: false };
-  buffer.add({ type: 'state', bases: [], room: { startsIn: null, host: 1, teamSize: 4, computers: null }, tick: 60, ships: [{ ...ship, x: 3190 }], shots: [], beams: [], pickups: [], crashes: [], holes: [], monsters: [], rocks: [], wave: 0 }, 1000);
-  buffer.add({ type: 'state', bases: [], room: { startsIn: null, host: 1, teamSize: 4, computers: null }, tick: 63, ships: [{ ...ship, x: 20 }], shots: [], beams: [], pickups: [], crashes: [], holes: [], monsters: [], rocks: [], wave: 0 }, 1050);
+  buffer.add({ type: 'state', bases: [], room: { startsIn: null, host: 1, teamSize: 4, level: 1, computers: false }, tick: 60, ships: [{ ...ship, x: 3190 }], shots: [], beams: [], pickups: [], crashes: [], holes: [], monsters: [], rocks: [], wave: 0 }, 1000);
+  buffer.add({ type: 'state', bases: [], room: { startsIn: null, host: 1, teamSize: 4, level: 1, computers: false }, tick: 63, ships: [{ ...ship, x: 20 }], shots: [], beams: [], pickups: [], crashes: [], holes: [], monsters: [], rocks: [], wave: 0 }, 1050);
   // Drawn 75 ms late: at 1100 ms we are halfway between the two.
   close(buffer.at(1100).ships[0]!.x, 5);
 });
@@ -158,8 +158,8 @@ test('a ship crossing an edge moves the short way between two states', () => {
 test('a shot is drawn along its path, and not before it was fired', () => {
   const buffer = new StateBuffer({ width: 3200, height: 1800, tickRate: 60 });
   const shot = { kind: 0, color: 0, y: 900, vx: 1000, vy: 0 };
-  buffer.add({ type: 'state', bases: [], room: { startsIn: null, host: 1, teamSize: 4, computers: null }, tick: 60, ships: [], shots: [], beams: [], pickups: [], crashes: [], holes: [], monsters: [], rocks: [], wave: 0 }, 1000);
-  buffer.add({ type: 'state', bases: [], room: { startsIn: null, host: 1, teamSize: 4, computers: null }, tick: 63, ships: [], shots: [{ ...shot, x: 10, age: 0.04 }, { ...shot, x: 500, age: 0.01 }], beams: [], pickups: [], crashes: [], holes: [], monsters: [], rocks: [], wave: 0 }, 1050);
+  buffer.add({ type: 'state', bases: [], room: { startsIn: null, host: 1, teamSize: 4, level: 1, computers: false }, tick: 60, ships: [], shots: [], beams: [], pickups: [], crashes: [], holes: [], monsters: [], rocks: [], wave: 0 }, 1000);
+  buffer.add({ type: 'state', bases: [], room: { startsIn: null, host: 1, teamSize: 4, level: 1, computers: false }, tick: 63, ships: [], shots: [{ ...shot, x: 10, age: 0.04 }, { ...shot, x: 500, age: 0.01 }], beams: [], pickups: [], crashes: [], holes: [], monsters: [], rocks: [], wave: 0 }, 1050);
   // Halfway between the states is 25 ms before the second one. Only the first shot existed then.
   const { shots } = buffer.at(1100);
   assert.equal(shots.length, 1);
@@ -264,7 +264,7 @@ test('sounds follow from what changed between two states', () => {
   const own = { id: 1, color: 0, level: 0, x: 100, y: 0, maxHealth: 100, angle: 0, thrust: false, brake: false, health: 100, shield: 0, respawnIn: 0, protectedFor: 0, score: 0, coins: 60, weapon: 0, ammunition: [0, 0, 0, 0, 0], side: 0, inBase: false, canShop: false, upgradePrice: 150, upgrading: 0, shieldComing: 0, computer: false, damage: 0, kills: 0, deaths: 0, canBuyStarters: false, ready: false, savedHealth: [], savedShield: [], hero: 0, skillReadyIn: 0, dashing: false, experience: 0, heroLevel: 1, bigReadyIn: 0, ghost: false, umbrella: false, repairing: 0, canPickHero: false };
   const base = { health: 3000, maxHealth: 3000, shield: 1000, maxShield: 1000, healing: 0, shieldComing: 0, underAttack: false, gun: { level: 1, angle: 0, range: 600, nextPrice: 100 }, drones: NO_DRONES };
   const match = { number: 1, phase: 1, left: 100, baseSafeFor: 0, baseSales: true, winner: null, onlySide: null };
-  const state = { type: 'state' as const, tick: 60, wave: 1, nextWaveIn: 60, match, bases: [base, base], room: { startsIn: null, host: 1, teamSize: 4, computers: null }, ships: [own], shots: [], beams: [], rocks: [], pickups: [], crashes: [], holes: [], monsters: [] };
+  const state = { type: 'state' as const, tick: 60, wave: 1, nextWaveIn: 60, match, bases: [base, base], room: { startsIn: null, host: 1, teamSize: 4, level: 1, computers: false }, ships: [own], shots: [], beams: [], rocks: [], pickups: [], crashes: [], holes: [], monsters: [] };
   const names = (before: object, now: object) => listen({ ...state, ...before }, { ...state, tick: 63, ...now }, 1, world).map((h) => h.name).join();
   const shot = { kind: 0, color: 0, x: 3100, y: 0, vx: 0, vy: 0, age: 0 };
   const rock = { id: 7, size: 3, x: 0, y: 0, vx: 0, vy: 0, age: 0, health: 1 };
@@ -342,17 +342,20 @@ test('every other ship is marked as a teammate or an opponent, whichever team we
 });
 
 test('the last choices for a new game come back, but never nonsense', () => {
-  const usual = { size: 0, teamSize: 2, computers: 1, listed: 0 };
+  const usual = { size: 0, teamSize: 2, level: 1, computers: 1, listed: 0 };
   assert.deepEqual(readChoice(null), usual);
   assert.deepEqual(readChoice('oops'), usual);
-  assert.deepEqual(readChoice('{"size":2,"teamSize":0,"computers":3,"listed":1}'), { size: 2, teamSize: 2, computers: 3, listed: 1 });
+  assert.deepEqual(readChoice('{"size":2,"teamSize":0,"level":4,"computers":0,"listed":1}'), { size: 2, teamSize: 2, level: 4, computers: 0, listed: 1 });
+  assert.deepEqual(readChoice('{"level":6,"computers":3}'), usual);
+  // From when computers was none, easy, moderate or hard.
+  assert.deepEqual([0, 1, 2, 3].map((computers) => readChoice(JSON.stringify({ computers }))).map((c) => [c.computers, c.level]), [[0, 1], [1, 1], [1, 3], [1, 5]]);
   assert.deepEqual(readChoice('{"size":1,"difficulty":2,"opponents":5}'), { ...usual, size: 1 }); // From an older version.
 });
 
 test('a game in the list says who started it and what it is like', () => {
-  const game = { code: 'BCDF', host: 'Ann', size: 1, computers: 2, players: 1, maxPlayers: 4, startsIn: 23 };
-  assert.deepEqual(describeGame(game), { title: "Ann's game", details: 'Medium world · 2 against 2 · hard computer ships · 1 of 4 players', action: 'Join, starts in 23' });
-  assert.deepEqual(describeGame({ ...game, host: '', computers: null, startsIn: null }), { title: 'Game BCDF', details: 'Medium world · 2 against 2 · no computer ships · 1 of 4 players', action: 'Join, already started' });
+  const game = { code: 'BCDF', host: 'Ann', size: 1, level: 4, computers: true, players: 1, maxPlayers: 4, startsIn: 23 };
+  assert.deepEqual(describeGame(game), { title: "Ann's game", details: 'Medium world · 2 against 2 · level 4 · computer ships · 1 of 4 players', action: 'Join, starts in 23' });
+  assert.deepEqual(describeGame({ ...game, host: '', computers: false, startsIn: null }), { title: 'Game BCDF', details: 'Medium world · 2 against 2 · level 4 · no computer ships · 1 of 4 players', action: 'Join, already started' });
   assert.equal(describeGame({ ...game, players: 4 }).action, 'Full');
 });
 
@@ -376,12 +379,12 @@ test('the run that just ended finds its place among the high scores', () => {
   assert.equal(placeOf({ game: 'BCDF', match: 3, ship: 3 }, scores), null);
 });
 
-test('each difficulty has its own scores, and those without computer ships count as easy', () => {
-  const scores = [[0, 90], [2, 80], [null, 70]].map(([difficulty, score]) => ({ difficulty, score })) as unknown as Parameters<typeof scoresOn>[1];
-  assert.deepEqual([0, 1, 2].map((level) => scoresOn(level, scores).map((s) => s.score)), [[90, 70], [], [80]]);
-  assert.equal(firstLevel(2, scores), 2);
-  assert.equal(firstLevel(1, scores), 0); // Empty, so one with scores.
-  assert.equal(firstLevel(1, []), 1);
+test('each level has its own scores, and old ones keep their difficulty', () => {
+  const scores = [[0, 90], [2, 80], [null, 70], [3, 60]].map(([difficulty, score]) => ({ difficulty, score })) as unknown as Parameters<typeof scoresOn>[1];
+  assert.deepEqual([1, 2, 3, 4, 5].map((level) => scoresOn(level, scores).map((s) => s.score)), [[90, 70], [60], [], [], [80]]);
+  assert.equal(firstLevel(5, scores), 5);
+  assert.equal(firstLevel(3, scores), 1); // Empty, so one with scores.
+  assert.equal(firstLevel(3, []), 3);
 });
 
 test('a skill that does nothing now says why', () => {
@@ -433,7 +436,7 @@ test('Q, W and E buy for the base', () => {
 test('every part of a worm crosses an edge the short way, and new parts just appear', () => {
   const buffer = new StateBuffer({ width: 3200, height: 1800, tickRate: 60 });
   const worm = { id: 1, kind: 0, y: 10, angle: 0, health: 300, maxHealth: 300, age: 5, wakesIn: 0, trail: [], strikes: [] };
-  const rest = { type: 'state' as const, room: { startsIn: null, host: 1, teamSize: 4, computers: null }, ships: [], shots: [], beams: [], pickups: [], crashes: [], holes: [], rocks: [], wave: 0 } as unknown as State;
+  const rest = { type: 'state' as const, room: { startsIn: null, host: 1, teamSize: 4, level: 1, computers: false }, ships: [], shots: [], beams: [], pickups: [], crashes: [], holes: [], rocks: [], wave: 0 } as unknown as State;
   buffer.add({ ...rest, tick: 60, bases: [], monsters: [{ ...worm, x: 3190, body: [3190, 1790] }] }, 1000);
   buffer.add({ ...rest, tick: 63, bases: [], monsters: [{ ...worm, x: 20, body: [20, 10, 5, 6] }] }, 1050);
   const [moved] = buffer.at(1100).monsters;
@@ -561,7 +564,7 @@ test('statistics leave out what never happened, and matches left early do not co
   assert.equal(shown.get('Won'), '3 (75%)');
   assert.equal(shown.get('Left early'), '1');
   assert.equal(shown.has('Draws'), false);
-  assert.deepEqual(['easy', 'moderate', 'hard'].map((level) => shown.get(`Best on ${level}`)), ['400', '–', '–']);
+  assert.deepEqual([1, 2, 3, 4, 5].map((level) => shown.get(`Best on level ${level}`)), ['400', '–', '–', '–', '–']);
   assert.equal(new Map(describeStatistics({ ...played, matches: 1, won: 0, lost: 0 })).get('Won'), '0');
   assert.deepEqual([playedFor(89), playedFor(3599), playedFor(12000)], ['1 min', '1 h 0 min', '3 h 20 min']);
   assert.deepEqual([favorite(played.heroes), favorite([0]), favorite(null)], [1, null, null]);
@@ -586,15 +589,15 @@ test('the address after logging in keeps only the game', () => {
 
 test('a team can be joined while it has a free place or a computer ship', () => {
   const ship = { name: '', color: 0, hero: 0 };
-  const about = { code: 'BCDF', host: 'Ann', size: 0, computers: 0, players: 2, maxPlayers: 4, startsIn: null };
+  const about = { code: 'BCDF', host: 'Ann', size: 0, level: 1, computers: true, players: 2, maxPlayers: 4, startsIn: null };
   const ships = [{ ...ship, id: 1, side: 0, computer: false }, { ...ship, id: 2, side: 0, computer: false }, { ...ship, id: 3, side: 1, computer: true }];
   assert.equal(placeIn(0, { about, ships }), null);
   assert.equal(placeIn(1, { about, ships }), 'free');
   assert.equal(placeIn(1, { about, ships: [...ships, { ...ship, id: 4, side: 1, computer: true }] }), 'computer');
 });
 
-test('a new game allows any help without computer ships and on easy, some on moderate and none on hard', () => {
-  assert.deepEqual([0, 1, 2, 3].map(mostHelpFor), [2, 2, 1, 0]);
+test('a new game allows any help on level 1 and 2, some on 3 and 4 and none on 5', () => {
+  assert.deepEqual([1, 2, 3, 4, 5].map(mostHelpFor), [2, 2, 1, 1, 0]);
 });
 
 test('the shop opens by itself once for each visit to the base, when the ship has slowed down', () => {

@@ -211,7 +211,7 @@ public class BaseGunTests
         for (var level = 0; level < GunClass.Best; level++)
         {
             foreach (var d in Enum.GetValues<Difficulty>()) Assert.Equal(GunSkill.AccuracyOf(d, level + 1), results[level][(int)d].Rate, 0.08);
-            Assert.True(results[level][0].Damage < results[level][1].Damage && results[level][1].Damage < results[level][2].Damage);
+            Assert.All(results[level].Skip(1).Zip(results[level]), pair => Assert.True(pair.First.Damage > pair.Second.Damage));
             if (level > 0) Assert.All(results[level].Zip(results[level - 1]), pair => Assert.True(pair.First.Damage > pair.Second.Damage));
         }
     }

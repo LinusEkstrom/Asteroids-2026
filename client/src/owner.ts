@@ -16,14 +16,14 @@ export function problemFor(status: number, triedPassword: boolean): string {
 /** Kept until the page closes, so that deleting several scores asks once. */
 let password = '';
 
-/** Fills the lists on the start screen, and opens the one for this difficulty, from 0, easy. */
+/** Fills the lists on the start screen, and opens the one for this level, from 1 to 5. */
 export async function showStartScores(wanted: number): Promise<void> {
   const scores = await fetchScores();
   showLevel(firstLevel(wanted, scores), scores);
 }
 
 /** Kept, so that deleting a score doesn't open another list. */
-let shownLevel = 0;
+let shownLevel = 1;
 
 function showLevel(level: number, scores: HighScore[]): void {
   shownLevel = level;

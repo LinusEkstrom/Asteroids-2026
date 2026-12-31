@@ -1,16 +1,16 @@
 import { KEYS, remember } from './account.ts';
 import { HelpPicker, mostHelpFor } from './help.ts';
 import type { GameSummary } from './protocol.ts';
-import { changeSettings, DIFFICULTIES, savedName, savedSettings, saveName } from './settings.ts';
+import { changeSettings, LEVEL_NAMES, LEVELS, savedName, savedSettings, saveName } from './settings.ts';
 import { showStartScores } from './owner.ts';
 import { Space } from './space.ts';
 import { viewFor } from './view.ts';
 import { usesTouch } from './touch-mode.ts';
 
-/** size goes from 0, small, to 2, and computers from 0, none, and 1, easy, to 3. */
-export interface NewGame { size: number; teamSize: number; computers: number; /** 1 lets anyone find the game, and 0 only those with the link. */ listed: number }
+/** size goes from 0, small, to 2, and level from 1, easy, to 5, hard. computers is 1 when computer ships take the empty places, and otherwise 0. */
+export interface NewGame { size: number; teamSize: number; level: number; computers: number; /** 1 lets anyone find the game, and 0 only those with the link. */ listed: number }
 /** A new game, the code of one to join, or any game that waits for players. */
-export type Choice = NewGame | string | (NewGame & { find: 1 }) | { tutorial: 1 } | /** An open easy game, for those who have finished the tutorial. */ { together: 1 };
+export type Choice = NewGame | string | (NewGame & { find: 1 }) | { tutorial: 1 } | /** An open game on level 1, for those who have finished the tutorial. */ { together: 1 };
 
 export const SIZES = ['Small', 'Medium', 'Large'];
 const STORAGE_KEY = KEYS.newGame;
@@ -21,10 +21,12 @@ const REST_AFTER_MS = 10 * 60 * 1000;
 
 /** Two easy ships in each team and only for those with the link, unless you chose something else last time. */
 export function readChoice(saved: string | null): NewGame {
-  const choice: NewGame = { size: 0, teamSize: 2, computers: 1, listed: 0 };
+  const choice: NewGame = { size: 0, teamSize: 2, level: 1, computers: 1, listed: 0 };
   try {
     const old = JSON.parse(saved ?? '{}');
-    for (const [key, least, most] of [['size', 0, 2], ['teamSize', 1, MAX_TEAM], ['computers', 0, 3], ['listed', 0, 1]] as const) {
+    // Before there were five levels, computers was 0 for none, and otherwise 1, easy, to 3, hard.
+    if (old.level === undefined && [1, 2, 3].includes(old.computers)) [old.level, old.computers] = [old.computers * 2 - 1, 1];
+    for (const [key, least, most] of [['size', 0, 2], ['teamSize', 1, MAX_TEAM], ['level', 1, LEVELS.length], ['computers', 0, 1], ['listed', 0, 1]] as const) {
       if (Number.isInteger(old[key]) && old[key] >= least && old[key] <= most) choice[key] = old[key];
     }
   } catch { /* Nonsense was saved, so use the usual choice. */ }
@@ -40,7 +42,7 @@ export function describeGame(game: GameSummary): { title: string; details: strin
   const team = game.maxPlayers / 2;
   return {
     title: titleOf(game),
-    details: [`${SIZES[game.size]} world`, `${team} against ${team}`, game.computers === null ? 'no computer ships' : `${DIFFICULTIES[game.computers]!.toLowerCase()} computer ships`,
+    details: [`${SIZES[game.size]} world`, `${team} against ${team}`, `level ${game.level}`, game.computers ? 'computer ships' : 'no computer ships',
       `${game.players} of ${game.maxPlayers} players`].join(' · '),
     action: game.players >= game.maxPlayers ? 'Full' : game.startsIn === null ? 'Join, already started' : `Join, starts in ${game.startsIn}`,
   };
@@ -61,14 +63,17 @@ export class StartScreen {
   constructor(choose: (choice: Choice) => void) {
     this.choose = choose;
     const updates = [this.addChoices('#start-size', SIZES, 'size'), 
-      this.addChoices('#start-team', ['1', '2', '3', '4'], 'teamSize', 1), this.addChoices('#start-computers', ['None', ...DIFFICULTIES], 'computers'), this.addChoices('#start-listed', ['With the link', 'Anyone'], 'listed')];
+      this.addChoices('#start-team', ['1', '2', '3', '4'], 'teamSize', 1), this.addChoices('#start-level', LEVELS.map(String), 'level', 1, LEVEL_NAMES), this.addChoices('#start-listed', ['With the link', 'Anyone'], 'listed')];
+    const computers = document.querySelector<HTMLInputElement>('#start-computers')!;
+    computers.onchange = () => { this.choice.computers = Number(computers.checked); };
+    updates.push(() => { computers.checked = this.choice.computers === 1; });
     const help = new HelpPicker('#start-help', (wanted) => {
       changeSettings({ help: wanted });
       this.update();
     });
     this.update = () => {
       for (const update of updates) update();
-      help.show(savedSettings().help, mostHelpFor(this.choice.computers));
+      help.show(savedSettings().help, mostHelpFor(this.choice.level));
     };
     this.update();
     document.querySelector<HTMLFormElement>('#start-form')!.onsubmit = (e) => {
@@ -114,7 +119,7 @@ export class StartScreen {
     this.resting = false;
     clearTimeout(this.timer);
     void this.refresh();
-    void showStartScores(Math.max(0, this.choice.computers - 1)); // None counts as easy.
+    void showStartScores(this.choice.computers ? this.choice.level : 1); // Without computer ships it counts as level 1.
   }
 
   /** Stars that drift by behind the start screen. */
@@ -182,11 +187,12 @@ export class StartScreen {
     return button;
   }
 
-  private addChoices(parent: string, names: string[], key: keyof NewGame, first = 0): () => void {
+  private addChoices(parent: string, names: string[], key: keyof NewGame, first = 0, titles: string[] = []): () => void {
     const buttons = names.map((name, i) => {
       const button = document.createElement('button');
       button.type = 'button';
       button.textContent = name;
+      button.title = titles[i] ?? '';
       button.onclick = () => {
         this.choice[key] = i + first;
         this.update();
