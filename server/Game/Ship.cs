@@ -118,6 +118,9 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
         else SkillReadyIn = HeroClass.Of(Hero).SkillPause * pause;
     }
 
+    /// <summary>Makes the wait for the skill at most this long, to try it many times.</summary>
+    public void HurrySkill(double seconds) => SkillReadyIn = Math.Min(SkillReadyIn, seconds);
+
     /// <summary>Time passes for the skills.</summary>
     public void Rest(double seconds)
     {
@@ -246,6 +249,8 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
     public void AddAmmunition(Weapon weapon, int count) => _ammunition[(int)weapon] += Math.Min(count, RoomFor(weapon));
     public int RoomFor(Weapon weapon) => WeaponClass.Of(weapon).Most - _ammunition[(int)weapon];
     public void AddShield(double amount) => Shield = Math.Min(MaxShield, Shield + amount);
+    /// <summary>Leaves this share of full health, for a lesson about repairs.</summary>
+    public void Wear(double share) => Health = Math.Min(Health, MaxHealth * share);
     public void Heal(double amount) => Health = Math.Min(MaxHealth, Health + amount);
 
     public const double RepairPerSecond = 10;

@@ -581,8 +581,9 @@ body.touch #shop { right: calc(var(--side) + 122px); max-width: calc(100cqw - 2 
 #graduate button { padding: 12px 6px; font-weight: 600; background: rgba(255, 255, 255, 0.12); border: 0; border-radius: 10px; }
 #graduate #graduate-together { grid-column: 1 / -1; padding: 18px 0; font-size: 22px; font-weight: 800; color: #06231a; background: #6ff0c0; }
 /* Only what the lesson is about. */
-body.learning :is(#help, #status, #news, #notice, #settings-button, #settings, #shop-tabs, #shop h3, #shop-start, #shop-base, #touch-skill, #touch-big, #touch-health, #touch-shield, #panel-hero, #panel-saved, #panel-base, #panel-more, #strip-base, #strip-level),
+body.learning :is(#help, #status, #news, #notice, #settings-button, #settings, #shop-tabs, #shop h3, #shop-start, #shop-base, #touch-big, #touch-health, #touch-shield, #panel-hero u, #panel-hero small, #panel-hero button:last-child, #panel-saved, #panel-base, #panel-more, #strip-base, #strip-level),
 body.learning #shop-ship .tiles button:not(.lesson) { display: none !important; }
+body.learning:not(.skilled) #touch-skill, body.learning:not(.skilled) #panel-hero button, body.learning.choosing :is(#stick, #stick-zone, .thumb, #touch-weapons, #shop) { display: none !important; }
 body.learning #shop-ship { display: block !important; }
 body.learning #shop { width: 260px; min-height: 0; padding-top: 44px; }
 body.learning #shop .tiles { grid-template-columns: 1fr; padding: 6px; }
@@ -612,3 +613,16 @@ body.hurt.learning::after { content: ''; position: fixed; inset: 0; z-index: 1; 
 body.hurt.learning :is(#strip, #panel) { animation: hurt-bar 0.8s ease-out; }
 @keyframes hurt { from { opacity: 1; } }
 @keyframes hurt-bar { from { box-shadow: 0 0 0 6px #ff3b30; } }
+#lesson-heroes { position: fixed; top: 55%; left: 50%; z-index: 2; display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; width: 700px; max-width: calc(100cqw - 28px); padding: 14px; box-sizing: border-box; transform: translate(-50%, -50%); color: #fff; background: rgba(12, 18, 34, 0.92); border: 2px solid #ffe14d; border-radius: 16px; }
+#lesson-heroes[hidden] { display: none; }
+#lesson-heroes button { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; padding: 10px 4px; font: 700 14px/1.2 system-ui, sans-serif; background: rgba(255, 255, 255, 0.1); border: 2px solid transparent; border-radius: 12px; }
+#lesson-heroes button:hover { border-color: #ffe14d; }
+#lesson-heroes .portrait { width: 72px; height: 72px; margin: 0; border-radius: 12px; }
+#lesson-heroes small { font-size: 13px; color: #ffe38a; }
+#lesson-heroes button[aria-pressed='true'] { border-color: #ffe38a; }
+/* The own face switches the hero. */
+body.learning #panel-hero { cursor: pointer; }
+body.learning :is(#strip-face, #panel-hero) { position: relative; }
+body.learning :is(#strip-face, #panel-hero)::after { content: '\21C4'; position: absolute; left: 28px; top: 28px; width: 20px; height: 20px; font: 700 14px/20px system-ui, sans-serif; text-align: center; color: #0e1426; background: #ffe14d; border-radius: 50%; }
+#tutorial button { white-space: nowrap; }
+body.touch #tutorial-dots { gap: 5px; }

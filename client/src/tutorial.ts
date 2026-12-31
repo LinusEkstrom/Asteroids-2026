@@ -1,9 +1,11 @@
+import { HEROES, portrait } from './heroes.ts';
 import type { ShipState, TutorialState } from './protocol.ts';
 import { usesTouch } from './touch-mode.ts';
 
 /** The steps, in the order of TutorialStep in server/Game/World.Tutorial.cs. */
-const [GOLD, STOP, SHOOT, SHOP, MISSILES, DANGER, MOTH, BASE, DONE] = [0, 1, 2, 3, 4, 5, 6, 7, 8] as const;
-export const SHOPPING = SHOP;
+const [GOLD, STOP, SHOOT, SHOP, MISSILES, DANGER, MOTH, HEAL, HERO, SKILL, BASE, DONE] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] as const;
+/** Whether the shop should open by itself at home. */
+export const isShopping = (step: number): boolean => step === SHOP || step === HEAL;
 /** From this step the other base is there. */
 export const ENEMY_BASE = BASE;
 
@@ -36,6 +38,14 @@ const WORDS = {
     missiles: ['Fire! Missiles turn towards the rock.', 'Fire with space! Missiles turn towards the rock.'],
     danger: ['No shield now! Watch out, and shoot the rock.', 'No shield now! Watch out, and shoot the rock.'],
     moth: ['A space moth! Shoot it!', 'A space moth! Shoot it!'],
+    damaged: ['Your ship is damaged. Fly home! You can always repair and shop there.', 'Your ship is damaged. Fly home! You can always repair and shop there.'],
+    repair: ['Repair your ship!', 'Repair your ship!'],
+    repairing: ['Good! Wait here while your ship is repaired.', 'Good! Wait here while your ship is repaired.'],
+    hero: ['Choose a hero! Tap your face to switch any time.', 'Choose a hero! Click your face to switch any time.'],
+    closer: ['Fly where the arrow points!', 'Fly where the arrow points!'],
+    skill: ['Try your skill! Press the button.', 'Try your skill! Press R.'],
+    skillUsed: ['Great! Try it again!', 'Great! Try it again!'],
+    skills: ['Flies super fast', 'Gives shield', 'Pulls in gold', 'Throws rocks', 'Freezes monsters'],
     base: ['Last one: shoot the other base to win!', 'Last one: shoot the other base to win!'],
     done: 'You did it!', together: 'Play together', again: 'Learn again', start: 'Go to start',
   },
@@ -55,25 +65,37 @@ const WORDS = {
     missiles: ['Skjut! Missilerna svänger mot stenen.', 'Skjut med mellanslag! Missilerna svänger mot stenen.'],
     danger: ['Skölden är borta! Akta dig, och skjut stenen.', 'Skölden är borta! Akta dig, och skjut stenen.'],
     moth: ['En rymdmal! Skjut den!', 'En rymdmal! Skjut den!'],
+    damaged: ['Ditt skepp är skadat. Flyg hem! Där kan du alltid laga och handla.', 'Ditt skepp är skadat. Flyg hem! Där kan du alltid laga och handla.'],
+    repair: ['Laga ditt skepp!', 'Laga ditt skepp!'],
+    repairing: ['Bra! Vänta här medan skeppet lagas.', 'Bra! Vänta här medan skeppet lagas.'],
+    hero: ['Välj en hjälte! Tryck på ditt ansikte när du vill byta.', 'Välj en hjälte! Klicka på ditt ansikte när du vill byta.'],
+    closer: ['Flyg dit pilen pekar!', 'Flyg dit pilen pekar!'],
+    skill: ['Prova din specialkraft! Tryck på knappen.', 'Prova din specialkraft! Tryck på R.'],
+    skillUsed: ['Toppen! Prova igen!', 'Toppen! Prova igen!'],
+    skills: ['Flyger supersnabbt', 'Ger sköld', 'Drar till sig guld', 'Kastar stenar', 'Fryser monster'],
     base: ['Sist av allt: skjut den andra basen för att vinna!', 'Sist av allt: skjut den andra basen för att vinna!'],
     done: 'Du klarade det!', together: 'Spela tillsammans', again: 'Öva igen', start: 'Till startsidan',
   },
 } satisfies Record<Language, Record<string, string | string[]>>;
 
-type Advice = { [K in keyof typeof WORDS.en]: (typeof WORDS.en)[K] extends string[] ? K : never }[keyof typeof WORDS.en];
+type Advice = { [K in keyof typeof WORDS.en]: (typeof WORDS.en)[K] extends string[] ? Exclude<K, 'skills'> : never }[keyof typeof WORDS.en];
 
 /** What to say now, and which control to point at. */
-export function advise(step: number, own: Pick<ShipState, 'health' | 'inBase' | 'canShop' | 'weapon' | 'ammunition'>, shopIsOpen: boolean, pickerIsOpen: boolean): { say: Advice; point: string } {
+export function advise(step: number, own: Pick<ShipState, 'health' | 'inBase' | 'canShop' | 'weapon' | 'ammunition' | 'repairing' | 'skillReadyIn'>, shopIsOpen: boolean, pickerIsOpen: boolean, canUseSkill = false, triedSkill = false): { say: Advice; point: string } {
   const [stick, fire] = ['#stick', '#touch-fire'];
   if (own.health <= 0) return { say: 'lost', point: '' };
   if (step === GOLD) return { say: 'gold', point: stick };
   if (step === STOP) return { say: 'stop', point: stick };
-  if (step === SHOP) {
-    if (!own.inBase) return { say: 'goHome', point: stick };
-    if (shopIsOpen) return { say: 'buy', point: '#shop-ship .tiles button.lesson' };
+  if (step === HERO) return { say: 'hero', point: '' };
+  if (step === SHOP || step === HEAL) {
+    if (own.repairing > 0) return { say: 'repairing', point: '' };
+    if (!own.inBase) return { say: step === SHOP ? 'goHome' : 'damaged', point: stick };
+    if (shopIsOpen) return { say: step === SHOP ? 'buy' : 'repair', point: '#shop-ship .tiles button.lesson' };
     return own.canShop ? { say: 'openShop', point: fire } : { say: 'slowDown', point: '' };
   }
+  if (step === SKILL && own.skillReadyIn > 0) return { say: 'skillUsed', point: '' };
   if (own.inBase) return { say: 'goOut', point: stick };
+  if (step === SKILL) return canUseSkill ? { say: triedSkill ? 'skillUsed' : 'skill', point: '#touch-skill' } : { say: 'closer', point: stick };
   if (step === MISSILES) {
     if (own.weapon !== HOMING_MISSILE && own.ammunition[HOMING_MISSILE]! > 0) return { say: 'choose', point: pickerIsOpen ? `#touch-weapons button:nth-child(${HOMING_MISSILE + 1})` : '#touch-weapon' };
     return { say: 'missiles', point: fire };
@@ -81,12 +103,13 @@ export function advise(step: number, own: Pick<ShipState, 'health' | 'inBase' | 
   return { say: step === SHOOT ? 'shoot' : step === DANGER ? 'danger' : step === MOTH ? 'moth' : 'base', point: fire };
 }
 
-export interface TutorialActions { skip: (step: number) => void; goOn: (choice: { tutorial: 1 } | { together: 1 }) => void; leave: () => void; hurt: () => void; /** Whether the player wants to hear anything. */ hasSound: () => boolean }
+export interface TutorialActions { hero: (hero: number) => void; /** Takes the thumbs off the controls, which are about to go. */ letGo: () => void; skip: (step: number) => void; goOn: (choice: { tutorial: 1 } | { together: 1 }) => void; leave: () => void; hurt: () => void; /** Whether the player wants to hear anything. */ hasSound: () => boolean }
 
 /** Tells a new player what to do, with few words and a lot of pointing. */
 export class Tutorial {
   private readonly root = document.querySelector<HTMLElement>('#tutorial')!;
   private readonly graduate = document.querySelector<HTMLElement>('#graduate')!;
+  private readonly heroes = document.querySelector<HTMLElement>('#lesson-heroes')!;
   private readonly picker = document.querySelector<HTMLElement>('#touch-weapons')!;
   private language: Language = localStorage.getItem(STORAGE_KEY) === 'sv' ? 'sv' : 'en';
   private step: number | null = null;
@@ -96,6 +119,10 @@ export class Tutorial {
   private health = 0;
   private ouchAt = -Infinity;
   private spoken = '';
+  private hero = -1;
+  private isChoosing = false;
+  private hasChosen = false;
+  private triedSkill = false;
   private readonly actions: TutorialActions;
 
   constructor(actions: TutorialActions) {
@@ -126,7 +153,18 @@ export class Tutorial {
       };
       return button;
     }));
-    document.querySelectorAll('#shop-ship .tiles button').forEach((tile) => tile.classList.toggle('lesson', tile.querySelector('span')?.textContent === 'Homing missiles'));
+    this.heroes.append(...HEROES.map((hero, i) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.append(portrait(i), hero.name, document.createElement('small'));
+      button.onclick = () => {
+        button.blur();
+        this.isChoosing = false;
+        this.hasChosen = true;
+        actions.hero(i);
+      };
+      return button;
+    }));
     this.translate();
   }
 
@@ -135,19 +173,44 @@ export class Tutorial {
     return this.step !== null && performance.now() - this.since > STUCK_MS;
   }
 
+  /** Shows or hides the heroes to switch to. Returns false when this is no tutorial. */
+  chooseHero(): boolean {
+    if (this.step === null) return false;
+    this.isChoosing = !this.isChoosing && this.step !== HERO && this.step !== DONE;
+    return true;
+  }
+
   /** Returns true when a new step has just begun. */
-  update(state: TutorialState | null, own: ShipState, shopIsOpen: boolean): boolean {
+  update(state: TutorialState | null, own: ShipState, shopIsOpen: boolean, canUseSkill: boolean): boolean {
     if (!state) return false;
     const isNew = this.step !== null && this.step !== state.step;
     if (this.step !== state.step) {
       this.step = state.step;
       this.since = performance.now();
+      const items = state.step === HEAL ? ['Repair'] : state.step <= SHOP ? ['Homing missiles'] : ['Homing missiles', 'Repair'];
+      document.querySelectorAll('#shop-ship .tiles button').forEach((tile) => tile.classList.toggle('lesson', items.includes(tile.querySelector('span')!.textContent!)));
+      this.triedSkill = false;
+      if (state.step === DONE) this.isChoosing = false;
       document.querySelectorAll('#tutorial-dots i').forEach((dot, i) => dot.classList.toggle('done', i < state.step));
     }
+    const isChoosing = this.isChoosing || state.step === HERO;
+    if (isChoosing === this.heroes.hidden) {
+      this.heroes.hidden = !isChoosing;
+      document.body.classList.toggle('choosing', isChoosing);
+      if (isChoosing) this.actions.letGo();
+    }
+    document.body.classList.toggle('skilled', this.hasChosen || state.step >= SKILL);
+    const isSwitched = this.hero !== own.hero;
+    if (isSwitched) {
+      this.hero = own.hero;
+      this.triedSkill = false;
+      this.heroes.querySelectorAll('button').forEach((button, i) => button.setAttribute('aria-pressed', String(i === own.hero)));
+    }
+    this.triedSkill ||= own.skillReadyIn > 0;
     this.root.hidden = state.step === DONE;
     this.graduate.hidden = state.step !== DONE;
     const now = performance.now();
-    if (!isNew && own.health < this.health) {
+    if (!isNew && !isSwitched && state.step !== HEAL && own.health < this.health) {
       this.actions.hurt();
       document.body.classList.remove('hurt');
       void document.body.offsetWidth; // Starts the red flash again.
@@ -155,7 +218,7 @@ export class Tutorial {
       if (now - this.ouchAt > OUCH_APART_MS) this.ouchAt = now;
     }
     this.health = own.health;
-    const advice = state.step === DONE ? { say: this.say, point: '' } : advise(state.step, own, shopIsOpen, !this.picker.hidden);
+    const advice = state.step === DONE ? { say: this.say, point: '' } : isChoosing ? { say: 'hero' as const, point: '' } : advise(state.step, own, shopIsOpen, !this.picker.hidden, canUseSkill, this.triedSkill);
     const point = advice.point;
     const say = advice.say !== 'lost' && state.step !== DONE && now - this.ouchAt < OUCH_MS ? 'ouch' : advice.say;
     const target = point && (usesTouch() || shopIsOpen) ? document.querySelector(point) : null;
@@ -172,13 +235,15 @@ export class Tutorial {
   }
 
   hide(): void {
-    this.root.hidden = this.graduate.hidden = true;
+    this.root.hidden = this.graduate.hidden = this.heroes.hidden = true;
     this.pointed?.classList.remove('point', 'stuck');
     this.pointed = null;
     this.step = null;
+    this.hero = -1;
+    this.isChoosing = this.hasChosen = false;
     this.spoken = '';
     this.ouchAt = -Infinity;
-    document.body.classList.remove('hurt');
+    document.body.classList.remove('hurt', 'choosing', 'skilled');
     window.speechSynthesis?.cancel();
   }
 
@@ -218,6 +283,7 @@ export class Tutorial {
       if (element.textContent !== text) element.textContent = text;
       element.lang = this.language;
     }
+    this.heroes.querySelectorAll('small').forEach((small, i) => { small.textContent = words.skills[i]!; });
     document.querySelector('#tutorial-leave')!.setAttribute('aria-label', words.leave);
     for (const language of LANGUAGES) document.querySelectorAll(`.flag.${language}`).forEach((flag) => flag.setAttribute('aria-pressed', String(language === this.language)));
   }

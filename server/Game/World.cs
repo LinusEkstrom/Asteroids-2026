@@ -132,7 +132,7 @@ public sealed partial class World(double width, double height, Random? random = 
 
     /// <summary>Buys something for a ship, or for its base.</summary>
     public bool Buy(Ship ship, ShopItem item) =>
-        Phase != MatchPhase.Results && (!_isTutorial || item == ShopItem.HomingMissile) && Shop.TryBuy(ship, item, BaseSales ? Bases[ship.Side] : null);
+        Phase != MatchPhase.Results && (!_isTutorial || item is ShopItem.HomingMissile or ShopItem.Repair) && Shop.TryBuy(ship, item, BaseSales ? Bases[ship.Side] : null);
 
     /// <summary>
     /// Adds a player to the wanted team if it has room, or else to the smaller one.
@@ -193,7 +193,8 @@ public sealed partial class World(double width, double height, Random? random = 
     /// <summary>Changes hero, until the ship has left its base in this match.</summary>
     public bool SetHero(Ship ship, Hero hero)
     {
-        if (_isTutorial || !Enum.IsDefined(hero) || !ship.CanPickHero && rules is not null) return false;
+        if (_isTutorial) return PickTutorialHero(ship, hero);
+        if (!Enum.IsDefined(hero) || !ship.CanPickHero && rules is not null) return false;
         ship.Hero = hero;
         return true;
     }
