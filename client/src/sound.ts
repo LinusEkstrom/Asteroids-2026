@@ -7,7 +7,7 @@ import { delta } from './wrap.ts';
 const FILES = {
   shoot: ['laserRetro_000', 0.35], strongShot: ['laser4', 0.6], laser: ['laserLarge_000', 0.55], clusterBomb: ['explosionCrunch_004', 0.9], boom: ['lowFrequency_explosion_000', 0.9],
   hit: ['impactMetal_003', 0.8], crash: ['impactMetal_000', 1], shieldHit: ['forceField_000', 0.7], shieldDown: ['phaserDown1', 0.8], shieldUp: ['phaserUp3', 0.7],
-  rockBreak: ['explosionCrunch_000', 0.6], shipExplode: ['explosionCrunch_003', 1], coin: ['handleCoins2', 0.9], chime: ['coin', 0.4], powerUp: ['powerUp3', 0.6], levelUp: ['levelUp', 0.7],
+  rockBreak: ['explosionCrunch_000', 0.6], shipExplode: ['explosionCrunch_003', 1], coin: ['handleCoins2', 0.9], chime: ['coin', 0.4], powerUp: ['powerUp3', 0.6], levelUp: ['levelUp', 0.7], lowHealth: ['lowHealth', 0.6],
   buy: ['handleCoins', 1], refused: ['error_006', 0.6], enterBase: ['doorOpen_000', 1], click: ['click_001', 0.5],
   wave: ['jingles_NES12', 0.6], baseHit: ['zapThreeToneDown', 0.6], baseExplode: ['explosionCrunch_004', 1],
   matchWon: ['jingles_NES03', 0.8], matchLost: ['jingles_NES11', 0.8], countdown: ['confirmation_001', 0.6], matchStart: ['confirmation_002', 0.8], computerJoins: ['zapTwoTone', 0.35], engine: ['spaceEngineSmall_000', 0.3],
@@ -19,8 +19,10 @@ export const TRACKS = [{ name: 'Synthwave', file: 'synthwave' }, { name: 'Arcade
 const MUSIC_GAIN = 0.45;
 /** Seconds between two copies of the same sound, so that many at once don't become noise. */
 const APART = 0.045;
-/** The alarm would otherwise sound without a pause during an attack. */
-const ALARM_APART = 3;
+/** Longer for warnings. They would otherwise sound without a pause during an attack, or when health goes up and down around the limit. */
+const WARNINGS_APART: Partial<Record<SoundName, number>> = { baseHit: 3, lowHealth: 10 };
+/** The share of full health at which a ship's own player is warned, once. */
+const LOW_HEALTH = 0.25;
 /** World units until something can't be heard. */
 const HEARING = 1500;
 
@@ -137,8 +139,11 @@ function listenToOwn(before: ShipState, own: ShipState): Heard[] {
   else if (own.shield < before.shield) heard.push({ name: own.shield === 0 ? 'shieldDown' : 'shieldHit' });
   // Changing to another ship changes the health too, and that isn't damage.
   if (own.level === before.level && own.health < before.health) heard.push({ name: 'hit' });
+  const isLow = (ship: ShipState) => ship.health <= ship.maxHealth * LOW_HEALTH;
+  if (isLow(own) && !isLow(before)) heard.push({ name: 'lowHealth' });
+  // Less than 1 health is the slow healing from help, which is silent.
   const saved = (ship: ShipState) => ship.savedHealth.length + ship.savedShield.length;
-  const found = saved(own) > saved(before) || own.ammunition.some((left, i) => left > before.ammunition[i]!) || (own.level === before.level && own.health > before.health && before.repairing === 0 && own.repairing === 0) || (before.repairing > 0 && own.repairing === 0) || own.level > before.level;
+  const found = saved(own) > saved(before) || own.ammunition.some((left, i) => left > before.ammunition[i]!) || (own.level === before.level && own.health >= before.health + 1 && before.repairing === 0 && own.repairing === 0) || (before.repairing > 0 && own.repairing === 0) || own.level > before.level;
   if (found && coins >= 0) heard.push({ name: 'powerUp' });
   if (own.inBase && !before.inBase) heard.push({ name: 'enterBase' });
   return heard;
@@ -200,7 +205,7 @@ export class Sound {
     const buffer = this.buffers.get(FILES[name][0]);
     const volume = loudness * Math.max(0, 1 - Math.hypot(dx, dy) / HEARING) ** 1.5;
     if (!context || context.state !== 'running' || !buffer || volume < 0.02) return;
-    if (context.currentTime - (this.lastPlayed.get(name) ?? -1) < (name === 'baseHit' ? ALARM_APART : APART)) return;
+    if (context.currentTime - (this.lastPlayed.get(name) ?? -1) < (WARNINGS_APART[name] ?? APART)) return;
     this.lastPlayed.set(name, context.currentTime);
 
     const source = context.createBufferSource();

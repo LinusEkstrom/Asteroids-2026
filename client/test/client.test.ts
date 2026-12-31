@@ -282,6 +282,15 @@ test('sounds follow from what changed between two states', () => {
   assert.equal(names({ ships: [{ ...own, shield: 49, shieldComing: 1 }] }, { ships: [{ ...own, shield: 50 }] }), 'shieldUp');
   assert.equal(names({ ships: [{ ...own, health: 0 }] }, { ships: [{ ...own, inBase: true }] }), '');
   assert.equal(names({}, { ships: [{ ...own, savedHealth: [50] }] }), 'powerUp');
+  const hurt = { ...own, repairing: 0, health: 50 };
+  assert.equal(names({ ships: [hurt] }, { ships: [{ ...hurt, health: 50.1 }] }), ''); // Slow healing from help.
+  assert.equal(names({ ships: [hurt] }, { ships: [{ ...hurt, health: 75 }] }), 'powerUp');
+  // A warning when health gets low, but not again for each hit after that.
+  const of = (health: number) => ({ ships: [{ ...hurt, maxHealth: 100, health }] });
+  assert.equal(names(of(50), of(26)), 'hit');
+  assert.equal(names(of(50), of(25)), 'hit,lowHealth');
+  assert.equal(names(of(25), of(10)), 'hit');
+  assert.equal(names(of(10), of(0)), 'shipExplode');
   assert.equal(names({}, { ships: [{ ...own, heroLevel: 2 }] }), 'levelUp');
   assert.equal(names({ ships: [{ ...own, upgrading: 0.1 }] }, { ships: [{ ...own, level: 1, health: 150, maxHealth: 150 }] }), 'powerUp');
   assert.equal(names({}, { bases: [{ ...base, shield: 990, underAttack: true }, base] }), 'baseHit');
