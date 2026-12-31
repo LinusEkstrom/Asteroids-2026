@@ -4,7 +4,7 @@ The files are in `client/public/sounds`.
 
 ## Effects
 
-All effects except `coin.mp3` and `levelUp.mp3` are by [Kenney](https://kenney.nl), license CC0 1.0 (public domain, no credit required). They come from the npm package [game-sound-effects](https://www.npmjs.com/package/game-sound-effects) 0.2.6, which trimmed them and evened out the loudness.
+All effects except `coin.mp3`, `levelUp.mp3` and `lowHealth.mp3` are by [Kenney](https://kenney.nl), license CC0 1.0 (public domain, no credit required). They come from the npm package [game-sound-effects](https://www.npmjs.com/package/game-sound-effects) 0.2.6, which trimmed them and evened out the loudness.
 
 | File | Pack | Source |
 | --- | --- | --- |
@@ -35,6 +35,6 @@ All effects except `coin.mp3` and `levelUp.mp3` are by [Kenney](https://kenney.n
 | jingles_NES11.mp3 | Music Jingles | https://kenney.nl/assets/music-jingles |
 | explosionCrunch_004.mp3 | Sci-fi Sounds | https://kenney.nl/assets/sci-fi-sounds |
 
-## Music, chime and level up
+## Music, chime, level up and low health
 
-`synthwave.ogg`, `arcade.ogg`, `coin.mp3` and `levelUp.mp3` were composed in code by Claude for this game, without samples or recordings by others. They have the same license as the game.
+`synthwave.ogg`, `arcade.ogg`, `coin.mp3`, `levelUp.mp3` and `lowHealth.mp3` were composed in code by Claude for this game, without samples or recordings by others. They have the same license as the game.
