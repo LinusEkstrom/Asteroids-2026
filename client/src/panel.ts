@@ -56,7 +56,8 @@ export function news(before: ShipState, now: ShipState): string | null {
   if (before.shieldComing > 0 && now.shieldComing === 0) return now.inBase ? 'Your shield is loaded' : `Left before the shield was loaded. ${coins} ${coins === 1 ? 'coin' : 'coins'} back`;
   if (before.repairing > 0 && now.repairing === 0) return now.inBase ? 'Repairs are done' : `Left before the repair was done. ${coins} ${coins === 1 ? 'coin' : 'coins'} back`;
   if (coins > 0) return coins === 1 ? '+1 coin' : `+${coins} coins`;
-  if (before.repairing === 0 && now.repairing === 0 && now.maxHealth === before.maxHealth && now.health > before.health) return `+${Math.round(now.health - before.health)} health`;
+  // Less than 1 is the slow healing from help.
+  if (before.repairing === 0 && now.repairing === 0 && now.maxHealth === before.maxHealth && now.health >= before.health + 1) return `+${Math.round(now.health - before.health)} health`;
   return null;
 }
 

@@ -406,6 +406,39 @@ public class PowerUpTests
         Assert.Equal(HelpLevel.Lots, _world.HelpFor(_shooter));
     }
 
+    [Theory]
+    [InlineData(Difficulty.Easy, HelpLevel.None, 0)]
+    [InlineData(Difficulty.Easy, HelpLevel.Some, 2)]
+    [InlineData(Difficulty.Easy, HelpLevel.Lots, 5)]
+    [InlineData(Difficulty.Moderate, HelpLevel.Lots, 2)] // As with some.
+    [InlineData(Difficulty.Hard, HelpLevel.Lots, 0)] // As with none.
+    public void Help_heals_a_ship_slowly_wherever_it_is(Difficulty difficulty, HelpLevel help, double healed)
+    {
+        _world.SetDifficulty(difficulty);
+        _shooter.Help = help;
+        Run(Ship.ProtectedSeconds + 0.1);
+        _shooter.TakeDamage(50);
+        _target.TakeDamage(50);
+        var (helped, other) = (_shooter.Health, _target.Health);
+        Run(10);
+        Assert.Equal(healed, _shooter.Health - helped, 6);
+        Assert.Equal(other, _target.Health);
+    }
+
+    [Fact]
+    public void Help_never_heals_beyond_full_health_or_brings_back_a_destroyed_ship()
+    {
+        _world.SetDifficulty(Difficulty.Easy);
+        _shooter.Help = HelpLevel.Lots;
+        Run(Ship.ProtectedSeconds + 0.1);
+        _shooter.TakeDamage(1);
+        Run(4);
+        Assert.Equal(_shooter.MaxHealth, _shooter.Health);
+        _shooter.TakeDamage(1000);
+        Run(1);
+        Assert.False(_shooter.Alive);
+    }
+
     [Fact]
     public void A_computer_that_takes_over_a_ship_gets_no_help()
     {

@@ -2,7 +2,7 @@ namespace Asteroids.Server.Game;
 
 public enum PickupKind { Coin, Heavy, Laser, HomingMissile, ClusterBomb, Shield, Repair }
 
-/// <summary>How much help a player wants with picking things up.</summary>
+/// <summary>How much help a player wants: picking things up from farther away, and healing slowly.</summary>
 public enum HelpLevel { None, Some, Lots }
 
 /// <summary>How good a power-up is.</summary>

@@ -118,6 +118,9 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
         else SkillReadyIn = HeroClass.Of(Hero).SkillPause * pause;
     }
 
+    /// <summary>Makes the wait for the skill at most this long, to try it many times.</summary>
+    public void HurrySkill(double seconds) => SkillReadyIn = Math.Min(SkillReadyIn, seconds);
+
     /// <summary>Time passes for the skills.</summary>
     public void Rest(double seconds)
     {
@@ -246,7 +249,13 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
     public void AddAmmunition(Weapon weapon, int count) => _ammunition[(int)weapon] += Math.Min(count, RoomFor(weapon));
     public int RoomFor(Weapon weapon) => WeaponClass.Of(weapon).Most - _ammunition[(int)weapon];
     public void AddShield(double amount) => Shield = Math.Min(MaxShield, Shield + amount);
+    /// <summary>Leaves this share of full health, for a lesson about repairs.</summary>
+    public void Wear(double share) => Health = Math.Min(Health, MaxHealth * share);
     public void Heal(double amount) => Health = Math.Min(MaxHealth, Health + amount);
+
+    /// <summary>Health per second that comes back by itself, everywhere and for free, for a player with help.</summary>
+    private static readonly double[] HelpHealing = [0, 1.0 / 5, 1.0 / 2];
+    public void HealWithHelp(HelpLevel help, double seconds) => Heal(HelpHealing[(int)help] * seconds);
 
     public const double RepairPerSecond = 10;
 
@@ -405,9 +414,6 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
 
     public bool Alive => Health > 0;
 
-    /// <summary>Off in a tutorial, where a ship always keeps a quarter of its health.</summary>
-    public bool CanLose { get; set; } = true;
-
     /// <summary>Seconds until a destroyed ship comes back.</summary>
     public double RespawnIn { get; private set; }
 
@@ -431,7 +437,7 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
         if (by is not null && by.Side != Side) by.DamageDone += Math.Min(amount, Shield + Health);
         var absorbed = Math.Min(Shield, amount);
         Shield -= absorbed;
-        Health = Math.Max(CanLose ? 0 : Math.Min(Health, MaxHealth / 4), Health - (amount - absorbed));
+        Health = Math.Max(0, Health - (amount - absorbed));
         if (Alive) return;
 
         RespawnIn = RespawnSeconds;

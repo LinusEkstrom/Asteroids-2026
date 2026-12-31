@@ -174,6 +174,8 @@ test('collecting something is announced, but losing it is not', () => {
   assert.equal(news(ship, { ...ship, ammunition: [0, 0, 10, 0, 0] }), 'Laser. Press 3 to use it');
   assert.equal(news({ ...ship, shield: 50, ammunition: [0, 9, 0, 0, 0] }, { ...ship, coins: 1 }), null);
   assert.equal(news({ ...ship, health: 0 }, ship), null);
+  assert.equal(news({ ...ship, repairing: 0, health: 50 }, { ...ship, repairing: 0, health: 50.1 }), null); // Slow healing from help.
+  assert.equal(news({ ...ship, repairing: 0, health: 50 }, { ...ship, repairing: 0, health: 75.1 }), '+25 health');
   assert.equal(workNotice(ship), null);
   assert.equal(workNotice({ upgrading: 1, shieldComing: 41 }), 'Upgrading ship… 1\nLoading shield… 5');
   assert.equal(news({ ...ship, shieldComing: 30 }, { ...ship, shield: 1, shieldComing: 29 }), null);
@@ -607,7 +609,7 @@ test('the shop opens by itself once for each visit to the base, when the ship ha
 
 test('the tutorial points at what a new player needs next', async () => {
   const { advise } = await import('../src/tutorial.ts');
-  const outside = { inBase: false, canShop: false, weapon: 0, ammunition: [0, 0, 0, 5, 0] };
+  const outside = { health: 100, inBase: false, canShop: false, weapon: 0, ammunition: [0, 0, 0, 5, 0], repairing: 0, skillReadyIn: 0 };
   const home = { ...outside, inBase: true, canShop: true };
   assert.deepEqual(advise(0, home, false, false), { say: 'gold', point: '#stick' });
   assert.equal(advise(3, outside, false, false).say, 'goHome');
@@ -617,5 +619,10 @@ test('the tutorial points at what a new player needs next', async () => {
   assert.equal(advise(4, outside, false, false).point, '#touch-weapon');
   assert.equal(advise(4, outside, false, true).point, '#touch-weapons button:nth-child(4)');
   assert.deepEqual(advise(4, { ...outside, weapon: 3 }, false, false), { say: 'missiles', point: '#touch-fire' });
-  assert.equal(advise(7, outside, false, false).say, 'base');
+  assert.equal(advise(7, outside, false, false).say, 'damaged');
+  assert.equal(advise(7, home, true, false).say, 'repair');
+  assert.equal(advise(9, outside, false, false, false).say, 'closer');
+  assert.equal(advise(9, outside, false, false, true).point, '#touch-skill');
+  assert.equal(advise(9, outside, false, false, true, true).say, 'skillUsed');
+  assert.equal(advise(10, outside, false, false).say, 'base');
 });
