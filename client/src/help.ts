@@ -2,8 +2,8 @@ const LEVELS = ['None', 'Some', 'A lot'];
 /** For the most help that the difficulty allows. */
 const NOTES = [
   'Level 5 is the same for everyone, without help.',
-  'You pick up things from farther away and heal slowly by yourself: 1 health in 5 seconds. Levels 1 and 2 allow more help.',
-  'You pick up things from farther away and heal slowly by yourself: 1 health in 5 seconds with some help, in 2 with a lot. Only for you, not for the others.',
+  'You pick up things from farther away, heal 1 health in 5 seconds, and lose 3/8 of your coins instead of half when destroyed. Levels 1 and 2 allow more help.',
+  'You pick up things from farther away, heal slowly, and lose fewer coins when destroyed. Some: 1 health in 5 seconds, 3/8 of your coins. A lot: 1 health in 2 seconds, a quarter of your coins. Only for you, not for the others.',
 ];
 
 /** The most help in a new game on a level from 1 to 5. The same as MostHelp in server/Game/Pickup.cs. */

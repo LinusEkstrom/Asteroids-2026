@@ -2,7 +2,7 @@ namespace Asteroids.Server.Game;
 
 public enum PickupKind { Coin, Heavy, Laser, HomingMissile, ClusterBomb, Shield, Repair }
 
-/// <summary>How much help a player wants: picking things up from farther away, and healing slowly.</summary>
+/// <summary>How much help a player wants: picking things up from farther away, healing slowly, and losing fewer coins.</summary>
 public enum HelpLevel { None, Some, Lots }
 
 /// <summary>How good a power-up is.</summary>
@@ -23,6 +23,9 @@ public sealed class Pickup(int id, PickupKind kind, int value, double x, double 
     private static readonly double[] HelpReach = [0, 24, 60];
     /// <summary>The most help that a player can have. Games on the hardest level are the same for everyone.</summary>
     private static readonly HelpLevel[] Most = [HelpLevel.Lots, HelpLevel.Lots, HelpLevel.Some, HelpLevel.Some, HelpLevel.None];
+    /// <summary>How many eighths of its coins a destroyed ship loses, for each level of help.</summary>
+    private static readonly int[] LostEighths = [4, 3, 2];
+    public static int CoinsLost(int coins, HelpLevel help) => (int)((long)coins * LostEighths[(int)help] / 8);
     public static HelpLevel MostHelp(Difficulty difficulty) => Most[(int)difficulty];
     public static double ReachOf(Difficulty difficulty, HelpLevel help) => Reach[(int)difficulty] + HelpReach[(int)help];
 
