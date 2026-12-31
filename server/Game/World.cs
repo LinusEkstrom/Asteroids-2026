@@ -762,11 +762,11 @@ public sealed partial class World(double width, double height, Random? random = 
         });
     }
 
-    /// <summary>A destroyed ship loses half its coins, in at most eight pieces that anyone can take.</summary>
+    /// <summary>A destroyed ship loses half its coins, or less with help, in at most eight pieces that anyone can take.</summary>
     private void DropCoins(Ship ship)
     {
         const int maxPieces = 8;
-        var left = ship.Coins / 2;
+        var left = Pickup.CoinsLost(ship.Coins, HelpFor(ship));
         ship.Coins -= left;
         for (var piece = 0; left > 0; piece++)
         {

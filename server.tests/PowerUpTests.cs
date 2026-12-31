@@ -210,6 +210,24 @@ public class PowerUpTests
         Assert.Empty(_world.Pickups);
     }
 
+    [Theory]
+    [InlineData(Difficulty.Easy, HelpLevel.None, 400)]
+    [InlineData(Difficulty.Easy, HelpLevel.Some, 300)]
+    [InlineData(Difficulty.Easy, HelpLevel.Lots, 200)]
+    [InlineData(Difficulty.Moderate, HelpLevel.Lots, 300)] // As with some.
+    [InlineData(Difficulty.Hard, HelpLevel.Lots, 400)] // As with none.
+    public void Help_makes_a_destroyed_ship_lose_fewer_coins(Difficulty difficulty, HelpLevel help, int lost)
+    {
+        _world.SetDifficulty(difficulty);
+        _target.Help = help;
+        _target.Coins = 801;
+        Run(Ship.ProtectedSeconds + 0.1);
+        _target.TakeDamage(1000);
+        _world.Step(Tick);
+        Assert.False(_target.Alive);
+        Assert.Equal((801 - lost, lost), (_target.Coins, _world.Pickups.Sum(p => p.Value)));
+    }
+
     [Fact]
     public void Rocks_leave_coins_and_power_ups_about_as_often_as_planned()
     {
