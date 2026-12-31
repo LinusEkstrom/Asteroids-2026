@@ -20,6 +20,8 @@ public sealed record ServerAddress(string? Address);
 public sealed class Lobby(MatchRules rules, ServerAddress server, HighScores scores, VisitorLimits? limits = null, Accounts? accounts = null, HeroStatistics? heroes = null)
 {
     public const int MaxGames = 10;
+    /// <summary>Tutorials are small and for one player, so they don't take the place of games.</summary>
+    public const int MaxTutorials = 40;
     public const int MaxNameLength = 16;
     /// <summary>An empty game stays for a while, so that its only player can reload the page.</summary>
     public const double KeepEmptySeconds = 60;
@@ -38,18 +40,54 @@ public sealed class Lobby(MatchRules rules, ServerAddress server, HighScores sco
         by ??= Visitor.Here;
         lock (_lock)
         {
-            if (!by.AtHome && _games.Count(g => g.Maker == by && g.EmptyFor == 0) >= VisitorLimits.GamesAtOnce || !_limits.TryMakeGame(by)) return null;
+            if (!by.AtHome && _games.Count(g => !g.IsTutorial && g.Maker == by && g.EmptyFor == 0) >= VisitorLimits.GamesAtOnce || !_limits.TryMakeGame(by)) return null;
             // Games that nobody is in make room for new ones.
-            if (_games.Count >= MaxGames && _games.Find(g => g.EmptyFor > 0) is { } empty) _games.Remove(empty);
-            if (_games.Count >= MaxGames) return null;
-            string code;
-            do code = new string(System.Security.Cryptography.RandomNumberGenerator.GetItems<char>(Letters, CodeLength));
-            while (_games.Exists(g => g.Code == code));
-
-            var game = new RunningGame(code, options, rules, server.Address, scores, by, accounts, heroes);
-            _games.Add(game);
-            return (game, game.Join(0, name, by, game.HostKey, tab)!);
+            return MakeRoom(tutorial: false, MaxGames) ? Add(options, name, by, tab) : null;
         }
+    }
+
+    /// <summary>Starts a tutorial for one new player, or returns null when there are too many.</summary>
+    public (RunningGame Game, Player Player)? CreateTutorial(string name, Visitor? by = null, string? tab = null)
+    {
+        by ??= Visitor.Here;
+        lock (_lock)
+        {
+            if (!_limits.TryMakeTutorial(by) || !MakeRoom(tutorial: true, MaxTutorials)) return null;
+            return Add(new GameOptions(WorldSize.Small, 1, null, Tutorial: true), name, by, tab);
+        }
+    }
+
+    /// <summary>Joins the easy game with the most players that anyone may join, also when it has started, or makes one. For those who come from the tutorial, so that they end up together.</summary>
+    public (RunningGame Game, Player Player)? PlayTogether(string name, Visitor? by = null, string? tab = null)
+    {
+        by ??= Visitor.Here;
+        lock (_lock)
+        {
+            var open = _games.Where(g => g.IsListed && !g.HasRemoved(by)).Select(g => (Game: g, About: g.Summarize()))
+                .Where(g => g.About is { Players: > 0, Computers: Difficulty.Easy }).OrderByDescending(g => g.About.Players);
+            foreach (var (game, _) in open)
+                if (game.Join(null, name, by, tab: tab) is { } player) return (game, player);
+            return Create(new GameOptions(WorldSize.Small, World.MaxShips / 2, Difficulty.Easy, Listed: true), name, by, tab);
+        }
+    }
+
+    /// <summary>Forgets an empty game if there are too many. Returns false when that isn't enough.</summary>
+    private bool MakeRoom(bool tutorial, int most)
+    {
+        bool IsFull() => _games.Count(g => g.IsTutorial == tutorial) >= most;
+        if (IsFull() && _games.Find(g => g.IsTutorial == tutorial && g.EmptyFor > 0) is { } empty) _games.Remove(empty);
+        return !IsFull();
+    }
+
+    private (RunningGame Game, Player Player) Add(GameOptions options, string name, Visitor by, string? tab)
+    {
+        string code;
+        do code = new string(System.Security.Cryptography.RandomNumberGenerator.GetItems<char>(Letters, CodeLength));
+        while (_games.Exists(g => g.Code == code));
+
+        var game = new RunningGame(code, options, rules, server.Address, scores, by, accounts, heroes);
+        _games.Add(game);
+        return (game, game.Join(0, name, by, game.HostKey, tab)!);
     }
 
     /// <summary>Joins the game that waits with the most players, or makes a new one when none waits. Whoever does this wants others to come, so the new one is listed.</summary>
@@ -71,7 +109,7 @@ public sealed class Lobby(MatchRules rules, ServerAddress server, HighScores sco
     }
 
     /// <summary>At home every game is listed, and over the internet only those that anyone may join.</summary>
-    private static bool IsShownTo(RunningGame game, Visitor visitor) => game.IsListed || visitor.AtHome;
+    private static bool IsShownTo(RunningGame game, Visitor visitor) => !game.IsTutorial && (game.IsListed || visitor.AtHome);
 
     /// <summary>The games that someone plays and that this visitor may see, the oldest first.</summary>
     public IReadOnlyList<GameSummary> List(Visitor? visitor = null)

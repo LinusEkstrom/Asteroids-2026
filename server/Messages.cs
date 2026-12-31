@@ -6,7 +6,7 @@ namespace Asteroids.Server;
 // Everything sent over the WebSocket is JSON, with enums as numbers. client/src/protocol.ts describes the same messages.
 
 public sealed record WelcomeMessage(int Id, double Width, double Height, int TickRate, IReadOnlyList<BaseState> Bases, IReadOnlyList<int> Prices,
-    string Code, WorldSize Size, string? Address, string ScoreId, string? HostKey)
+    string Code, WorldSize Size, string? Address, string ScoreId, string? HostKey, bool Tutorial)
 {
     public string Type => "welcome";
 }
@@ -37,10 +37,13 @@ public sealed record RoomState(double? StartsIn, int Host, int TeamSize, Difficu
 
 public sealed record StateMessage(long Tick, int Wave, double NextWaveIn, MatchState Match, StationState? Station, IReadOnlyList<BaseCondition> Bases, RoomState Room, IReadOnlyList<ShipState> Ships,
     IReadOnlyList<ShotState> Shots, IReadOnlyList<BeamState> Beams, IReadOnlyList<RockState> Rocks, IReadOnlyList<PickupState> Pickups, IReadOnlyList<CrashState> Crashes, IReadOnlyList<HoleState> Holes,
-    IReadOnlyList<MonsterState> Monsters)
+    IReadOnlyList<MonsterState> Monsters, TutorialState? Tutorial)
 {
     public string Type => "state";
 }
+
+/// <summary>What a new player learns now, and where the arrow points, if anywhere. Null in ordinary games.</summary>
+public sealed record TutorialState(TutorialStep Step, double? X, double? Y);
 
 public sealed record ShipState(int Id, string Name, int Color, int Level, double X, double Y, double Angle, bool Thrust, bool Brake,
     double Health, double MaxHealth, double Shield, double RespawnIn, double ProtectedFor,
@@ -90,6 +93,7 @@ public sealed record StrikeState(double Angle, double Length, double Age);
 /// "hero" the wanted hero, "skill" uses its skill, or the big one when the item is 1, "use" a saved pickup, with its kind as the item, "ready" skips the rest of the results,
 /// "start" ends the waiting, and "computers" sets how good computer ships are, or turns them off when there is no difficulty.
 /// "remove" takes the player with that ship out of the game. Only the first player can send those three.
+/// "skip" leaves out a step of the tutorial, with the step as the item.
 /// "logout" plays on without the account.
 /// "ping" is answered with the same number.</summary>
 public sealed record ClientMessage(string? Type, bool Left, bool Right, bool Thrust, bool Brake, bool Fire, int? Color, int? Weapon, int? Item, int? Team, int? Difficulty, int? Hero, string? Name, int? Ship, double? Aim, double? Push, int? Help);

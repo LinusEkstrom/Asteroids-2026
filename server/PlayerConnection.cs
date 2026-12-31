@@ -142,6 +142,8 @@ public static class PlayerConnection
                 game.Buy(player, (ShopItem)item);
             else if (message is { Type: "use", Item: { } kind })
                 game.UseSaved(player, (PickupKind)kind);
+            else if (message is { Type: "skip", Item: { } step })
+                game.SkipStep((TutorialStep)step);
             else if (message?.Type == "logout")
                 player.Account = null;
             else if (message?.Type == "ready")

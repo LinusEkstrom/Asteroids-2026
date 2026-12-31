@@ -13,6 +13,8 @@ public enum DropLevel { Common, Good, Rare }
 public sealed class Pickup(int id, PickupKind kind, int value, double x, double y, double velocityX, double velocityY)
 {
     public const double Lifetime = 20.0; // seconds
+    /// <summary>Waits until somebody takes it.</summary>
+    public bool Stays { get; init; }
     public const double Radius = 16.0;
 
     /// <summary>How far outside a ship it can be and still be picked up, for each difficulty. Easy games are more generous.</summary>
@@ -68,7 +70,7 @@ public sealed class Pickup(int id, PickupKind kind, int value, double x, double 
         }
         X = WrapMath.Wrap(X + VelocityX * seconds, worldWidth);
         Y = WrapMath.Wrap(Y + VelocityY * seconds, worldHeight);
-        Age += seconds;
+        Age = Stays ? Math.Min(Age + seconds, Lifetime / 2) : Age + seconds;
     }
 
     /// <summary>Returns false when the ship has no use for it and no room to save it. Then it stays for someone else.</summary>

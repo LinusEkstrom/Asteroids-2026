@@ -10,9 +10,9 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="theme-color" content="#000000" />
-    <script type="module" crossorigin src="/assets/index-cnnPrwsn.js"></script>
+    <script type="module" crossorigin src="/assets/index-Dfw1LDuW.js"></script>
     <link rel="modulepreload" crossorigin href="/assets/statistics-D2UffDOn.js">
-    <link rel="stylesheet" crossorigin href="/assets/index-BRJ7VJc0.css">
+    <link rel="stylesheet" crossorigin href="/assets/index-BRgXtUJj.css">
   </head>
   <body>
     <canvas id="game"></canvas>
@@ -57,6 +57,19 @@
       <div id="touch-weapons" hidden></div>
     </section>
     <p id="turn-phone">Turn your phone sideways to play</p>
+    <section id="tutorial" aria-label="Tutorial" hidden>
+      <p id="tutorial-text" role="status"></p>
+      <div id="tutorial-dots"></div>
+      <span class="flags"></span>
+      <button id="tutorial-skip" type="button"></button>
+      <button id="tutorial-leave" type="button">×</button>
+    </section>
+    <section id="graduate" aria-labelledby="graduate-title" hidden>
+      <h2 id="graduate-title"></h2>
+      <button id="graduate-together" type="button"></button>
+      <button id="graduate-again" type="button"></button>
+      <button id="graduate-leave" type="button"></button>
+    </section>
     <section id="room" aria-label="Waiting room" hidden>
       <h2>The match starts in <b id="room-time"></b></h2>
       <p id="room-note"></p>
@@ -151,6 +164,10 @@
         <label for="start-name">Your name</label>
         <input id="start-name" type="text" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Your name (optional)" />
         <button class="account-button" type="button" hidden></button>
+        <div id="learn">
+          <button id="learn-button" type="button"></button>
+          <span class="flags"></span>
+        </div>
         <h2>Join a game</h2>
         <button id="find-button" type="button">Find a game</button>
         <div id="games"></div>

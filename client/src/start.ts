@@ -10,7 +10,7 @@ import { usesTouch } from './touch-mode.ts';
 /** size goes from 0, small, to 2, and computers from 0, none, and 1, easy, to 3. */
 export interface NewGame { size: number; teamSize: number; computers: number; /** 1 lets anyone find the game, and 0 only those with the link. */ listed: number }
 /** A new game, the code of one to join, or any game that waits for players. */
-export type Choice = NewGame | string | (NewGame & { find: 1 });
+export type Choice = NewGame | string | (NewGame & { find: 1 }) | { tutorial: 1 } | /** An open easy game, for those who have finished the tutorial. */ { together: 1 };
 
 export const SIZES = ['Small', 'Medium', 'Large'];
 const STORAGE_KEY = KEYS.newGame;
@@ -79,6 +79,7 @@ export class StartScreen {
     };
     this.name.onchange = () => saveName(this.name.value.trim()); // Logging in leaves the page before a game starts.
     document.querySelector<HTMLButtonElement>('#find-button')!.onclick = () => this.leave({ ...this.choice, find: 1 });
+    document.querySelector<HTMLButtonElement>('#learn-button')!.onclick = () => this.leave({ tutorial: 1 });
     // Only a low window has this button. A higher one shows the scores all the time.
     const scores = document.querySelector<HTMLButtonElement>('#scores-button')!;
     scores.onclick = () => { scores.textContent = this.root.classList.toggle('show-scores') ? 'Back' : 'High scores'; };

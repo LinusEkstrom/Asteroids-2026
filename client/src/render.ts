@@ -12,6 +12,7 @@ import { Space } from './space.ts';
 import { drawStation, drawStationPointer, drawStinger } from './station.ts';
 import type { StationState } from './protocol.ts';
 import { TEAMS } from './teams.ts';
+import { ENEMY_BASE } from './tutorial.ts';
 import { viewFor } from './view.ts';
 import { delta } from './wrap.ts';
 
@@ -66,7 +67,7 @@ export class Renderer {
     this.space = new Space(world);
   }
 
-  draw({ ships, shots, beams, rocks, pickups, monsters, guns, station, drones }: Scene, ownId: number, now: number, { match, bases, crashes, holes }: Pick<State, 'match' | 'bases' | 'crashes' | 'holes'>): void {
+  draw({ ships, shots, beams, rocks, pickups, monsters, guns, station, drones }: Scene, ownId: number, now: number, { match, bases, crashes, holes, tutorial }: Pick<State, 'match' | 'bases' | 'crashes' | 'holes'> & Partial<Pick<State, 'tutorial'>>): void {
     const own = ships.find((s) => s.id === ownId);
     if (!own) return;
     const { ctx, canvas, world } = this;
@@ -97,6 +98,7 @@ export class Renderer {
     const place = (x: number, y: number): [number, number] => [delta(own.x, x, world.width), delta(own.y, y, world.height)];
 
     for (const base of world.bases) {
+      if (tutorial && tutorial.step < ENEMY_BASE && base.side !== own.side) continue; // It isn't there yet.
       const [x, y] = place(base.x, base.y);
       const condition = bases[base.side]!;
       const memory = this.baseHits[base.side]!;
@@ -271,6 +273,37 @@ export class Renderer {
         ctx.restore();
       }
     }
+    ctx.restore();
+  }
+
+  /** For the tutorial: an arrow beside our ship towards something, and one that bounces above it. */
+  drawGuide(own: { x: number; y: number }, target: { x: number; y: number }, big: boolean, now: number): void {
+    const { ctx, canvas, view, world } = this;
+    const [x, y] = [delta(own.x, target.x, world.width), delta(own.y, target.y, world.height)];
+    const away = Math.hypot(x, y);
+    const size = (big ? 1.9 : 1.25) * (1 + 0.08 * Math.sin(now / 160));
+    const scale = canvas.width / view.width;
+    const arrow = (atX: number, atY: number, angle: number) => {
+      ctx.save();
+      ctx.translate(atX, atY);
+      ctx.rotate(angle);
+      ctx.scale(size, size);
+      ctx.beginPath();
+      ctx.moveTo(24, 0);
+      for (const [px, py] of [[2, -20], [2, -8], [-22, -8], [-22, 8], [2, 8], [2, 20]] as const) ctx.lineTo(px, py);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    };
+    ctx.save();
+    ctx.setTransform(scale, 0, 0, scale, canvas.width / 2, canvas.height / 2);
+    ctx.fillStyle = '#ffe14d';
+    ctx.strokeStyle = '#3a2a00';
+    ctx.lineWidth = 3;
+    ctx.lineJoin = 'round';
+    if (away > 190) arrow((x / away) * 105, (y / away) * 105, Math.atan2(y, x));
+    if (Math.abs(x) < view.width / 2 && Math.abs(y) < view.height / 2) arrow(x, y - 78 - 10 * Math.abs(Math.sin(now / 260)), Math.PI / 2);
     ctx.restore();
   }
 

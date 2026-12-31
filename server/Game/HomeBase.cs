@@ -26,6 +26,11 @@ public sealed class HomeBase(int side, double x, double y) : ITarget
     public bool Solid => true;
 
     public double Health { get; private set; } = MaxHealth;
+    /// <summary>What Health is a share of.</summary>
+    public double FullHealth { get; private set; } = MaxHealth;
+
+    /// <summary>Makes an easy target for a tutorial.</summary>
+    public void Weaken(double health) => (Health, FullHealth, Shield, Vulnerable) = (health, health, 0, true);
     public double Shield { get; private set; } = MaxShield;
     /// <summary>Health that has been paid for but not given back yet.</summary>
     public double Healing { get; private set; }
@@ -100,6 +105,7 @@ public sealed class HomeBase(int side, double x, double y) : ITarget
     {
         (Health, Shield, Healing, ShieldComing, Vulnerable, _attacker, _sinceHit) = (MaxHealth, MaxShield, 0, 0, false, null, double.MaxValue);
         WeakFor = 0;
+        FullHealth = MaxHealth;
         Gun.Reset();
         Drones.Reset();
     }

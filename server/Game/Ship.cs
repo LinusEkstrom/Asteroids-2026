@@ -405,6 +405,9 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
 
     public bool Alive => Health > 0;
 
+    /// <summary>Off in a tutorial, where a ship always keeps a quarter of its health.</summary>
+    public bool CanLose { get; set; } = true;
+
     /// <summary>Seconds until a destroyed ship comes back.</summary>
     public double RespawnIn { get; private set; }
 
@@ -428,7 +431,7 @@ public sealed class Ship(int id, int color, int side = 0) : ITarget
         if (by is not null && by.Side != Side) by.DamageDone += Math.Min(amount, Shield + Health);
         var absorbed = Math.Min(Shield, amount);
         Shield -= absorbed;
-        Health = Math.Max(0, Health - (amount - absorbed));
+        Health = Math.Max(CanLose ? 0 : Math.Min(Health, MaxHealth / 4), Health - (amount - absorbed));
         if (Alive) return;
 
         RespawnIn = RespawnSeconds;

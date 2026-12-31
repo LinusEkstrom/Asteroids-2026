@@ -29,8 +29,9 @@ public sealed class Player(Ship ship, Visitor visitor, string? tab = null)
 /// <summary>What a player chooses for a new game.</summary>
 /// <param name="TeamSize">Places in each team.</param>
 /// <param name="Computers">How good the computer ships in the empty places are, or null to leave the places empty.</param>
+/// <param name="Tutorial">Teaches one new player instead of being an ordinary game.</param>
 /// <param name="Listed">Whether strangers can find the game. Otherwise they need the link.</param>
-public sealed record GameOptions(WorldSize Size, int TeamSize, Difficulty? Computers, bool Listed = false)
+public sealed record GameOptions(WorldSize Size, int TeamSize, Difficulty? Computers, bool Listed = false, bool Tutorial = false)
 {
     /// <summary>Numbers come from the browser, so anything that doesn't exist becomes something that does. Computers is 0 for none, and then goes from 1, easy.</summary>
     public static GameOptions From(int? size, int? teamSize, int? computers, int? listed = null) => new(
@@ -57,11 +58,13 @@ public sealed class RunningGame
     /// <param name="address">Where others on the network reach the server, or null when they can't.</param>
     public RunningGame(string code, GameOptions options, MatchRules rules, string? address, HighScores scores, Visitor? maker = null, Accounts? accounts = null, HeroStatistics? heroes = null)
     {
+        if (options.Tutorial) rules = World.TutorialRules;
         Maker = maker ?? Visitor.Here;
         (_accounts, _heroes) = (accounts, heroes);
         (Code, _options, _address, _scores, _untilStart) = (code, options, address, scores, rules.Waiting);
-        var (width, height) = WorldSizes.Of(options.Size);
+        var (width, height) = options.Tutorial ? (World.TutorialWidth, World.TutorialHeight) : WorldSizes.Of(options.Size);
         _world = new World(width, height, new Random(), rules);
+        if (options.Tutorial) _world.TeachPlayer();
         FillPlaces(options.Computers);
     }
 
@@ -72,6 +75,7 @@ public sealed class RunningGame
     public string Code { get; }
     public Visitor Maker { get; }
     public bool IsListed => _options.Listed;
+    public bool IsTutorial => _options.Tutorial;
     /// <summary>Whoever made the game gets this, and is the first player again after reloading the page.</summary>
     public string HostKey { get; } = Guid.NewGuid().ToString("N");
     /// <summary>Names the game in the high scores. Everyone can see those, and the code would let them in.</summary>
@@ -108,6 +112,7 @@ public sealed class RunningGame
             }
             if (fresh && team is (0 or 1) && !_world.HasRoom(team.Value)) return null;
             if (away is not null && !Return(away)) away = null;
+            if (IsTutorial && _players.Count > 0 && old is null) return null; // It is for one.
             if ((old?.Ship ?? away?.Player.Ship ?? _world.AddShip(team)) is not { } ship) return null;
             _away.RemoveAll(a => a.Player.Ship == ship); // Whoever had it before is too late.
             if (ship != _paused) StopPause();
@@ -125,7 +130,7 @@ public sealed class RunningGame
             if (away is not null) GoOnScoring(player, away.Player);
             var isHost = hostKey == HostKey;
             player.Outbox.Writer.TryWrite(Json.Write(new WelcomeMessage(ship.Id, _world.Width, _world.Height, TickRate,
-                [.. _world.Bases.Select(b => new BaseState(b.Side, b.X, b.Y, HomeBase.Size))], Shop.Prices, Code, _options.Size, _address, ScoreId, isHost ? HostKey : null)));
+                [.. _world.AllBases.Select(b => new BaseState(b.Side, b.X, b.Y, HomeBase.Size))], Shop.Prices, Code, _options.Size, _address, ScoreId, isHost ? HostKey : null, IsTutorial)));
             _players.Insert(isHost ? 0 : _players.Count, player);
             _emptyFor = 0;
             if (_players.Count == Places) _untilStart = 0; // Nobody else can come.
@@ -205,7 +210,7 @@ public sealed class RunningGame
     /// <param name="ended">Whether the match has just ended. Otherwise the player leaves.</param>
     private void HandIn(Player player, bool ended)
     {
-        if (player.ScoredMatch == _world.MatchNumber) return;
+        if (IsTutorial || player.ScoredMatch == _world.MatchNumber) return;
         player.ScoredMatch = _world.MatchNumber;
         var ship = player.Ship;
         var account = _accounts?.Find(player.Account); // Null when it has been deleted.
@@ -351,6 +356,11 @@ public sealed class RunningGame
             if (_world.Phase != MatchPhase.Results) player.Ship.UseSaved(kind);
     }
 
+    public void SkipStep(TutorialStep step)
+    {
+        lock (_lock) _world.SkipStep(step);
+    }
+
     public void SetReady(Player player)
     {
         lock (_lock) player.Ship.Ready = true;
@@ -400,7 +410,7 @@ public sealed class RunningGame
 
     private static StateMessage Describe(long tick, World world, RoomState room) => new(tick, world.Wave, Math.Round(world.NextWaveIn, 1),
         new MatchState(world.MatchNumber, world.Phase, Math.Round(world.PhaseLeft, 1), Math.Round(world.BaseSafeFor, 1), world.BaseSales, world.Winner, world.OnlySide), Describe(world.Station),
-        [.. world.Bases.Select(b => new BaseCondition(Math.Round(b.Health, 1), HomeBase.MaxHealth, Math.Round(b.Shield, 1), HomeBase.MaxShield, Math.Round(b.Healing), Math.Round(b.ShieldComing), b.UnderAttack, b.WorkPaused,
+        [.. world.AllBases.Select(b => new BaseCondition(Math.Round(b.Health, 1), b.FullHealth, Math.Round(b.Shield, 1), HomeBase.MaxShield, Math.Round(b.Healing), Math.Round(b.ShieldComing), b.UnderAttack, b.WorkPaused,
             new GunState(b.Gun.Level, Math.Round(b.Gun.Angle, 3), b.Gun.Class.Range, b.Gun.NextPrice), Math.Round(b.WeakFor, 1),
             new DronesState(b.Drones.Installed, b.Drones.Waiting, Math.Round(b.Drones.NextIn, 1), BaseDrones.Most, BaseDrones.Price, b.Drones.Flying.Where(d => d.Alive).Select(Describe))))],
         room,
@@ -425,5 +435,8 @@ public sealed class RunningGame
         [.. world.Monsters.Select(m => new MonsterState(m.Id, m.Kind, Math.Round(m.X, 1), Math.Round(m.Y, 1), Math.Round(m.Angle, 3), Math.Round(m.Health), m.MaxHealth, Math.Round(m.Age, 2),
             [.. m.Parts.SelectMany(p => new[] { Math.Round(p.X), Math.Round(p.Y) })], Math.Round(m.WakesIn, 1),
             [.. m.Trail.SelectMany(e => new[] { Math.Round(e.X), Math.Round(e.Y), Math.Round(m.Age - e.LitAt, 2) })],
-            [.. m.Strikes.Select(s => new StrikeState(Math.Round(s.Angle, 3), Math.Round(s.Length), Math.Round(s.Age, 2)))], m.Friend?.Side, Math.Round(m.CharmedFor, 1), m.FrozenFor > 0, m.Level, m.ResistedFor > 0, m.Parts[0].Radius, Math.Round(m.PullReach)))]);
+            [.. m.Strikes.Select(s => new StrikeState(Math.Round(s.Angle, 3), Math.Round(s.Length), Math.Round(s.Age, 2)))], m.Friend?.Side, Math.Round(m.CharmedFor, 1), m.FrozenFor > 0, m.Level, m.ResistedFor > 0, m.Parts[0].Radius, Math.Round(m.PullReach)))],
+        world.Tutorial is { } step ? new(step, Rounded(world.TutorialTarget?.X), Rounded(world.TutorialTarget?.Y)) : null);
+
+    private static double? Rounded(double? place) => place is { } p ? Math.Round(p, 1) : null;
 }

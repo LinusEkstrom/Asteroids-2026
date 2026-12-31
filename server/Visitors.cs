@@ -55,14 +55,16 @@ public sealed record Visitor(string Key, bool AtHome)
 /// <summary>Keeps one visitor from taking all the room. Visitors at home are trusted more.</summary>
 public sealed class VisitorLimits(TimeProvider? time = null)
 {
-    /// <summary>Connections at the same time, for each address.</summary>
-    public const int Connections = 8;
+    /// <summary>Connections at the same time, for each address. Everyone at a party can share one.</summary>
+    public const int Connections = 40;
     /// <summary>Connections from the internet at the same time, for everyone together.</summary>
     public const int AllConnections = 100;
     /// <summary>For each address, new games in a minute.</summary>
-    public const int NewGames = 2;
+    public const int NewGames = 5;
+    /// <summary>For each address, new tutorials in a minute.</summary>
+    public const int NewTutorials = 40;
     /// <summary>For each address, games that it made and that someone plays.</summary>
-    public const int GamesAtOnce = 2;
+    public const int GamesAtOnce = 5;
     /// <summary>For each address, links in a minute that lead nowhere.</summary>
     public const int WrongCodes = 10;
     /// <summary>For each address, wrong passwords in a minute.</summary>
@@ -101,6 +103,8 @@ public sealed class VisitorLimits(TimeProvider? time = null)
 
     /// <summary>Counts a new game, or returns false when this visitor has made too many just now.</summary>
     public bool TryMakeGame(Visitor visitor) => visitor.AtHome || Count(visitor, "game", NewGames);
+
+    public bool TryMakeTutorial(Visitor visitor) => visitor.AtHome || Count(visitor, "tutorial", NewTutorials);
 
     /// <summary>Counts a code that no game has.</summary>
     public void GuessedWrong(Visitor visitor)
