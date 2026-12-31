@@ -36,7 +36,10 @@ public sealed partial class World(double width, double height, Random? random = 
     public double NextWaveIn => Math.Max(0, _untilWave);
 
     /// <summary>One in the middle of each half.</summary>
-    public IReadOnlyList<HomeBase> Bases { get; } = [new(0, width / 4, height / 2), new(1, width * 3 / 4, height / 2)];
+    public IReadOnlyList<HomeBase> AllBases { get; } = [new(0, width / 4, height / 2), new(1, width * 3 / 4, height / 2)];
+    /// <summary>Those that are there now. The other base only comes at the end of a tutorial.</summary>
+    public IReadOnlyList<HomeBase> Bases => _isTutorial && _step < TutorialStep.Base ? _ownBase ??= [AllBases[0]] : AllBases;
+    private IReadOnlyList<HomeBase>? _ownBase;
 
     /// <summary>Goes up by one with every match.</summary>
     public int MatchNumber { get; private set; }
@@ -53,7 +56,7 @@ public sealed partial class World(double width, double height, Random? random = 
     public bool BaseSales => rules is not null && (Phase == MatchPhase.Opening || Phase == MatchPhase.Playing && _phaseTime < rules.BaseSalesEnd);
 
     /// <summary>The team that everyone is in, if the other one is empty. Then they defend their base against the rocks.</summary>
-    public int? OnlySide => _ships.Count > 0 && _ships.All(s => s.Side == _ships[0].Side) ? _ships[0].Side : null;
+    public int? OnlySide => !_isTutorial && _ships.Count > 0 && _ships.All(s => s.Side == _ships[0].Side) ? _ships[0].Side : null;
 
     private static double LengthOf(MatchRules rules, MatchPhase phase) => phase switch
     {
@@ -75,9 +78,10 @@ public sealed partial class World(double width, double height, Random? random = 
         ForgetStation();
         (Wave, _untilWave) = (0, WaveDelay);
         (_untilRay, _krakens, _gulperCame) = (0, 0, false);
-        foreach (var home in Bases) home.Reset();
+        foreach (var home in AllBases) home.Reset();
         foreach (var ship in _ships) ship.Reset(rules.StartCoins);
         foreach (var ship in _ships) PlaceInBase(ship);
+        if (_isTutorial) StartTutorial();
     }
 
     private void EndMatch(int? winner)
@@ -128,7 +132,7 @@ public sealed partial class World(double width, double height, Random? random = 
 
     /// <summary>Buys something for a ship, or for its base.</summary>
     public bool Buy(Ship ship, ShopItem item) =>
-        Phase != MatchPhase.Results && Shop.TryBuy(ship, item, BaseSales ? Bases[ship.Side] : null);
+        Phase != MatchPhase.Results && (!_isTutorial || item == ShopItem.HomingMissile) && Shop.TryBuy(ship, item, BaseSales ? Bases[ship.Side] : null);
 
     /// <summary>
     /// Adds a player to the wanted team if it has room, or else to the smaller one.
@@ -189,7 +193,7 @@ public sealed partial class World(double width, double height, Random? random = 
     /// <summary>Changes hero, until the ship has left its base in this match.</summary>
     public bool SetHero(Ship ship, Hero hero)
     {
-        if (!Enum.IsDefined(hero) || !ship.CanPickHero && rules is not null) return false;
+        if (_isTutorial || !Enum.IsDefined(hero) || !ship.CanPickHero && rules is not null) return false;
         ship.Hero = hero;
         return true;
     }
@@ -543,7 +547,8 @@ public sealed partial class World(double width, double height, Random? random = 
     public void Step(double seconds)
     {
         ForgetCrashes(seconds);
-        if (rules is not null && Players > 0) StepMatch(rules, seconds);
+        if (_isTutorial) StepTutorial(seconds);
+        else if (rules is not null && Players > 0) StepMatch(rules, seconds);
         if (Phase == MatchPhase.Results)
         {
             Drift(seconds);
@@ -691,7 +696,7 @@ public sealed partial class World(double width, double height, Random? random = 
     private void FireGun(HomeBase home, double seconds)
     {
         const double aboutToHit = 1.5; // seconds
-        if (home.Health <= 0 || OnlySide is { } only && only != home.Side) return;
+        if (home.Health <= 0 || _isTutorial && home.Side == 0 || OnlySide is { } only && only != home.Side) return;
         double Away(ITarget target) => Room(target, home.X, home.Y) + target.Radius;
 
         var gun = home.Gun;
@@ -742,7 +747,7 @@ public sealed partial class World(double width, double height, Random? random = 
     internal bool UnderUmbrella(Ship ship) => Umbrellas.Any(u => u.Owner.Side == ship.Side && Room(ship, u.X, u.Y) < u.Radius);
 
     /// <summary>What the player wants, but no more than the difficulty allows.</summary>
-    public HelpLevel HelpFor(Ship ship) => (HelpLevel)Math.Min((int)ship.Help, (int)Pickup.MostHelp(Difficulty));
+    public HelpLevel HelpFor(Ship ship) => _isTutorial ? Pickup.MostHelp(Difficulty) : (HelpLevel)Math.Min((int)ship.Help, (int)Pickup.MostHelp(Difficulty));
 
     private void MovePickups(double seconds)
     {
@@ -781,6 +786,12 @@ public sealed partial class World(double width, double height, Random? random = 
             ForgetStation();
             Wave = 0;
             _untilWave = WaveDelay;
+            return;
+        }
+
+        if (_isTutorial)
+        {
+            BreakTutorialRocks(random);
             return;
         }
 

@@ -601,3 +601,18 @@ test('the shop opens by itself once for each visit to the base, when the ship ha
   assert.deepEqual([away!, fast!, slow!, slow!, fast!, slow!, away!, fast!, away!, slow!].map((own) => arrivals.notice(own)),
     [false, false, true, false, false, false, false, false, false, true]);
 });
+
+test('the tutorial points at what a new player needs next', async () => {
+  const { advise } = await import('../src/tutorial.ts');
+  const outside = { inBase: false, canShop: false, weapon: 0, ammunition: [0, 0, 0, 5, 0] };
+  const home = { ...outside, inBase: true, canShop: true };
+  assert.deepEqual(advise(0, home, false, false), { say: 'gold', point: '#stick' });
+  assert.equal(advise(3, outside, false, false).say, 'goHome');
+  assert.deepEqual(advise(3, home, false, false), { say: 'openShop', point: '#touch-fire' });
+  assert.equal(advise(3, home, true, false).say, 'buy');
+  assert.equal(advise(4, home, false, false).say, 'goOut');
+  assert.equal(advise(4, outside, false, false).point, '#touch-weapon');
+  assert.equal(advise(4, outside, false, true).point, '#touch-weapons button:nth-child(4)');
+  assert.deepEqual(advise(4, { ...outside, weapon: 3 }, false, false), { say: 'missiles', point: '#touch-fire' });
+  assert.equal(advise(7, outside, false, false).say, 'base');
+});

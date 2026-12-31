@@ -20,6 +20,7 @@ import { fitScreen } from './screen.ts';
 import { changeSettings, forgetTeam, hasJoined, savedName, savedSettings, savedTeam, saveJoined, saveName, saveTeam, SettingsPanel, tabKey } from './settings.ts';
 import { type Choice, StartScreen } from './start.ts';
 import { TouchControls } from './touch.ts';
+import { SHOPPING, Tutorial } from './tutorial.ts';
 import { noticeTouch, usesTouch } from './touch-mode.ts';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
@@ -70,8 +71,9 @@ function connect(newGame: Exclude<Choice, string> | null = null, chosen = newGam
       document.body.classList.add('playing');
       settingsPanel.showGame(message);
       shop.setPrices(message.prices);
+      document.body.classList.toggle('learning', message.tutorial);
       sendSettings(savedSettings());
-      if (savedHero() !== null) sendHero(savedHero()!);
+      if (savedHero() !== null && !message.tutorial) sendHero(savedHero()!);
       sendInput();
       measureDistance();
     } else if (message.type === 'pong') {
@@ -100,14 +102,19 @@ function connect(newGame: Exclude<Choice, string> | null = null, chosen = newGam
         settingsPanel.update(message, own);
         const settingsAreOpen = !document.querySelector<HTMLElement>('#settings')!.hidden;
         // Not on a phone, where the shop covers most of the game and takes the place of the joystick.
-        shop.update(own, message.match.baseSales ? home : null, message.match.phase === 1 && message.room.startsIn === null && !usesTouch() && !settingsAreOpen);
+        shop.update(own, message.match.baseSales ? home : null, message.match.phase === 1 && message.room.startsIn === null && !usesTouch() && !settingsAreOpen && (!message.tutorial || message.tutorial.step === SHOPPING));
+        if (tutorial.update(message.tutorial, own, shop.isOpen)) {
+          shop.close();
+          sound.play('chime');
+        }
         touch.update(own, home, shop.isOpen);
         document.body.classList.toggle('results', message.match.phase === 2);
         room.update(message, own, game.world);
         results.update(message.match, message.ships, own, message.wave, game.world.scoreId, message.room.computers);
         heroes.forEach((picker) => picker.show(own.hero));
         // Also for those who join later, so that they can choose a hero too.
-        if ((message.match.phase === 0 || message.match.phase === 1 && !before && own.canPickHero) && message.room.startsIn === null && (isNewMatch || before!.room.startsIn !== null) && !settingsAreOpen) shop.open();
+        if (message.tutorial) { /* It says itself when to shop. */ }
+        else if ((message.match.phase === 0 || message.match.phase === 1 && !before && own.canPickHero) && message.room.startsIn === null && (isNewMatch || before!.room.startsIn !== null) && !settingsAreOpen) shop.open();
         else if (message.match.phase === 2) shop.close();
         if (before && !isNewMatch) {
           tellAbout(before.match, message.match);
@@ -121,15 +128,7 @@ function connect(newGame: Exclude<Choice, string> | null = null, chosen = newGam
 
   ws.onclose = (event) => {
     if (game) wasPlaying = true;
-    document.body.classList.remove('playing');
-    touch.letGo();
-    game = null;
-    panel.hide();
-    shop.close();
-    results.hide();
-    room.hide();
-    sound.stop();
-    notice.textContent = '';
+    leaveGame();
     if (event.reason === 'name' && !chosen) {
       // The start screen doesn't show games that need a link, so join without the old name instead of losing the link.
       saveName('');
@@ -151,6 +150,31 @@ function connect(newGame: Exclude<Choice, string> | null = null, chosen = newGam
     status.textContent = 'Lost the server. Trying again…';
     setTimeout(() => connect(null, false, fresh && !wasPlaying), 1500);
   };
+}
+
+/** Puts away everything that belongs to a game. */
+function leaveGame(): void {
+  document.body.classList.remove('playing', 'learning');
+  touch.letGo();
+  game = null;
+  panel.hide();
+  shop.close();
+  results.hide();
+  room.hide();
+  tutorial.hide();
+  sound.stop();
+  notice.textContent = '';
+}
+
+/** Leaves this game for another one, without loading the page again, because that would end full screen on a phone. */
+function goOn(choice: Exclude<Choice, string>): void {
+  if (socket) {
+    socket.onopen = socket.onmessage = socket.onclose = null;
+    socket.close();
+  }
+  leaveGame();
+  history.replaceState(null, '', location.pathname);
+  connect(choice);
 }
 
 const REFUSALS: Record<string, string> = {
@@ -324,6 +348,13 @@ const shop = new Shop({
   refuse: () => sound.play('refused'),
 });
 
+// After the shop, whose tiles it points at.
+const tutorial = new Tutorial({
+  skip: (step) => send({ type: 'skip', item: step }),
+  goOn,
+  leave: () => { location.href = location.pathname; },
+});
+
 const touch = new TouchControls({
   steer: (thumbs) => {
     input = { left: false, right: false, brake: false, ...thumbs };
@@ -389,7 +420,12 @@ addAccount(showStatistics, () => { if (game) send({ type: 'logout' }); });
 function frame(now: number): void {
   fitScreen();
   if (start.isOpen || join.isOpen) start.draw(canvas, now);
-  if (game?.state) game.renderer.draw(game.ownShip.at(now), game.id, now, game.state);
+  if (game?.state) {
+    const scene = game.ownShip.at(now);
+    game.renderer.draw(scene, game.id, now, game.state);
+    const [target, own] = [game.state.tutorial, scene.ships.find((s) => s.id === game!.id)];
+    if (own && target && target.x !== null && target.y !== null) game.renderer.drawGuide(own, { x: target.x, y: target.y }, tutorial.isStuck, now);
+  }
   requestAnimationFrame(frame);
 }
 
@@ -401,5 +437,6 @@ addEventListener('pagehide', () => socket?.close());
 
 if (codeInAddress() && hasJoined(codeInAddress()!)) connect();
 else if (codeInAddress()) look(false);
+else if (new URLSearchParams(location.search).get('learn')) connect({ tutorial: 1 });
 else showStart(aboutLogin);
 requestAnimationFrame(frame);

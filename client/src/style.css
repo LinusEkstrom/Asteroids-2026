@@ -559,3 +559,51 @@ body.touch #shop { right: calc(var(--side) + 122px); max-width: calc(100cqw - 2 
   :is(#room, #join) .choice button { padding: 6px 0; }
   #room #room-leave { padding: 6px 14px; }
 }
+
+/* The tutorial. */
+#learn { display: flex; align-items: center; gap: 8px; margin: 14px 0 0; }
+#learn-button { flex: 1; padding: 12px 0; font-size: 17px; font-weight: 800; color: #2b2000; background: #ffe14d; border: 0; border-radius: 10px; }
+#learn-button:hover { background: #ffec8a; }
+.flags { display: flex; gap: 6px; }
+.flag { width: 36px; height: 25px; padding: 0; opacity: 0.5; background-size: 100% 100%; border: 0; border-radius: 4px; }
+.flag[aria-pressed='true'] { opacity: 1; box-shadow: 0 0 0 2px #0e1426, 0 0 0 4px #fff; }
+.flag.sv { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 10' preserveAspectRatio='none'%3E%3Cpath fill='%23006aa7' d='M0 0h16v10H0z'/%3E%3Cpath fill='%23fecc02' d='M5 0h2v10H5zM0 4h16v2H0z'/%3E%3C/svg%3E"); }
+.flag.en { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 40' preserveAspectRatio='none'%3E%3Cpath fill='%23012169' d='M0 0h60v40H0z'/%3E%3Cpath stroke='%23fff' stroke-width='8' d='M0 0l60 40M60 0L0 40'/%3E%3Cpath stroke='%23c8102e' stroke-width='3' d='M0 0l60 40M60 0L0 40'/%3E%3Cpath stroke='%23fff' stroke-width='13' d='M30 0v40M0 20h60'/%3E%3Cpath stroke='%23c8102e' stroke-width='8' d='M30 0v40M0 20h60'/%3E%3C/svg%3E"); }
+#tutorial { position: fixed; top: 12px; left: 50%; z-index: 2; display: grid; grid-template-columns: 1fr auto auto auto; align-items: center; gap: 8px 12px; width: 620px; max-width: calc(100cqw - 520px); padding: 12px 16px; box-sizing: border-box; transform: translateX(-50%); color: #fff; font: 15px system-ui, sans-serif; background: rgba(12, 18, 34, 0.9); border: 2px solid #ffe14d; border-radius: 14px; }
+#tutorial[hidden], #graduate[hidden] { display: none; }
+#tutorial-text { position: static; grid-column: 1 / -1; font-size: 22px; font-weight: 700; line-height: 1.2; color: #fff; }
+#tutorial-dots { display: flex; gap: 6px; }
+#tutorial-dots i { width: 9px; height: 9px; background: rgba(255, 255, 255, 0.22); border-radius: 50%; }
+#tutorial-dots i.done { background: #ffe14d; }
+:is(#tutorial-skip, #tutorial-leave) { height: 30px; padding: 0 12px; background: rgba(255, 255, 255, 0.12); border: 0; border-radius: 8px; }
+#graduate { position: fixed; top: 50%; left: 50%; z-index: 3; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 420px; max-width: calc(100cqw - 28px); padding: 22px 26px; box-sizing: border-box; transform: translate(-50%, -50%); color: #fff; font: 16px system-ui, sans-serif; text-align: center; background: rgba(12, 18, 34, 0.95); border: 2px solid #ffe14d; border-radius: 16px; }
+#graduate h2 { grid-column: 1 / -1; margin: 0; font-size: 32px; color: #ffe14d; }
+#graduate button { padding: 12px 6px; font-weight: 600; background: rgba(255, 255, 255, 0.12); border: 0; border-radius: 10px; }
+#graduate #graduate-together { grid-column: 1 / -1; padding: 18px 0; font-size: 22px; font-weight: 800; color: #06231a; background: #6ff0c0; }
+/* Only what the lesson is about. */
+body.learning :is(#help, #status, #news, #notice, #settings-button, #settings, #shop-tabs, #shop h3, #shop-start, #shop-base, #touch-skill, #touch-big, #touch-health, #touch-shield, #panel-hero, #panel-saved, #panel-base, #panel-more, #strip-base, #strip-level),
+body.learning #shop-ship .tiles button:not(.lesson) { display: none !important; }
+body.learning #shop-ship { display: block !important; }
+body.learning #shop { width: 260px; min-height: 0; padding-top: 44px; }
+body.learning #shop .tiles { grid-template-columns: 1fr; padding: 6px; }
+body.learning #shop .tiles button { height: 150px; font-size: 17px; }
+body.learning #shop .tiles svg { width: 64px; height: 64px; }
+/* What to press now. The arrow comes from above, where no thumb covers it. */
+.point { animation: point 0.8s ease-in-out infinite alternate; }
+@keyframes point { from { box-shadow: 0 0 0 3px #ffe14d; } to { box-shadow: 0 0 0 9px rgba(255, 225, 77, 0.55), 0 0 30px 10px rgba(255, 225, 77, 0.5); } }
+:is(#stick, .thumb).point::before { content: ''; position: absolute; bottom: calc(100% + 10px); left: calc(50% - 17px); width: 34px; height: 36px; background: #ffe14d; clip-path: polygon(32% 0, 68% 0, 68% 45%, 100% 45%, 50% 100%, 0 45%, 32% 45%); animation: bounce 0.5s ease-in-out infinite alternate; }
+.point.stuck::before { scale: 1.7; transform-origin: bottom; }
+@keyframes bounce { to { translate: 0 -9px; } }
+body.touch #tutorial { top: max(8px, env(safe-area-inset-top)); left: calc(var(--side) + 218px); right: calc(max(14px, env(safe-area-inset-right)) + 52px); gap: 5px 10px; width: auto; max-width: none; padding: 7px 12px; transform: none; }
+body.touch #tutorial-text { font-size: 17px; }
+body.touch #touch-weapons { z-index: 2; }
+body.touch.learning #touch-weapons { top: 100px; }
+body.touch.learning #shop { top: 90px; width: 230px; max-height: calc(100cqh - 98px); padding: 8px; }
+body.touch.learning #shop-coins { display: none; }
+body.touch.learning #shop .tiles button { height: 130px; }
+@container (max-height: 480px) and (min-width: 560px) {
+  #learn { margin: 0; }
+  #learn-button { padding: 9px 0; font-size: 15px; }
+  #graduate { padding: 14px 20px; }
+  #graduate h2 { font-size: 26px; }
+}
